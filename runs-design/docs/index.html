@@ -1,0 +1,628 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RunS Design · 润思产品设计规范 v0.2</title><style>
+#runs-design{--primary:#7040D8;--purple:#9260FE;--lime:#D4FB79;--ink:#1e1e1e;--muted:#666;--border:#e9e9e9;--surface:#fafafa;font:14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:white;min-height:100vh}#runs-design *{box-sizing:border-box}body{margin:0}#runs-design a{color:var(--primary);text-decoration:none}#runs-design a:hover{text-decoration:underline}#runs-design header{height:68px;position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 32px;gap:16px}#runs-design .brand{font-size:20px;font-weight:750;letter-spacing:-.6px;color:var(--ink)}#runs-design .mark{display:inline-block;width:11px;height:11px;transform:rotate(45deg);background:var(--purple);margin-right:9px}#runs-design .version{background:#f3eefc;color:var(--primary);border-radius:4px;padding:2px 8px;font-size:12px}#runs-design .header-right{margin-left:auto;display:flex;gap:16px;align-items:center}#runs-design .shell{max-width:1440px;margin:auto;display:grid;grid-template-columns:232px minmax(0,1fr)}#runs-design aside{position:sticky;top:68px;height:calc(100vh - 68px);overflow:auto;border-right:1px solid var(--border);padding:28px 16px}#runs-design .aside-title{font-size:11px;letter-spacing:1px;color:var(--muted);margin:12px 12px}#runs-design nav a{display:block;padding:9px 12px;margin:3px 0;border-radius:6px;color:var(--ink)}#runs-design nav a.active{color:var(--primary);background:#f3eefc;font-weight:600}#runs-design nav a:hover{background:#f5f5f5;text-decoration:none}#runs-design main{min-width:0;padding:40px 48px 80px;max-width:1120px}#runs-design h1{font-size:32px;line-height:1.3;letter-spacing:-.5px;margin:12px 0 20px;font-weight:650}#runs-design h2{font-size:22px;margin:34px 0 14px;border-bottom:1px solid var(--border);padding-bottom:10px}#runs-design h3{font-size:17px;margin-top:24px}#runs-design p,#runs-design ul,#runs-design ol{margin:12px 0}#runs-design li{margin:6px 0}#runs-design .eyebrow{font-size:11px;letter-spacing:1px;color:var(--muted);overflow-wrap:anywhere}#runs-design table{width:100%;border-collapse:collapse;display:block;overflow-x:auto;margin:16px 0}#runs-design th,#runs-design td{padding:11px 14px;border:1px solid var(--border);text-align:left;vertical-align:top;min-width:100px}#runs-design th{background:var(--surface);font-weight:600}#runs-design code{background:#f5f5f5;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere;font-size:.94em}#runs-design pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;background:#f6f6f8;border:1px solid var(--border);border-radius:8px}#runs-design pre code{background:none;padding:0}#runs-design blockquote{border-left:3px solid var(--purple);margin:20px 0;padding:4px 16px;background:#faf8ff}#runs-design .swatches,#runs-design .rich{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:24px 0}#runs-design .swatches>div,#runs-design .rich>div{border:1px solid var(--border);border-radius:8px;padding:12px;overflow:hidden}#runs-design .swatches i{display:block;height:62px;border-radius:5px;margin-bottom:8px}#runs-design .swatches b,#runs-design .swatches small,#runs-design .rich b,#runs-design .rich small{display:block}#runs-design small{color:var(--muted)}#runs-design .rich strong{font-size:32px;color:var(--primary);line-height:1.2}#runs-design input,#runs-design button{font:inherit;border:1px solid #d9d9d9;border-radius:6px;background:#fff;padding:5px 11px;color:var(--ink)}#runs-design button{cursor:pointer}#runs-design button:hover{border-color:var(--primary);color:var(--primary)}#runs-design :focus-visible{outline:2px solid var(--primary);outline-offset:2px}#runs-design .search{width:100%;margin-bottom:12px}#runs-design .hero{background:#1e1e1e;color:#fff;border-radius:12px;padding:32px;margin-bottom:30px}#runs-design .hero .overline{color:#d4fb79;font-size:12px;letter-spacing:2px}#runs-design .hero h1{font-size:40px;margin:12px 0}#runs-design .hero p{color:#ddd;margin-bottom:0}#runs-design .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}#runs-design .links a{border:1px solid #777;color:#fff;border-radius:6px;padding:7px 12px}#runs-design .links a:first-child{background:#d4fb79;border-color:#d4fb79;color:#1e1e1e}#runs-design .demo{border:1px solid var(--border);border-radius:8px;padding:20px;margin:24px 0}#runs-design .demo .primary{background:var(--primary);border-color:var(--primary);color:white}#runs-design .tag{display:inline-block;background:#e6f4ff;color:#0958d9;border-radius:4px;padding:2px 8px}#runs-design [hidden]{display:none!important}#runs-design .status{font-size:12px;color:#666;margin:8px 0}#runs-design footer{margin-top:48px;color:var(--muted);border-top:1px solid var(--border);padding-top:16px;font-size:12px}#runs-design .mobile-nav{display:none}@media(max-width:760px){#runs-design header{padding:0 16px;height:auto;min-height:60px;flex-wrap:wrap;gap:8px}#runs-design .header-right{display:none}#runs-design .shell{display:block}#runs-design aside{position:static;height:auto;border-right:0;padding:10px 16px;border-bottom:1px solid var(--border)}#runs-design nav{display:flex;gap:4px;flex-wrap:wrap}#runs-design nav a{font-size:12px;padding:5px 9px}#runs-design .aside-title{display:none}#runs-design main{padding:24px 16px 40px}#runs-design .swatches,#runs-design .rich{grid-template-columns:repeat(2,minmax(0,1fr))}#runs-design .hero{padding:22px}#runs-design .hero h1{font-size:30px}}
+</style></head><body><div id="runs-design"><header><span class="brand"><i class="mark" aria-hidden="true"></i>RunS Design</span><span class="version">v0.2 候选</span><div class="header-right"><a href="https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design" target="_blank" rel="noopener">GitHub 规范源</a><a href="https://ant.design/" target="_blank" rel="noopener">Ant Design</a><a href="https://x.ant.design/" target="_blank" rel="noopener">Ant Design X</a></div></header><div class="shell"><aside><input class="search" id="rd-search" placeholder="搜索规范内容" aria-label="搜索规范内容"><div class="aside-title">DESIGN SYSTEM</div><nav><a href="#overview" data-nav="overview">总览</a><a href="#foundation" data-nav="foundation">视觉基础</a><a href="#tokens" data-nav="tokens">主题参数</a><a href="#interaction" data-nav="interaction">通用交互</a><a href="#ai" data-nav="ai">AI 人机协作</a><a href="#web" data-nav="web">Web</a><a href="#plugin" data-nav="plugin">Plugin</a><a href="#mobile" data-nav="mobile">Mobile</a><a href="#agents" data-nav="agents">Agent 指南</a><a href="#usage" data-nav="usage">接入与发布</a><a href="#changes" data-nav="changes">变更记录</a></nav><div class="status" id="rd-search-status" aria-live="polite"></div></aside><main><div class="hero" id="rd-hero"><div class="overline">DESIGN FOR PEOPLE & AI</div><h1>润思产品设计规范</h1><p>继承成熟设计体系，只记录品牌与场景差异。面向团队和 AI Agent 的统一设计依据。</p><div class="links"><a href="#foundation">视觉基础</a><a href="#ai">AI 人机协作</a><a href="#agents">Agent 使用指南</a></div></div><article id="overview" data-page="overview"><div class="eyebrow">RUNS DESIGN / README.md</div><h1>RunS Design v0.2 · 润思产品设计体系</h1>
+<p>2026-12-07 | 候选规范（DRAFT_FOR_VALIDATION） | 面向产品、设计、研发及 AI Agent</p>
+<h2>1. 定位</h2>
+<p>统一润思数字产品的设计语言与人机协作体验。覆盖 Web、Mobile、Plugin、Learning、Site；不要求相同布局、视觉密度或组件库。AI 交互属于跨端核心规范，不是独立终端。家友编辑部是首个业务型验证项目，家友情报图文生成是建议的 AI 验证项目。</p>
+<p>RunS Design 以成熟设计体系为底座，维护润思必要的品牌适配、业务扩展和经验证的差异。各产品可继续使用现有技术框架与组件库。</p>
+<h2>2. 继承关系</h2>
+<ul>
+<li><strong>[VIS]</strong> 品牌识别参考：三项品牌 HEX、正式 Logo 与授权规则；完整版中的 UI、字体、圆角与动效建议不作为产品强制规范。</li>
+<li><strong>[ANT]</strong> 通用组件、交互与默认主题以 <a href="https://ant.design/">Ant Design</a> 和 <a href="https://ant.design/design.md">design.md</a> 为底座。</li>
+<li><strong>[X]</strong> AI 设计参考 <a href="https://x.ant.design/docs/spec/introduce-cn/">Ant Design X RICH</a> 与 <a href="https://x.ant.design/components/overview/">组件总览</a>；结合 <a href="https://www.microsoft.com/en-us/haxtoolkit/ai-guidelines/">Microsoft HAX</a> 校验用户控制与恢复。</li>
+<li><strong>[RUNS]</strong> 本包新增的品牌适配、创作协作约定均为候选规则，不宣称属于原 VIS 或上游标准。</li>
+</ul>
+<p>适用顺序：业务权限、安全和平台强制要求 &gt; VIS 品牌底线 &gt; 已确认的宿主/产品适配 &gt; RunS 通用规范 &gt; 对应版本上游默认。冲突时明确记录，不自行覆盖现有产品；业务需求不构成越权理由。</p>
+<h2>3. 快速开始</h2>
+<h3>团队同事</h3>
+<ul>
+<li><strong>产品经理</strong>：先用通用交互规则写清主流程、权限和异常状态，再选场景规范制作 HTML 原型。AI 功能补充任务确认、执行反馈与成果应用流程。</li>
+<li><strong>设计师</strong>：从视觉基础、主题参数和宿主约束开始。走查时对照通用交互和场景规范，检查主次操作、空态、失败态与可访问性。</li>
+<li><strong>研发</strong>：核对业务仓库依赖版本，优先选已有组件，再按主题参数局部适配。记录产品例外及实际验证结果。</li>
+<li><strong>非技术同事</strong>：下载<a href="https://github.com/xrundaLab/dq-toolkit/blob/main/runs-design/docs/index.html">单文件规范站</a>，用浏览器打开后按章节浏览或搜索。</li>
+</ul>
+<table>
+<thead>
+<tr>
+  <th>文件</th>
+  <th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><a href="#foundation">DESIGN.md</a></td>
+  <td>核心视觉语言与品牌适配</td>
+</tr>
+<tr>
+  <td><a href="#tokens">tokens.json</a></td>
+  <td>品牌颜色和最小主题映射</td>
+</tr>
+<tr>
+  <td><a href="#interaction">interaction.md</a></td>
+  <td>通用交互与反馈</td>
+</tr>
+<tr>
+  <td><a href="#ai">ai-interaction.md</a></td>
+  <td>跨端 AI 交互和 RICH 范式</td>
+</tr>
+<tr>
+  <td><a href="#agents">AGENTS.md</a></td>
+  <td>Agent 工作约定和交付自检</td>
+</tr>
+<tr>
+  <td><a href="#web">Web</a> · <a href="#mobile">Mobile</a> · <a href="#plugin">Plugin</a></td>
+  <td>场景适配及宿主边界</td>
+</tr>
+<tr>
+  <td><a href="#usage">USAGE.md</a> · <a href="#changes">CHANGELOG.md</a> · <a href="https://github.com/xrundaLab/dq-toolkit/blob/main/runs-design/build_site.py">build_site.py</a></td>
+  <td>接入、变更与生成脚本</td>
+</tr>
+</tbody>
+</table>
+<h3>AI Agent</h3>
+<ol>
+<li>优先读取本 README、<a href="#foundation">DESIGN.md</a>、<a href="#tokens">tokens.json</a>、<a href="#interaction">interaction.md</a> 和 <a href="#agents">AGENTS.md</a>，同时读取实际业务需求、产品上下文及对应组件版本。</li>
+<li>涉及 AI 时追加 <a href="#ai">ai-interaction.md</a>。按需选读 <a href="#web">Web</a>、<a href="#mobile">Mobile</a> 或 <a href="#plugin">Plugin</a>，无需扫描整个仓库。Learning 和 Site 暂用通用规则与现有产品约束，分别保留课程视觉与网站品牌表达空间。</li>
+<li>正式任务固定已确认版本或 Git commit。跨仓库链接需要读权限和实际读取。访问受限时说明缺口，并使用经授权、版本明确的本地副本。</li>
+<li>按 AGENTS.md 自检，交付时注明规范版本或 commit、规范偏差及未验证事项。</li>
+</ol>
+<h3>可复制的接入指令</h3>
+<p><strong>ChatGPT 或其他 AI 生成 HTML 产品原型</strong></p>
+<pre><code class="language-text">按我的业务需求生成可离线预览的单文件 HTML 原型。规范入口 https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design 。使用我指定的 commit 或确认版本，先实际读取 README.md 的 AI Agent 快速开始所列文件，再按页面类型选读场景规范。使用明确标记的假数据，覆盖关键流程与异常状态。无法访问时说明并使用经授权的本地副本。对照 AGENTS.md 自检，报告版本、偏差和未验证事项。
+</code></pre>
+<p><strong>Codex 开发现有产品 UI</strong></p>
+<pre><code class="language-text">在当前产品仓库实现所述 UI。设计规范 https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design 。按任务指定 commit 或确认版本读取 README.md 及其 Agent 基础和场景文件。检查业务仓库约定、依赖版本与现有组件，复用当前框架、组件和宿主约定。无法访问时说明并使用经授权的本地副本。按 AGENTS.md 自检并记录版本、偏差和未验证项。
+</code></pre>
+<p><strong>写入业务仓库 AGENTS.md</strong></p>
+<pre><code class="language-text">设计任务遵循 RunS Design https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design 。本项目采用 &lt;填写已确认 tag 或 commit&gt;。任务开始时实际读取该版本 README.md 及 Agent 阅读清单，按业务场景追加文件。无访问权限时说明缺口，并采用经授权的同版本本地副本。按 RunS Design AGENTS.md 自检，交付注明版本、偏差和未验证事项。
+</code></pre>
+<h2>4. 验证与治理</h2>
+<ul>
+<li>A 家友编辑部：验证稿件列表、详情、投稿确认（宿主）、审核/退回/重新提交；使用独立业务原型，不在本包维护第二份原型。</li>
+<li>B 家友情报图文生成（建议）：验证输入、批量任务、部分失败、预览、单页重试、人工质检与成果应用。</li>
+<li>两场景记录实际页面、偏差、原因、修订建议；仅重复且可复用的问题进入通用规范。业务专属规则留在 PRD。</li>
+<li>通过后冻结 v0.2；后续采用版本号、变更记录和明确适用项目。主题差异参数只在 tokens.json 维护。站点 HTML 是源文件的派生快照，更新后重新生成；不得单独修改站点规则。</li>
+<li>暂不建设自研组件库、完整 Figma 库、复杂站点平台、自动化检查平台或强制迁移旧项目。</li>
+</ul>
+<h2>5. 上游参考与核验</h2>
+<p>核验日期 <strong>2026-12-07</strong>。以下版本为参考页面所示版本，业务项目按实际依赖选用，候选规范尚未锁定上游组件版本。</p>
+<table>
+<thead>
+<tr>
+  <th>参考</th>
+  <th>用途与继承方式</th>
+  <th>核验结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Ant Design <a href="https://ant.design/">官网</a> · <a href="https://ant.design/docs/spec/introduce-cn/">设计规范</a> · <a href="https://github.com/ant-design/ant-design">GitHub</a></td>
+  <td>通用视觉、交互、组件底座</td>
+  <td>内容可读，官网显示 6.7.3</td>
+</tr>
+<tr>
+  <td>Ant Design <a href="https://ant.design/docs/react/for-agents-cn/">For Agents</a> · <a href="https://ant.design/design.md">design.md</a> · <a href="https://ant.design/docs/react/design-md-cn/">design.md 使用指南</a> · <a href="https://ant.design/docs/react/cli-cn/">CLI</a></td>
+  <td>Agent 读取上游视觉语言和组件信息</td>
+  <td>For Agents 经官网导航可读。原始 design.md 已直读，文件标记 alpha。官网使用指南提供 CLI 获取方式</td>
+</tr>
+<tr>
+  <td>Ant Design <a href="https://ant.design/docs/react/customize-theme-cn/">主题定制</a> · <a href="https://5x.ant.design/docs/react/customize-theme-cn/">v5 主题定制</a> · <a href="https://ant.design/components/overview-cn/">组件</a> · <a href="https://ant.design/components/icon-cn/">图标</a></td>
+  <td>按项目版本选组件、参数和图标</td>
+  <td>主站内容可读，主题与组件页显示 6.7.3，图标页抓取显示 6.7.2。v5 入口为前序参考</td>
+</tr>
+<tr>
+  <td>Ant Design X <a href="https://x.ant.design/">官网</a> · <a href="https://x.ant.design/docs/spec/introduce-cn/">RICH</a> · <a href="https://x.ant.design/components/overview/">组件</a> · <a href="https://github.com/ant-design/x">GitHub</a></td>
+  <td>AI 原生交互底座</td>
+  <td>内容可读，官网显示 2.10.0</td>
+</tr>
+<tr>
+  <td><a href="https://mobile.ant.design/">Ant Design Mobile</a> · <a href="https://github.com/ant-design/ant-design-mobile">官方仓库</a></td>
+  <td>移动 Web 组件参考</td>
+  <td>官网抓取无正文，官方仓库内容可读，版本未锁定</td>
+</tr>
+<tr>
+  <td>Apple <a href="https://developer.apple.com/design/human-interface-guidelines/">Human Interface Guidelines</a> · <a href="https://developer.apple.com/design/human-interface-guidelines.md">官方 Markdown</a></td>
+  <td>iOS 平台习惯与交互参考</td>
+  <td>官方 Markdown 可读，版本未标明</td>
+</tr>
+<tr>
+  <td><a href="https://m3.material.io/">Material Design</a> · <a href="https://developer.android.com/develop/ui/compose/designsystems/material3">Android 官方实现说明</a></td>
+  <td>Android 平台习惯、主题和组件参考</td>
+  <td>官网抓取需 JavaScript，官方实现说明可读，参考代际为 Material 3</td>
+</tr>
+<tr>
+  <td>Microsoft <a href="https://www.microsoft.com/en-us/haxtoolkit/">HAX Toolkit</a> · <a href="https://www.microsoft.com/en-us/haxtoolkit/ai-guidelines/">人机交互指南</a></td>
+  <td>校验 AI 用户控制、反馈与恢复</td>
+  <td>内容可读，版本未标明</td>
+</tr>
+<tr>
+  <td><a href="https://github.com/xrundaLab/.github-private/issues/1">RunS VIS 总 Issue</a> · <a href="https://github.com/xrundaLab/.github-private/issues/1#issuecomment-4448654314">品牌指南评论</a></td>
+  <td>品牌色、Logo 与授权依据</td>
+  <td>总 Issue 已用授权账号确认可读。品牌约束沿用候选包的前序核验记录</td>
+</tr>
+<tr>
+  <td><a href="https://xruns.cn/about/VI.html">润思官方品牌使用指南</a> · <a href="https://github.com/user-attachments/files/27749525/RunS_VIS_.1.md">VIS 完整版</a> · <a href="https://github.com/user-attachments/files/27749324/RunS.md">品牌使用指南附件</a></td>
+  <td>品牌出处及审批追溯</td>
+  <td>官网可访问。两个附件链接匿名请求均返回 404，可从授权 Issue 追溯。文件版本与资产审批状态待确认</td>
+</tr>
+<tr>
+  <td><a href="https://www.figma.com/design/HP0PfG2Ypuicc9p5EwNhth?node-id=205-1166">银河 AI 学 Figma</a></td>
+  <td>产品视觉参考</td>
+  <td>授权读取确认目标为返回图标实例，含两个向量层。全局视觉规则和版本待确认</td>
+</tr>
+</tbody>
+</table>
+<p>候选包记录两份 VIS 资料的青绿 HEX 一致，品牌指南的 RGB 红通道误写为 211。候选基准沿用 <code>#D4FB79</code>（212, 251, 121）。各产品实际框架和组件版本、宿主弹窗、原生 App 样式、生产任务接口及主题配置仍待验证。</p>
+<h2>6. 可视化规范站</h2>
+<p>权威源在 <a href="https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design">GitHub 的 runs-design 目录</a>。下载 <a href="https://github.com/xrundaLab/dq-toolkit/blob/main/runs-design/docs/index.html">docs/index.html</a> 后可直接离线浏览，CSS、JavaScript、正文及示例均内嵌。获准发布时，将完整 HTML 源码复制到润思 HTML 页面，先验证宿主是否支持完整文档标签、内联脚本和交互。<strong>润思线上规范站</strong>待发布，宿主兼容性待验证。</p>
+<p>每次改动规范源后，在 <code>runs-design/</code> 下运行 <code>python3 -m pip install mistune==3.1.4</code>（首次安装构建依赖）和 <code>python3 build_site.py</code>。HTML 是自动生成的展示产物，规范正文维护在 Markdown 和 JSON 源文件中。</p>
+<h2>7. 维护与贡献</h2>
+<p>通过 GitHub Issue 提出问题、适用场景和验证证据，通过 PR 评审规范变更。记录上游来源、修改理由、影响范围和验证状态，并在 <a href="#changes">CHANGELOG.md</a> 与 Git commit 中留痕。个别产品的例外记录在业务文档，可复用的差异经过实际项目验证后由团队确认纳入并冻结。更新源文件后重新生成 HTML，业务项目按需升级锁定版本。</p>
+</article><article id="foundation" data-page="foundation"><div class="eyebrow">RUNS DESIGN / DESIGN.md</div><h1>RunS Design · 通用视觉语言 v0.2</h1><div class="swatches"><div><i style="background:#9260FE"></i><b>品牌紫</b><small>#9260FE</small></div><div><i style="background:#D4FB79"></i><b>品牌青绿</b><small>#D4FB79</small></div><div><i style="background:#1E1E1E"></i><b>品牌深色</b><small>#1E1E1E</small></div><div><i style="background:#7040D8"></i><b>交互紫 · 候选</b><small>#7040D8</small></div></div>
+<p>状态：DRAFT_FOR_VALIDATION。主要底座：<a href="https://ant.design/">Ant Design</a>、<a href="https://x.ant.design/">Ant Design X</a>。RunS VIS 仅作为品牌识别参考。默认继承项目实际版本的上游规则；只记录必要差异。</p>
+<h2>设计原则 [RUNS 候选]</h2>
+<ul>
+<li>清晰优先，操作可预期；用户先识别对象、状态与下一步。</li>
+<li>成果导向：无需把所有 AI 功能做成聊天；用户可控，错误可恢复。</li>
+<li>克制而有品牌感；不同产品可有不同信息密度、布局和表现力。</li>
+</ul>
+<h2>品牌及主题差异</h2>
+<table>
+<thead>
+<tr>
+  <th>角色</th>
+  <th>值</th>
+  <th>来源 / 状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>品牌紫</td>
+  <td>#9260FE</td>
+  <td>VIS 品牌参考；白字普通文字对比度 3.94:1，不作为默认白字按钮</td>
+</tr>
+<tr>
+  <td>品牌青绿</td>
+  <td>#D4FB79</td>
+  <td>VIS 品牌参考；搭配深色文字，不代替成功语义</td>
+</tr>
+<tr>
+  <td>品牌深色</td>
+  <td>#1E1E1E</td>
+  <td>VIS 品牌参考</td>
+</tr>
+<tr>
+  <td>主交互色</td>
+  <td>#7040D8</td>
+  <td>RunS 候选，白字对比度 6.15:1，待实际组件验证</td>
+</tr>
+<tr>
+  <td>链接</td>
+  <td>#7040D8</td>
+  <td>RunS 候选；实际 hover / active / focus 验证后再决定是否覆盖</td>
+</tr>
+<tr>
+  <td>交互色梯度</td>
+  <td>Ant 主题算法</td>
+  <td>继承；不预先锁死自定义梯度</td>
+</tr>
+<tr>
+  <td>文字、背景、边框</td>
+  <td>Ant 对应版本默认</td>
+  <td>继承；不新增全局中性色覆盖</td>
+</tr>
+</tbody>
+</table>
+<p>正式 Logo 使用批准的原始资产，保留比例和留白；品牌指南中的授权规则不可绕过。默认生产力界面浅色，移动、教学及品牌展示可按场景适配，不强制使用桌面布局。</p>
+<h2>基础参数与组件</h2>
+<p>字体、字号、行高、间距、圆角、阴影、动效和功能色默认继承实际使用版本的 Ant 规则；在非 Ant 实现中映射对应语义。以下是常见桌面参考示例，不是跨端强制值：正文 14/22px，标准控件高度 32px，标准圆角 6px，容器圆角通常 8px，间距按 4px 基准。具体值以项目锁定的上游版本为准。</p>
+<p>组件优先复用现有项目实现；不强制换库。页面标题、区块标题使用对应场景的上游字号梯度。默认功能色表达成功、警告、错误、信息；状态必须有文字，必要时加图标，不以品牌色代替业务状态。</p>
+<h2>可访问性 [RUNS 验收约定]</h2>
+<p>普通文字对比度至少 4.5:1，大字至少 3:1；必要非文本控件边界与状态指示至少 3:1。可见键盘焦点，正确标签与错误关联，不仅依赖颜色、动效或悬停。实际派生色与组件需逐项验证，不能以主色对比度证明整站合规。</p>
+<h2>参考</h2>
+<ul>
+<li><a href="https://ant.design/design.md">Ant 视觉语言</a></li>
+<li><a href="https://ant.design/docs/react/customize-theme-cn/">Ant 主题定制</a></li>
+<li><a href="https://ant.design/docs/react/for-agents-cn">Ant Design For Agents</a></li>
+<li>AI 功能参见 <code>ai-interaction.md</code>；宿主边界参见 <code>patterns/plugin.md</code>。</li>
+</ul>
+</article><article id="tokens" data-page="tokens"><div class="eyebrow">RUNS DESIGN / tokens.json</div><pre><code>{
+  &quot;version&quot;: &quot;0.2&quot;,
+  &quot;status&quot;: &quot;DRAFT_FOR_VALIDATION&quot;,
+  &quot;brand&quot;: {
+    &quot;purple&quot;: &quot;#9260FE&quot;,
+    &quot;lime&quot;: &quot;#D4FB79&quot;,
+    &quot;dark&quot;: &quot;#1E1E1E&quot;
+  },
+  &quot;antdTheme&quot;: {
+    &quot;token&quot;: {
+      &quot;colorPrimary&quot;: &quot;#7040D8&quot;,
+      &quot;colorLink&quot;: &quot;#7040D8&quot;
+    }
+  },
+  &quot;inherit&quot;: &quot;All other theme values inherit the installed upstream version. Verify derived states, accessibility and actual component API. Do not apply theme globally to host.&quot;,
+  &quot;source&quot;: {
+    &quot;brand&quot;: &quot;RunS VIS brand reference; approval pending&quot;,
+    &quot;antdTheme&quot;: &quot;RunS candidate, not validated in production&quot;
+  }
+}
+</code></pre></article><article id="interaction" data-page="interaction"><div class="eyebrow">RUNS DESIGN / interaction.md</div><h1>通用交互规范 v0.2</h1>
+<p>[ANT] 继承 Ant Design 对应版本组件行为；以下为 [RUNS] 统一使用约定，不重复其 API 文档。</p>
+<table>
+<thead>
+<tr>
+  <th>对象</th>
+  <th>默认选择</th>
+  <th>RunS 约定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Button</td>
+  <td>主、次、文字、危险</td>
+  <td>每个操作区一个主动作；明确动词，避免泛化“确定”；不可逆操作确认</td>
+</tr>
+<tr>
+  <td>Table / List</td>
+  <td>搜索、筛选、排序、分页</td>
+  <td>标题可辨、状态文本、操作靠右；查看后尽量保留筛选和位置</td>
+</tr>
+<tr>
+  <td>Form</td>
+  <td>标签、输入、选择、校验</td>
+  <td>保留已填值；错误贴近字段；必填明确；默认值可修改</td>
+</tr>
+<tr>
+  <td>Modal / Drawer</td>
+  <td>确认、短编辑、上下文详情</td>
+  <td>小任务用弹窗，复杂内容用详情页；取消在左、主操作在右（平台原生约定优先）</td>
+</tr>
+<tr>
+  <td>Tabs / Menu</td>
+  <td>区域切换与导航</td>
+  <td>不把业务状态与导航混为一谈；当前项清晰可见</td>
+</tr>
+<tr>
+  <td>Card / Descriptions</td>
+  <td>实体、信息、摘要</td>
+  <td>不用卡片层层嵌套；先主信息、后元信息</td>
+</tr>
+<tr>
+  <td>Message / Alert / Result</td>
+  <td>短反馈、持续提醒、结果页</td>
+  <td>短反馈不承担唯一错误信息；重要失败保留在原位置</td>
+</tr>
+<tr>
+  <td>Empty / Skeleton / Spin</td>
+  <td>空、初次加载、局部执行</td>
+  <td>区分无数据、无匹配、无权限和错误；提供对应下一步</td>
+</tr>
+<tr>
+  <td>Icons</td>
+  <td>优先 Ant Design Icons</td>
+  <td>同类行为同一图标；模糊图标有文字或可访问名称</td>
+</tr>
+</tbody>
+</table>
+<h2>通用行为</h2>
+<ul>
+<li>列表、详情、编辑页共享同一对象标识和真实状态，不仅在视觉上保持一致。</li>
+<li>可逆、低风险、明确操作直接执行；删除、覆盖、公开发布或跨权限边界等高影响行为说明对象、范围与后果，并获得必要授权。已明确授权且低风险的动作不重复确认。</li>
+<li>提交后反馈真实结果；请求处理中防止重复提交；失败保留输入；有重试时避免重复业务写入。不能用前端 Loading 代替服务端状态。</li>
+<li>权限不足区分“没有权限”和“当前状态不可操作”；提供原因，但不泄露隐私；后端校验不由界面规则替代。</li>
+<li>弹窗支持键盘操作与焦点恢复；长列表、长文本和缩放时不遮挡关键按钮。触屏见 patterns/mobile.md。</li>
+<li>使用短句：动作对象 + 状态 + 必要的下一步。例如“第3页生成失败，可单独重试”，而非“系统出错”。</li>
+</ul>
+<h2>家友编辑部验证约定（业务示例，不是通用流程）</h2>
+<ul>
+<li>投稿确认属于创作端宿主，沿用其已有交互；用户指定副主编（多名时选择），确认后送审。</li>
+<li>独立稿件列表用表格/筛选；详情展示送审版本、审核状态和记录；副主编通过后进入主编审核。</li>
+<li>退回后编辑并主动重新提交，不因编辑自动送审；最终业务状态以该插件 PRD 为准。</li>
+<li>本示例不规定发布追踪、研发权限实现或新业务流程，不另维护 HTML 业务原型。</li>
+</ul>
+</article><article id="ai" data-page="ai"><div class="eyebrow">RUNS DESIGN / ai-interaction.md</div><h1>AI Interaction · 人机协作规范 v0.2</h1><div class="rich"><div><strong>R</strong><b>Role</b><small>角色与能力</small></div><div><strong>I</strong><b>Intention</b><small>意图与任务</small></div><div><strong>C</strong><b>Conversation</b><small>上下文与会话</small></div><div><strong>H</strong><b>Hybrid UI</b><small>混合交互</small></div></div>
+<p>跨 Web、Mobile、Plugin、Learning、Site。以 Ant Design X 的 RICH（Role、Intention、Conversation、Hybrid UI）为参考，以 HAX 的用户控制及容错原则补充。以下为润思候选应用规则 [RUNS]，不是 Ant X 原文或完整替代。</p>
+<h2>1. RICH 对应约定</h2>
+<table>
+<thead>
+<tr>
+  <th>维度</th>
+  <th>润思设计要求</th>
+  <th>验收证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Role</td>
+  <td>明确 AI 的任务角色、可用能力、权限边界；不暗示不存在的能力</td>
+  <td>首次入口说明；越权/不支持行为的反馈</td>
+</tr>
+<tr>
+  <td>Intention</td>
+  <td>明确任务直接执行；关键参数不明才澄清；固定参数优先结构化输入</td>
+  <td>输入与生成范围可查；默认值可改</td>
+</tr>
+<tr>
+  <td>Conversation</td>
+  <td>上下文可追踪，支持修改、延续、停止或新任务；回答与业务写入区分</td>
+  <td>可知道针对哪个对象/版本执行</td>
+</tr>
+<tr>
+  <td>Hybrid UI</td>
+  <td>文本适于解释与模糊意图；表单、卡片、预览、编辑器适于精确操作</td>
+  <td>成果可查看、编辑或应用，不必通过聊天完成全部行为</td>
+</tr>
+</tbody>
+</table>
+<h2>2. 选择介入模式</h2>
+<table>
+<thead>
+<tr>
+  <th>模式</th>
+  <th>适用场景</th>
+  <th>不宜使用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>独立对话</td>
+  <td>开放问答、发散探索、复杂澄清</td>
+  <td>固定步骤、高频批处理</td>
+</tr>
+<tr>
+  <td>内嵌 AI 操作</td>
+  <td>针对现有对象的改写、摘要、单页重生成</td>
+  <td>无明确对象或目标的探索</td>
+</tr>
+<tr>
+  <td>任务式生成</td>
+  <td>明确产出、多个步骤、批量生成</td>
+  <td>单一即时操作不必建完整任务页</td>
+</tr>
+<tr>
+  <td>Agent 执行</td>
+  <td>多步骤、工具调用、可授权外部动作</td>
+  <td>权限、任务状态、恢复能力尚不明确时不假装自动化</td>
+</tr>
+</tbody>
+</table>
+<h2>3. 通用任务闭环</h2>
+<table>
+<thead>
+<tr>
+  <th>阶段</th>
+  <th>默认界面规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>发起</td>
+  <td>显示任务名称、输入、对象及产出类型；示例或 Skill 入口按需出现</td>
+</tr>
+<tr>
+  <td>对齐</td>
+  <td>仅补影响结果的必要信息；展示重要假设；高影响动作明确授权</td>
+</tr>
+<tr>
+  <td>执行</td>
+  <td>显示真实阶段、可核实进度与错误；支持实际可用的停止/取消；不制造百分比、后台承诺或思考过程</td>
+</tr>
+<tr>
+  <td>交付</td>
+  <td>内容预览、文件或可编辑成果；需要来源时可追溯；不能把描述当成已交付文件</td>
+</tr>
+<tr>
+  <td>修正</td>
+  <td>支持局部修改、重试与版本选择（后端支持才展示）；保护人工修改</td>
+</tr>
+<tr>
+  <td>应用</td>
+  <td>保存、采纳、投稿、发布等独立动作；告知执行结果与失败原因</td>
+</tr>
+</tbody>
+</table>
+<p>简单任务可合并阶段；不要求每次对话都弹确认框或显示流程条。</p>
+<h2>4. AI 任务状态（展示语义，不规定后端枚举）</h2>
+<table>
+<thead>
+<tr>
+  <th>状态</th>
+  <th>用户应看到</th>
+  <th>可用操作（真实能力支持时）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>待输入/未开始</td>
+  <td>任务及缺少条件</td>
+  <td>编辑、开始</td>
+</tr>
+<tr>
+  <td>排队/执行中</td>
+  <td>当前真实阶段；有总数才显示分母与百分比</td>
+  <td>停止、查看已有结果</td>
+</tr>
+<tr>
+  <td>待人工确认</td>
+  <td>待决定事项、影响范围、将采取的动作</td>
+  <td>确认、拒绝、调整</td>
+</tr>
+<tr>
+  <td>部分完成/部分失败</td>
+  <td>已完成与失败数量、具体失败项</td>
+  <td>保留成功项，仅重试失败项</td>
+</tr>
+<tr>
+  <td>已完成</td>
+  <td>成果列表、版本及下一步</td>
+  <td>预览、修改、保存/应用</td>
+</tr>
+<tr>
+  <td>已失败</td>
+  <td>可理解原因；保留输入和已有结果</td>
+  <td>重试、修正输入、人工接管</td>
+</tr>
+<tr>
+  <td>已取消</td>
+  <td>停止状态及已产生的成果</td>
+  <td>查看结果、重新发起</td>
+</tr>
+</tbody>
+</table>
+<p>另行展示成果业务状态（未保存/已保存、审核中/已通过、未发布/已发布等），不能用任务完成替代业务成功。若停止仅中止显示或无法撤销已提交动作，应明确说明。后端状态和权限仍需研发验证。</p>
+<h2>5. 组件映射（优先复用 Ant X）</h2>
+<table>
+<thead>
+<tr>
+  <th>用户任务</th>
+  <th>上游候选组件</th>
+  <th>润思补充</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>欢迎与示例</td>
+  <td>Welcome、Prompts</td>
+  <td>用真实能力和产出示例，不泛化承诺</td>
+</tr>
+<tr>
+  <td>对话与历史</td>
+  <td>Bubble、Conversations</td>
+  <td>角色、上下文与任务对象清楚</td>
+</tr>
+<tr>
+  <td>输入与附件</td>
+  <td>Sender、Attachments、Suggestion</td>
+  <td>固定参数可配 Ant Form；附件可移除、状态可见</td>
+</tr>
+<tr>
+  <td>任务过程</td>
+  <td>ThoughtChain + Ant Steps/Progress</td>
+  <td>仅显示真实可公开的动作/工具事件；不要求暴露模型私有推理</td>
+</tr>
+<tr>
+  <td>结果与来源</td>
+  <td>Bubble、FileCard、Sources；按需 XMarkdown</td>
+  <td>文件/成果预览、引用与不确定性说明</td>
+</tr>
+<tr>
+  <td>结果操作</td>
+  <td>Actions + Ant Button</td>
+  <td>复制、修改、重试、采纳按需呈现；有权限和状态约束</td>
+</tr>
+<tr>
+  <td>人工确认</td>
+  <td>Ant Modal / Form / Card</td>
+  <td>明确对象、范围、后果；拒绝不等于执行失败</td>
+</tr>
+</tbody>
+</table>
+<p>组件名来自 <a href="https://x.ant.design/components/overview/">Ant X 组件总览</a>；实际 API、版本、平台适配以项目依赖为准，不强制引入组件库。若采用 Think，只展示产品实际提供且允许公开的说明或过程摘要，不模拟隐藏推理。</p>
+<h2>6. 润思创作类特别约定</h2>
+<ul>
+<li>AI 生成内容先以成果对象呈现；保存、覆盖、投稿、发布必须有清楚的业务含义与权限边界。</li>
+<li>区分任务级指令、局部内容指令、用户人工修改；重新生成前说明范围，尽量保留其他已确认内容。</li>
+<li>批量任务按可独立重试单元展示状态；展示已完成/总数（总数可得时）、失败项及结果入口；不因一个失败丢弃已完成成果。</li>
+<li>版本及来源按业务需求保存：输入摘要、引用素材、任务/成果版本、人工改动、关键授权记录；隐私信息最小化，不暴露内部日志、凭据或其他用户数据。</li>
+<li>AI 不替代审核责任；产品须支持人工编辑与审核。高影响外部操作需要明确授权；不能把 AI 自检当作人工批准。</li>
+<li>生成内容依赖外部事实时区分引用与推断；明确无法验证的信息；来源不存在时不伪造。</li>
+</ul>
+<h2>7. 家友情报图文生成验证（假设样例，不宣称现有能力）</h2>
+<p>任务输入：日报、期数、目标平台/风格；固定规则来自已确认 Skill，避免重复询问。执行：6 页生成，假设 5/6 成功，第3页失败。成果：预览已完成页面，单页重试若有真实能力，保护其它页面；质检检查头条层级、边距、文字裁切、风格一致。人工确认后才进入业务应用。无单页重试或版本保存能力时应标出缺口，不画成已实现功能。</p>
+<h2>8. 参考</h2>
+<ul>
+<li>https://x.ant.design/docs/spec/introduce-cn/ （RICH）</li>
+<li>https://x.ant.design/docs/spec/define-intention-type/ （意图与介入方式）</li>
+<li>https://x.ant.design/docs/spec/conversation-design/ （会话）</li>
+<li>https://x.ant.design/components/overview/ （组件）</li>
+<li>https://www.microsoft.com/en-us/haxtoolkit/ai-guidelines/ （HAX）</li>
+</ul>
+</article><article id="web" data-page="web"><div class="eyebrow">RUNS DESIGN / patterns/web.md</div><h1>Web 适配 v0.2</h1>
+<p>[RUNS] 生产力 Web/SaaS 默认采用 Ant Design 的浅色、标准密度主题，使用 <code>../tokens.json</code>。现有产品先核对版本，不强制迁移。</p>
+<ul>
+<li>布局：页标题及关键操作、筛选区、内容区；有必要才设置侧栏和二级导航。主工作区间距沿用上游及现有项目；24px / 16px 仅作原型参考，保持对齐。</li>
+<li>列表优先 Table；窄空间可用列表或可横滚表格，核心信息及操作可达。详情优先信息层级与正文阅读，长编辑不塞进确认弹窗。</li>
+<li>编辑/生成场景可采用编辑区+预览或侧边 AI 面板；不强制三栏。按 <code>../ai-interaction.md</code> 展示真实任务、结果和操作。</li>
+<li>响应式：依据内容宽度调整，不固定桌面布局；支持窄窗口、200%缩放及键盘。触屏场景参考 mobile.md。</li>
+<li>Ant v5/v6 等支持主题配置时可读取 tokens.json 的 antdTheme.token 作为候选；核对实际版本 API、衍生色、焦点和弹窗容器。使用 context-aware Modal/Message 等方案保持主题；不要全局覆盖 CSS。非 React 用同语义 CSS 变量。</li>
+</ul>
+</article><article id="plugin" data-page="plugin"><div class="eyebrow">RUNS DESIGN / patterns/plugin.md</div><h1>Plugin 适配 v0.2</h1>
+<ul>
+<li>宿主内嵌菜单、入口、确认弹窗优先跟随既有宿主组件与视觉；插件不得向宿主全局注入主题。</li>
+<li>独立插件页面继承 Web 基线及 AI 交互规范。小窗口遵循内容优先，避免强制完整后台导航。</li>
+<li>同一业务跨宿主与独立页时，对象、版本、状态、权限与动作语义必须一致；视觉可以不同。</li>
+<li>家友编辑部：投稿弹窗属于润思创作端；稿件列表、详情属于独立页。实际宿主样式待核验；原型不得自称真实宿主还原。</li>
+<li>业务流程、存储、权限归属、发布策略由产品及研发文件决定，不由设计体系定义。</li>
+</ul>
+</article><article id="mobile" data-page="mobile"><div class="eyebrow">RUNS DESIGN / patterns/mobile.md</div><h1>Mobile 最小基线 v0.2</h1>
+<p>本文件仅提供跨端保护规则；详细规范 P1，银河 AI 学整体 Figma/VIS 待核对。遵循适用平台原生交互及 <a href="https://mobile.ant.design/">Ant Design Mobile</a>（如适用），不移植桌面后台组件尺寸。</p>
+<ul>
+<li>语义：品牌、文字层级、业务状态、AI 控制与成果应用继承通用规则；学习类可使用其已批准的角色、配色和视觉资产。</li>
+<li>触控：建议关键交互目标 iOS 至少44pt、Android 至少48dp；移动 Web 建议44 CSS px。遵循实际平台无障碍规范，避免过密。</li>
+<li>导航、返回、安全区、键盘、系统弹窗与手势优先平台惯例；避免固定底栏遮挡输入和内容。</li>
+<li>内容按屏宽重排，表格按任务转换为卡片/列表，重要操作在触屏可达，不依赖 hover；长任务恢复/后台行为必须符合真实系统能力。</li>
+<li>字体尺寸、色彩变体、圆角、导航结构按产品确认，不把桌面32px控件及24px标题直接强制用于 App。</li>
+</ul>
+</article><article id="agents" data-page="agents"><div class="eyebrow">RUNS DESIGN / AGENTS.md</div><h1>RunS Design · Agent 使用规范 v0.2</h1>
+<p>适用设计、HTML 原型和前端开发任务。候选规范未冻结前，结果标记 DRAFT_FOR_VALIDATION。</p>
+<h2>1. 输入</h2>
+<p>读取本包 README、DESIGN.md、tokens.json、interaction.md；AI 功能增加 ai-interaction.md；按场景选择 patterns/ 下文件。读取具体 PRD、参考截图及现有实现约束。可访问时读取 https://ant.design/design.md 与 https://x.ant.design/docs/spec/introduce-cn/；查实际组件版本文档。无法读取时列明，不伪称已验证。</p>
+<h2>2. 工作规则</h2>
+<p>先确认页面归属、目标、信息结构、关键状态和业务权限，再选择成熟组件；只在有影响的关键约束缺失时澄清。品牌差异消费 tokens.json，其余视觉参数继承实际组件版本或对应语义映射，场景例外明确记录。原型使用假数据并显式标记，不连接生产写入。不得自行换库、改宿主、追加业务权限、虚构执行状态或确认操作已发生。未经授权不提交仓库变更。</p>
+<h2>3. 输出与验收</h2>
+<p>交付可检查的页面/原型、适用规范版本、差异说明、未覆盖状态及实现假设。设计与研发共同确认以下条目（不适用项注明理由）：</p>
+<ul>
+<li>[ ] 品牌资产、色彩及主交互色使用正确；主题未污染宿主。</li>
+<li>[ ] 页面类型、字号、间距、圆角与场景规范相符；主次操作明确。</li>
+<li>[ ] 实际组件及平台版本已核对；没有未经要求的组件库迁移。</li>
+<li>[ ] 常规、空、加载、失败、无权限状态有对应反馈；失败保留必要输入。</li>
+<li>[ ] 状态不只用颜色；对比度、焦点、触控目标及窄屏/缩放已检查。</li>
+<li>[ ] AI 入口说明能力；任务范围、版本和对象清楚。</li>
+<li>[ ] 执行状态真实；取消、重试、部分失败符合实际能力。</li>
+<li>[ ] AI 成果可预览、应用；生成与保存/投稿/发布独立；无越权操作。</li>
+<li>[ ] 高影响操作确认；用户拒绝及异常恢复可走通。</li>
+<li>[ ] 交付标记原型/生产状态；已知缺口及假设如实列出。</li>
+</ul>
+<h2>4. 可复制任务前缀</h2>
+<blockquote>
+<p>本任务遵循 RunS Design v0.2。先读取 DESIGN.md、tokens.json、interaction.md、适用 patterns；涉及 AI 功能时读取 ai-interaction.md。继承 Ant Design/Ant Design X，优先复用现有项目组件；仅按规范做品牌与场景适配。不自行扩展业务流程或权限。交付时对照 AGENTS.md 验收，并列出偏差、未验证项及需要确认的决定。</p>
+</blockquote>
+<h2>5. 变更回流</h2>
+<p>记录：项目/页面、规范版本、问题、截图或复现、影响范围、解决方案、是否通用、批准状态。重复发生且有跨项目价值时提议更新通用规范；否则留在产品文档。冻结及发布由团队决定，不由 Agent 自行宣布。</p>
+<h2>6. 跨仓库接入</h2>
+<p>业务仓库根目录的 AGENTS.md 应声明已授权的本地路径或 <a href="https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design">RunS Design 仓库入口</a>，并锁定 tag 或 commit。跨仓库引用需要具备读权限并实际读取。访问受限时说明缺口并使用经授权的同版本本地副本。先读取核心文件，再按任务读取场景文件；不必扫描全部目录或以网页截图替代源文档。参见 USAGE.md。</p>
+</article><article id="usage" data-page="usage"><div class="eyebrow">RUNS DESIGN / USAGE.md</div><h1>接入与发布</h1>
+<h2>权威源与展示</h2>
+<p>规范维护在 <a href="https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design">dq-toolkit 的 runs-design 目录</a>。Markdown 与 tokens.json 是规范源；<code>docs/index.html</code> 是派生的单文件站点快照，保留版本号。HTML 不依赖网络请求、CDN 或其他本地文件；可直接打开，也可复制完整源码至润思 HTML 页面。是否允许完整文档标签、内联 JS/CSS 与交互需在润思宿主实际验证；不要将私有信息发布到公开站点。</p>
+<h2>Agent 接入</h2>
+<p>业务仓库的根 AGENTS.md 中写入：</p>
+<pre><code class="language-text">设计任务遵循 RunS Design，规范来源为https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design；锁定已确认的 tag 或 commit，优先本地 checkout。
+先读 README.md、DESIGN.md、tokens.json、interaction.md、AGENTS.md；涉及 AI 功能再读 ai-interaction.md，按产品形态读 patterns/web.md、patterns/plugin.md 或 patterns/mobile.md。
+继承项目实际组件版本；不可擅自更换组件库、覆盖宿主或改动业务权限。交付注明规范版本、偏差和未验证项。
+无法访问规范时先说明缺口，使用经授权的同版本本地副本。
+</code></pre>
+<p>初期可在本机相邻目录 clone 规范仓库；也可随项目保存一份固定版本的规范快照。云端 Agent 需要具备仓库读权限或上传快照。不要只提供可视化网站 URL 作为唯一 Agent 输入。Codex 自动读取的是工作目录路径中的 AGENTS.md，不会自动跨仓库读取；业务仓库需显式指向共享规范。</p>
+<h2>更新发布</h2>
+<ol>
+<li>修改 Markdown / JSON，记录原因及验证状态，经团队评审。</li>
+<li>在规范目录执行 <code>python3 -m pip install mistune==3.1.4</code>（仅生成工具依赖），再执行 <code>python3 build_site.py</code> 重新生成 HTML。</li>
+<li>检查页面与源码一致，验证后提交 PR。团队确认版本后再创建 tag 或 release。</li>
+<li>获准发布后，将完整 HTML 源码复制到润思并验证宿主兼容性。当前线上规范站待发布。</li>
+<li>业务仓库按需升级固定版本。</li>
+</ol>
+</article><article id="changes" data-page="changes"><div class="eyebrow">RUNS DESIGN / CHANGELOG.md</div><h1>变更记录</h1>
+<h2>v0.2 · DRAFT_FOR_VALIDATION</h2>
+<ul>
+<li>以 Ant Design / Ant Design X 为主要设计依据；VIS 限于品牌参考，补记已取得两份文档及色值差异。</li>
+<li>主题覆盖缩减为主交互色与链接色；其余默认上游继承，保留可访问性验收。</li>
+<li>保留人机协作、插件宿主、移动端和双场景验证约定；未完成生产验证。</li>
+<li>增加单文件规范站、生成脚本、团队与 Agent 接入说明。</li>
+<li>尚无锁定的上游组件版本；按业务仓库依赖版本核对，正式冻结前记录版本和证据。</li>
+</ul>
+<h3>2026-12-07 · 工程化整理</h3>
+<ul>
+<li>将候选规范纳入 <code>xrundaLab/dq-toolkit</code> 的 <code>runs-design/</code>，同步跨仓库引用和站点导航。</li>
+<li>完善团队快速开始、Agent 接入示例、上游核验记录和维护流程，重新生成离线 HTML。</li>
+<li>沿用 v0.2 候选状态、既有品牌参数与交互规则，实际项目验证和润思宿主验证待完成。</li>
+</ul>
+</article><footer>RunS Design v0.2 · DRAFT_FOR_VALIDATION · 由 Markdown / JSON 生成 · 非正式发布 · 所有示例仅供验证</footer></main></div></div><script>(function(){const root=document.getElementById('runs-design'),pages=Array.from(root.querySelectorAll('[data-page]')),links=Array.from(root.querySelectorAll('[data-nav]')),search=root.querySelector('#rd-search'),status=root.querySelector('#rd-search-status'),hero=root.querySelector('#rd-hero');function show(id){let active=pages.find(p=>p.dataset.page===id)||pages[0];pages.forEach(p=>p.hidden=p!==active);links.forEach(a=>{const selected=a.dataset.nav===active.dataset.page;a.classList.toggle('active',selected);if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});hero.hidden=active.dataset.page!=='overview';}function route(){show(location.hash.slice(1));}root.addEventListener('click',event=>{const link=event.target.closest('a[href^="#"]');if(!link)return;search.value='';links.forEach(x=>x.hidden=false);status.textContent='';show(link.hash.slice(1));});search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();const hits=pages.filter(p=>!q||p.textContent.toLowerCase().includes(q));links.forEach(a=>a.hidden=!hits.some(p=>p.dataset.page===a.dataset.nav));status.textContent=q?(hits.length?'匹配 '+hits.length+' 个章节，点击查看':'未找到匹配章节'):'';if(q&&hits.length)show(hits[0].dataset.page);else if(!q)route();});window.addEventListener('hashchange',route);route();})();</script></body></html>
