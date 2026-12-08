@@ -1,4 +1,4 @@
-# AI Interaction · 人机协作规范 v0.2
+# AI Interaction · 人机协作规范 v0.3
 
 跨 Web、Mobile、Plugin、Learning、Site。以 Ant Design X 的 RICH（Role、Intention、Conversation、Hybrid UI）为参考，以 HAX 的用户控制及容错原则补充。以下为润思候选应用规则 [RUNS]，不是 Ant X 原文或完整替代。
 

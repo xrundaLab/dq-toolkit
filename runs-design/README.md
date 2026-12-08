@@ -1,6 +1,6 @@
-# RunS Design v0.2 · 润思产品设计体系
+# RunS Design v0.3 · 润思产品设计体系
 
-2026-12-07 | 候选规范（DRAFT_FOR_VALIDATION） | 面向产品、设计、研发及 AI Agent
+2026-12-08 | 候选规范（DRAFT_FOR_VALIDATION） | 面向产品、设计、研发及 AI Agent
 
 ## 1. 定位
 统一润思数字产品的设计语言与人机协作体验。覆盖 Web、Mobile、Plugin、Learning、Site；不要求相同布局、视觉密度或组件库。AI 交互属于跨端核心规范，不是独立终端。家友编辑部是首个业务型验证项目，家友情报图文生成是建议的 AI 验证项目。
@@ -27,16 +27,18 @@ RunS Design 以成熟设计体系为底座，维护润思必要的品牌适配�
 | 文件 | 用途 |
 |---|---|
 | [DESIGN.md](DESIGN.md) | 核心视觉语言与品牌适配 |
-| [tokens.json](tokens.json) | 品牌颜色和最小主题映射 |
+| [tokens.json](tokens.json) | VIS、Productivity 覆盖与语义标签 |
 | [interaction.md](interaction.md) | 通用交互与反馈 |
 | [ai-interaction.md](ai-interaction.md) | 跨端 AI 交互和 RICH 范式 |
 | [AGENTS.md](AGENTS.md) | Agent 工作约定和交付自检 |
 | [Web](patterns/web.md) · [Mobile](patterns/mobile.md) · [Plugin](patterns/plugin.md) | 场景适配及宿主边界 |
-| [USAGE.md](USAGE.md) · [CHANGELOG.md](CHANGELOG.md) · [build_site.py](build_site.py) | 接入、变更与生成脚本 |
+| [effective-theme.json](effective-theme.json) | 生成的 Ant Default / Productivity 有效主题及来源 |
+| [site/catalog.mjs](site/catalog.mjs) | 示例清单、使用规则、Token 与上游链接 |
+| [USAGE.md](USAGE.md) · [CHANGELOG.md](CHANGELOG.md) | 接入、变更与生成脚本 |
 
 ### AI Agent
 
-1. 优先读取本 README、[DESIGN.md](DESIGN.md)、[tokens.json](tokens.json)、[interaction.md](interaction.md) 和 [AGENTS.md](AGENTS.md)，同时读取实际业务需求、产品上下文及对应组件版本。
+1. 优先读取本 README、[DESIGN.md](DESIGN.md)、[tokens.json](tokens.json)、[interaction.md](interaction.md) 和 [AGENTS.md](AGENTS.md)，同时读取实际业务需求、产品上下文及对应组件版本。查最终值时读 effective-theme.json；按 site/catalog.mjs 定位示例源码。
 2. 涉及 AI 时追加 [ai-interaction.md](ai-interaction.md)。按需选读 [Web](patterns/web.md)、[Mobile](patterns/mobile.md) 或 [Plugin](patterns/plugin.md)，无需扫描整个仓库。Learning 和 Site 暂用通用规则与现有产品约束，分别保留课程视觉与网站品牌表达空间。
 3. 正式任务固定已确认版本或 Git commit。跨仓库链接需要读权限和实际读取。访问受限时说明缺口，并使用经授权、版本明确的本地副本。
 4. 按 AGENTS.md 自检，交付时注明规范版本或 commit、规范偏差及未验证事项。
@@ -65,12 +67,12 @@ RunS Design 以成熟设计体系为底座，维护润思必要的品牌适配�
 - A 家友编辑部：验证稿件列表、详情、投稿确认（宿主）、审核/退回/重新提交；使用独立业务原型，不在本包维护第二份原型。
 - B 家友情报图文生成（建议）：验证输入、批量任务、部分失败、预览、单页重试、人工质检与成果应用。
 - 两场景记录实际页面、偏差、原因、修订建议；仅重复且可复用的问题进入通用规范。业务专属规则留在 PRD。
-- 通过后冻结 v0.2；后续采用版本号、变更记录和明确适用项目。主题差异参数只在 tokens.json 维护。站点 HTML 是源文件的派生快照，更新后重新生成；不得单独修改站点规则。
+- 通过实际项目验证并经团队确认后考虑冻结 v0.3；后续采用版本号、变更记录和明确适用项目。主题差异参数只在 tokens.json 维护。站点 HTML 是源文件的派生快照，更新后重新生成；不得单独修改站点规则。
 - 暂不建设自研组件库、完整 Figma 库、复杂站点平台、自动化检查平台或强制迁移旧项目。
 
 ## 5. 上游参考与核验
 
-核验日期 **2026-12-07**。以下版本为参考页面所示版本，业务项目按实际依赖选用，候选规范尚未锁定上游组件版本。
+核验日期 **2026-12-07**。以下为 v0.2 核验记录。v0.3 展示工程的精确依赖、选型与上游依据见 [references.md](references.md)；业务项目继续依各自版本核对。
 
 | 参考 | 用途与继承方式 | 核验结果 |
 |---|---|---|
@@ -90,9 +92,9 @@ RunS Design 以成熟设计体系为底座，维护润思必要的品牌适配�
 
 ## 6. 可视化规范站
 
-权威源在 [GitHub 的 runs-design 目录](https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design)。下载 [docs/index.html](docs/index.html) 后可直接离线浏览，CSS、JavaScript、正文及示例均内嵌。获准发布时，将完整 HTML 源码复制到润思 HTML 页面，先验证宿主是否支持完整文档标签、内联脚本和交互。**润思线上规范站**待发布，宿主兼容性待验证。
+下载 [docs/index.html](docs/index.html) 用浏览器离线打开。站点保留章节导航和搜索，并用 Ant Design、Ant Design X、ProComponents 的实际运行例展示两套主题。示例数据均为模拟。交互需 JavaScript。脚本受限时，使用 [docs/static.html](docs/static.html) 浏览真实组件预渲染画面、完整正文、双主题参数和示例源码。
 
-每次改动规范源后，在 `runs-design/` 下运行 `python3 -m pip install mistune==3.1.4`（首次安装构建依赖）和 `python3 build_site.py`。HTML 是自动生成的展示产物，规范正文维护在 Markdown 和 JSON 源文件中。
+在 `runs-design/` 下用 Node.js ≥22.12 执行 `npm ci`、`npm run build`、`npm run check`。构建同样产出 `dist/index.html` 及单独的 JS/CSS，详见 [USAGE.md](USAGE.md)。
 
 ## 7. 维护与贡献
 
