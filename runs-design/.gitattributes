@@ -1,0 +1,4 @@
+# Bundled upstream JavaScript contains significant template-literal whitespace.
+docs/index.html -whitespace linguist-generated=true
+docs/static.html -whitespace linguist-generated=true
+effective-theme.json linguist-generated=true
