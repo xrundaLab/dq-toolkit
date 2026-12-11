@@ -1,0 +1,181 @@
+diff --git a/.dumi/theme/layouts/DocLayout/index.tsx b/.dumi/theme/layouts/DocLayout/index.tsx
+index 85fd0a3..7ff0cc9 100644
+--- a/.dumi/theme/layouts/DocLayout/index.tsx
++++ b/.dumi/theme/layouts/DocLayout/index.tsx
+@@ -35,6 +35,10 @@ const DocLayout: React.FC = () => {
+   const location = useLocation();
+   const { pathname, search, hash } = location;
+   const [locale, lang] = useLocale(locales);
++  const officialPath = location.pathname.replace(/^\/antd(?=\/)/, '');
++  const officialComponent = /^\/components\/[^/]+\/?$/.test(officialPath)
++    ? 'https://ant.design' + officialPath.replace(/\/$/, '') + (lang === 'cn' ? '-cn/' : '/')
++    : undefined;
+   const timerRef = useRef<ReturnType<typeof setTimeout>>(null!);
+   const { direction } = React.use(SiteContext);
+   const { loading } = useSiteData();
+@@ -86,8 +90,13 @@ const DocLayout: React.FC = () => {
+     if (pathname.startsWith('/theme-editor') || pathname.startsWith('/theme-market')) {
+       return outlet;
+     }
+-    return <SidebarLayout>{outlet}</SidebarLayout>;
+-  }, [pathname, outlet, locale.title, locale.description]);
++    return <SidebarLayout>{officialComponent && (
++            <p><a data-runs-upstream href={officialComponent} target="_blank" rel="noreferrer">
++              查看官方组件文档 ↗
++            </a></p>
++          )}
++          {outlet}</SidebarLayout>;
++  }, [officialComponent, pathname, outlet, locale.title, locale.description]);
+ 
+   return (
+     <>
+diff --git a/.dumi/theme/layouts/GlobalLayout.tsx b/.dumi/theme/layouts/GlobalLayout.tsx
+index d197f27..4de6af9 100644
+--- a/.dumi/theme/layouts/GlobalLayout.tsx
++++ b/.dumi/theme/layouts/GlobalLayout.tsx
+@@ -60,6 +60,39 @@ const getAlgorithm = (themes: ThemeName[] = [], resolvedTheme: Theme) =>
+     })
+     .filter(Boolean);
+ 
++const runsTokens = {
++  "colorPrimary": "#7040D8",
++  "colorLink": "#7040D8",
++  "colorPrimaryHover": "#8051E4",
++  "colorPrimaryActive": "#5D32B9",
++  "colorPrimaryBg": "#F4EEFF",
++  "colorLinkHover": "#8051E4",
++  "colorLinkActive": "#5D32B9",
++  "colorText": "#1E1E1E",
++  "colorTextSecondary": "#666666",
++  "colorTextTertiary": "#757575",
++  "colorBgLayout": "#F5F5F5",
++  "colorBgContainer": "#FFFFFF",
++  "colorFillAlter": "#FAFAFA",
++  "colorBorder": "#D9D9D9",
++  "colorSplit": "#F0F0F0",
++  "fontSize": 14,
++  "fontSizeHeading3": 24,
++  "fontSizeHeading5": 16,
++  "fontSizeSM": 12,
++  "controlHeight": 32,
++  "controlHeightSM": 24,
++  "controlHeightLG": 40,
++  "borderRadius": 6,
++  "borderRadiusLG": 8,
++  "paddingXXS": 4,
++  "paddingXS": 8,
++  "paddingSM": 12,
++  "padding": 16,
++  "paddingLG": 24,
++  "paddingXL": 32
++};
++
+ const GlobalLayout: React.FC = () => {
+   const outlet = useOutlet();
+   const [searchParams, setSearchParams] = useSearchParams();
+@@ -251,7 +284,11 @@ const GlobalLayout: React.FC = () => {
+         linters={[legacyNotSelectorLinter, parentSelectorLinter, NaNLinter]}
+       >
+         <SiteContext value={siteContextValue}>
+-          <SiteThemeProvider theme={themeConfig}>
++          <SiteThemeProvider theme={{
++            ...themeConfig,
++            cssVar: { key: 'runs-productivity' },
++            token: { ...themeConfig.token, ...runsTokens },
++          }}>
+             <HappyProvider disabled={!theme.includes('happy-work')}>
+               <ConfigProvider {...componentsClassNames}>
+                 <App>{outlet}</App>
+diff --git a/.dumi/theme/slots/Content/Contributors.tsx b/.dumi/theme/slots/Content/Contributors.tsx
+index 87a8127..ca0df1c 100644
+--- a/.dumi/theme/slots/Content/Contributors.tsx
++++ b/.dumi/theme/slots/Content/Contributors.tsx
+@@ -87,8 +87,8 @@ const Contributors: React.FC<ContributorsProps> = (props) => {
+     error,
+     isLoading,
+   } = useSWR<string[], Error>(
+-    process.env.NODE_ENV === 'production' && !isPreviewSite && dataKey
+-      ? [`/contributors/${dataKey}.json`]
++    process.env.UMI_APP_RUNS_CONTRIBUTORS === 'available' && !isPreviewSite && dataKey
++      ? [`/antd/contributors/${dataKey}.json`]
+       : null,
+     fetcher,
+     swrConfig,
+diff --git a/.dumi/theme/slots/Header/index.tsx b/.dumi/theme/slots/Header/index.tsx
+index d67a412..3a7ed89 100644
+--- a/.dumi/theme/slots/Header/index.tsx
++++ b/.dumi/theme/slots/Header/index.tsx
+@@ -13,7 +13,6 @@ import versionsFile from '../../../../public/versions.json';
+ import useLocale from '../../../hooks/useLocale';
+ import useLocalStorage from '../../../hooks/useLocalStorage';
+ import { getBannerData } from '../../../pages/index/components/util';
+-import ThemeSwitch from '../../common/ThemeSwitch';
+ import DirectionIcon from '../../icons/DirectionIcon';
+ import { ANT_DESIGN_NOT_SHOW_BANNER } from '../../layouts/GlobalLayout';
+ import * as utils from '../../utils';
+@@ -190,9 +189,7 @@ const Header: React.FC = () => {
+       : false;
+ 
+   const { data: versions = [], isLoading } = useSWR<VersionItem[]>(
+-    process.env.NODE_ENV === 'production' && typeof window !== 'undefined'
+-      ? `${window.location.origin}/versions.json`
+-      : null,
++    null,
+     fetcher,
+     {
+       fallbackData: versionsFile,
+@@ -386,7 +383,6 @@ const Header: React.FC = () => {
+       pure
+       aria-label="RTL Switch Button"
+     />,
+-    <ThemeSwitch key="theme" />,
+     <a
+       key="github"
+       href="https://github.com/ant-design/ant-design"
+diff --git a/.dumirc.ts b/.dumirc.ts
+index 6d07d30..47225c6 100644
+--- a/.dumirc.ts
++++ b/.dumirc.ts
+@@ -50,7 +50,7 @@ const alibabaSansFontFaceStyle = alibabaSansFonts
+ const isCloudflarePages = process.env.CF_PAGES === '1';
+ 
+ export default defineConfig({
+-  plugins: ['dumi-plugin-color-chunk'],
++  plugins: ['dumi-plugin-color-chunk', './.dumi/runs-preview-plugin.ts'],
+ 
+   // For <Link prefetch />
+   routePrefetch: {},
+@@ -84,7 +84,8 @@ export default defineConfig({
+     },
+   },
+   crossorigin: {},
+-  runtimePublicPath: {},
++  base: '/antd/',
++  publicPath: '/antd/',
+   outputPath: '_site',
+   favicons: ['https://gw.alipayobjects.com/zos/rmsportal/rlpTLlbMzTNYuZGGCVYM.png'],
+   styles: [alibabaSansFontFaceStyle],
+diff --git a/.dumi/runs-preview-plugin.ts b/.dumi/runs-preview-plugin.ts
+new file mode 100644
+index 0000000..e14dce5
+--- /dev/null
++++ b/.dumi/runs-preview-plugin.ts
+@@ -0,0 +1,6 @@
++import path from 'node:path';
++import type { IApi } from 'dumi';
++
++export default function runsPreviewPlugin(api: IApi) {
++  api.addRuntimePlugin(() => [path.join(api.cwd, '.dumi/runs-preview-runtime.ts')]);
++}
+diff --git a/.dumi/runs-preview-runtime.ts b/.dumi/runs-preview-runtime.ts
+new file mode 100644
+index 0000000..dafad82
+--- /dev/null
++++ b/.dumi/runs-preview-runtime.ts
+@@ -0,0 +1,6 @@
++// Dumi exports standalone demos as client-rendered shells. Its default
++// detection checks /~demos at the root, so account for this mirror's base.
++export function modifyClientRenderOpts<T extends { hydrate?: boolean }>(options: T): T {
++  const pathname = typeof window === 'undefined' ? '' : window.location.pathname;
++  return pathname.startsWith('/antd/~demos/') ? { ...options, hydrate: false } : options;
++}

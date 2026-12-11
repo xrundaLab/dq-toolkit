@@ -1,0 +1,15 @@
+diff --git a/packages/x/components/code-highlighter/CodeHighlighter.tsx b/packages/x/components/code-highlighter/CodeHighlighter.tsx
+index 886a02f..e734692 100644
+--- a/packages/x/components/code-highlighter/CodeHighlighter.tsx
++++ b/packages/x/components/code-highlighter/CodeHighlighter.tsx
+@@ -25,8 +25,9 @@ const getAsyncHighlighter = (lang: string) => {
+   if (!highlighterCache.has(lang)) {
+     const LazyHighlighter = lazy(async () => {
+       try {
++        const grammar = lang === 'html' ? 'markup' : lang;
+         const langModule = await import(
+-          `react-syntax-highlighter/dist/esm/languages/prism/${lang}`
++          `react-syntax-highlighter/dist/esm/languages/prism/${grammar}`
+         );
+         SyntaxHighlighter.registerLanguage(lang, langModule.default);
+       } catch (error) {

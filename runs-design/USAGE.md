@@ -27,7 +27,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-可用 `RUNS_DESIGN_CHROME` 指定本机 Chrome 可执行文件。测试覆盖本地文件离线运行、1600/390px 下的布局、主题切换、组件流程和静态无脚本模式。修改规范后同步检查 [checks/coverage.json](checks/coverage.json) 的历史规则与场景范围。GitHub 提交前使用 `git diff --check` 和 `git diff --name-only` 检查范围，然后走 PR 评审。团队确认版本后再创建 tag 或 release。
+可用 `RUNS_DESIGN_CHROME` 指定本机 Chrome 可执行文件。测试覆盖本地文件离线运行、1600/390px 下的布局、润思默认主题、组件流程和静态无脚本模式。修改规范后同步检查 [checks/coverage.json](checks/coverage.json) 的历史规则与场景范围。GitHub 提交前使用 `git diff --check` 和 `git diff --name-only` 检查范围，然后走 PR 评审。团队确认版本后再创建 tag 或 release。
 
 运行 `npx --yes --package=@ant-design/cli@6.7.3 antd info Button` 可查询上游 API。将 `info Button` 改为 `token Button`、`demo Select basic` 或 `design.md --lang zh` 可查 Token、示例源码与设计语言。CLI 结果用于理解上游；本仓库的最终有效参数取自随工程锁定的实际算法与组件。
 
@@ -35,9 +35,9 @@ npm run test:browser
 
 | 产物 | 使用方式 | 能力 |
 |---|---|---|
-| [docs/index.html](docs/index.html) | 本地打开或导入完整 HTML | 真实交互、主题切换、搜索、完整规范、示例源码 |
+| [docs/index.html](docs/index.html) | 本地打开或导入完整 HTML | 真实交互、搜索、完整规范、示例源码 |
 | dist/index.html / site.js / site.css | 将整个 dist 目录作为静态站点提供 | 同一交互站拆分资源，以适配静态托管和外部脚本策略 |
-| [docs/static.html](docs/static.html) | 本地打开或在脚本受限宿主试导入 | Productivity 真实组件初始画面、可见状态、完整规则和源码、双主题参数表；使用章节锚点，无实时搜索/换肤/演示操作 |
+| [docs/static.html](docs/static.html) | 本地打开或在脚本受限宿主试导入 | Productivity 真实组件初始画面、可见状态、完整规则和源码、双主题参数表；使用章节锚点，无实时搜索/演示操作 |
 
 离线页面加载不需要 CDN，参考链接需要联网。完整单文件依赖内联脚本、内联样式及 Ant/X/Pro 动态注入的样式标签。若 CSP 禁止脚本，静态正文和预渲染内容仍在；可直接改用静态版。若 CSP 也禁止内联 CSS、style 属性，或导入器重写 DOM，则需实测视觉和交互是否保留。拆分站点仍包含预渲染样式标签和运行时样式注入。润思实际的 CSP、净化规则、可导入体积、完整文档标签、键盘及弹层行为均待验证。首次走查使用获准的测试页面。
 

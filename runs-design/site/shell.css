@@ -3,7 +3,7 @@ body{margin:0}
 #runs-design{color:var(--rd-text);background:var(--rd-page);min-height:100vh}
 #runs-design .rd-top{position:sticky;top:0;z-index:8;display:flex;align-items:center;gap:16px;min-height:60px;padding:0 28px;background:var(--rd-surface);border-bottom:1px solid var(--rd-line)}
 .rd-brand{font-size:20px;font-weight:720;letter-spacing:-.04em;color:var(--rd-text)}
-.rd-brand::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;background:var(--rd-brand);transform:rotate(45deg)}
+.rd-brand{display:inline-flex;align-items:center;gap:10px}.rd-brand-logo{width:92px;height:auto;max-height:34px}
 .rd-version{font-size:12px;color:var(--rd-muted)}
 .rd-theme{margin-left:auto;display:flex;align-items:center;gap:8px}
 .rd-theme select,.rd-search{font:inherit;color:inherit;background:var(--rd-surface);border:1px solid var(--rd-border);border-radius:6px;padding:5px 9px;max-width:100%}

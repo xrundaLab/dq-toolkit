@@ -1,0 +1,12 @@
+{"kind":"portal","browser":"159.0.8154.58","checks":["logo on portal, design, Markdown","390px and desktop","Chinese search and empty results","official link destination","standalone demo search"]}
+{"kind":"theme","path":"/antd/components/grid-cn/","value":"#7040d8","status":"pass"}
+{"kind":"theme","path":"/antd/components/space-cn/","value":"#7040d8","status":"pass"}
+{"kind":"theme","path":"/antd/components/layout-cn/","value":"#7040d8","status":"pass"}
+{"kind":"theme","path":"/antd/~demos/layout-demo-basic/","value":"#7040d8","status":"pass"}
+{"kind":"theme","path":"/x/~demos/sender-demo-basic/","value":"#7040d8","status":"pass"}
+{"kind":"theme","path":"/mobile/~demos/button-demo1/","value":"#7040d8","status":"pass"}
+{"kind":"theme","path":"/pro-components/components/query-filter","value":"#7040d8","status":"pass"}
+{"kind":"theme","path":"/pro-components/playground/pro-table","value":"#7040d8","status":"pass"}
+{"kind":"theme","path":"/x/components/sender-cn/","value":"#7040d8","status":"pass"}
+{"kind":"theme","path":"/pro-patterns/form/basic-form/","value":"#7040d8","status":"pass"}
+{"kind":"theme","path":"/pro-patterns/list/table-list/","value":"#7040d8","status":"pass"}
