@@ -1,0 +1,41 @@
+diff --git a/config/config.ts b/config/config.ts
+index 91998da..d25d181 100644
+--- a/config/config.ts
++++ b/config/config.ts
+@@ -13,6 +13,8 @@ const postcssDisableCSSVars = require('../scripts/postcss-disable-css-vars.js')
+ 
+ const config: IConfig = {
+   mode: 'site',
++  base: '/mobile/',
++  publicPath: '/mobile/',
+   title: 'Ant Design Mobile',
+   logo: 'https://gw.alipayobjects.com/zos/bmw-prod/b874caa9-4458-412a-9ac6-a61486180a62.svg',
+   favicon:
+diff --git a/src/global/theme-default.less b/src/global/theme-default.less
+index 23e8c83..3151bfe 100644
+--- a/src/global/theme-default.less
++++ b/src/global/theme-default.less
+@@ -16,7 +16,7 @@
+   --adm-font-size-10: 18px;
+ 
+   // variables should be exposed to users:
+-  --adm-color-primary: #1677ff;
++  --adm-color-primary: #7040D8;
+   --adm-color-success: #00b578;
+   --adm-color-warning: #ff8f1f;
+   --adm-color-danger: #ff3141;
+@@ -25,12 +25,12 @@
+   --adm-color-orange: #ff6430;
+   --adm-color-wathet: #e7f1ff;
+ 
+-  --adm-color-text: #333333;
++  --adm-color-text: #1E1E1E;
+   --adm-color-text-secondary: #666666;
+   --adm-color-weak: #999999;
+   --adm-color-light: #cccccc;
+   --adm-color-border: #eeeeee;
+-  --adm-color-background: #ffffff;
++  --adm-color-background: #FFFFFF;
+ 
+   --adm-color-highlight: var(--adm-color-danger);
+ 

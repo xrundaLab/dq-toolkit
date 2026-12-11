@@ -37,6 +37,7 @@ try {
   const repository = 'https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design';
   const shellScript = await read('site/shell.js');
   const css = await read('site/shell.css');
+  const logo = Buffer.from(await read('site/logo.svg')).toString('base64');
 
   function markdown(raw, sourceFile) {
     return new Marked({
@@ -52,7 +53,8 @@ try {
           const value = token.href;
           const local = !/^[a-z]+:|^#|^\//i.test(value);
           const path = local ? posix.normalize(posix.join(posix.dirname(sourceFile), value)) : value;
-          const href = local ? (pageByFilename[path] ? `#${pageByFilename[path]}` : `${repository}/${path}`) : value;
+          const target = path === 'docs/index.html' ? '#overview' : path === 'docs/static.html' ? './static.html' : pageByFilename[path] ? `#${pageByFilename[path]}` : `${repository}/${path}`;
+          const href = local ? target : value;
           return `<a href="${escape(href)}">${this.parser.parseInline(token.tokens)}</a>`;
         },
       },
@@ -100,13 +102,13 @@ try {
   const script = code => `<script>${inlineScript(code)}</script>`;
   function document(mode) {
     const staticOnly = mode === 'static';
-    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RunS Design v${source.version}</title>${styles}${mode === 'split' ? '<link rel="stylesheet" href="./site.css">' : `<style>${variables}\n${css}</style>`}</head><body>
-      <div id="runs-design"><header class="rd-top"><a class="rd-brand" href="#overview">RunS Design</a>
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>润思设计体系 · xRunS Design v${source.version}</title>${styles}${mode === 'split' ? '<link rel="stylesheet" href="./site.css">' : `<style>${variables}\n${css}</style>`}</head><body>
+      <div id="runs-design"><header class="rd-top"><a class="rd-brand" href="${mode === 'split' ? '/' : '#overview'}"><img class="rd-brand-logo" alt="润思 xRunS" src="data:image/svg+xml;base64,${logo}"> <span>设计体系</span></a>
       <span class="rd-version">v${source.version} · DRAFT_FOR_VALIDATION</span>
-      ${staticOnly ? '' : '<label class="rd-theme">演示主题 <select id="rd-theme" disabled><option value="productivity">RunS Productivity</option><option value="ant">Ant Default</option></select></label>'}
+
       </header><div class="rd-layout"><aside class="rd-sidebar">${staticOnly ? '' : '<input class="rd-search" id="rd-search" type="search" placeholder="搜索章节或 Token" aria-label="搜索规范" disabled><div class="rd-status" id="rd-search-status" aria-live="polite"></div>'}
       <nav class="rd-nav" aria-label="规范章节">${nav}</nav></aside>
-      <main class="rd-main"><p class="rd-theme-note">${staticOnly ? '静态版 · 从真实组件预渲染 Productivity 初始状态。可浏览全部说明、源码和双主题参数。' : '示例使用模拟数据。主题切换仅影响组件和视觉基础预览。'} </p>
+      <main class="rd-main"><p class="rd-theme-note">${staticOnly ? '静态版 · 从真实组件预渲染 Productivity 初始状态。可浏览全部说明、源码和双主题参数。' : '示例使用模拟数据和润思生产力主题。'} </p>
       ${sections.join('\n')}<footer class="rd-footer">Markdown、JSON 与实际组件源码自动生成 · v${source.version} 候选</footer></main></div></div>
       ${mode === 'split' ? '<script defer src="./site.js"></script>' : staticOnly ? '' : script(shellScript + '\n' + appScript)}
       </body></html>\n`;
@@ -117,6 +119,7 @@ try {
     writeFile(output, document('inline')),
     writeFile('docs/static.html', document('static')),
     writeFile('dist/index.html', document('split')),
+    writeFile('dist/static.html', document('static')),
     writeFile('dist/site.js', shellScript + '\n' + appScript),
     writeFile('dist/site.css', variables + '\n' + css),
   ]);

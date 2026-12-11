@@ -1,0 +1,7 @@
+{
+  "antd": {"repo":"ant-design","commit":"bf7ab6fd4f786344d96bc8b818e14bdb09150522","patches":["ant-design.patch"],"cwd":".","install":["ut"],"build":["ut","run","site"],"output":"_site"},
+  "x": {"repo":"x","commit":"da08db16714b608d7f5db248c2b2fcc30a756660","patches":["x.patch","x-highlight.patch"],"cwd":".","install":["ut"],"build":["ut","run","predeploy"],"output":"_site"},
+  "pro-components": {"repo":"pro-components","commit":"3a70c1653ea89fe29f122d58d4f36c350242575a","patches":["pro-components.patch"],"cwd":".","install":["pnpm","install","--frozen-lockfile"],"build":["pnpm","run","site"],"output":"dist"},
+  "mobile": {"repo":"ant-design-mobile","commit":"0ffa8749888eec500edc9e58900b39dbe403d017","patches":["ant-design-mobile.patch"],"cwd":".","install":["pnpm","install","--frozen-lockfile"],"build":["pnpm","run","build-doc"],"output":"dist"},
+  "pro-patterns": {"repo":"ant-design-pro","commit":"6a6b7fe16029ab42a6f3794a9d65f87d99b4f68a","patches":["ant-design-pro.patch"],"cwd":".","install":["ut"],"build":["ut","run","build"],"output":"dist"}
+}

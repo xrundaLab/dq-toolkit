@@ -1,5 +1,7 @@
 # RunS Design v0.3 · 润思产品设计体系
 
+完整站本地开发与预览见 [PREVIEW.md](PREVIEW.md)。原版本背景与适用范围见下文。
+
 2026-12-08 | 候选规范（DRAFT_FOR_VALIDATION） | 面向产品、设计、研发及 AI Agent
 
 ## 1. 定位
@@ -92,7 +94,7 @@ RunS Design 以成熟设计体系为底座，维护润思必要的品牌适配�
 
 ## 6. 可视化规范站
 
-下载 [docs/index.html](docs/index.html) 用浏览器离线打开。站点保留章节导航和搜索，并用 Ant Design、Ant Design X、ProComponents 的实际运行例展示两套主题。示例数据均为模拟。交互需 JavaScript。脚本受限时，使用 [docs/static.html](docs/static.html) 浏览真实组件预渲染画面、完整正文、双主题参数和示例源码。
+下载 [docs/index.html](docs/index.html) 用浏览器离线打开。站点保留章节导航和搜索，并用 Ant Design、Ant Design X、ProComponents 的实际运行例展示单一润思主题。示例数据均为模拟。交互需 JavaScript。脚本受限时，使用 [docs/static.html](docs/static.html) 浏览真实组件预渲染画面、完整正文、双主题参数和示例源码。
 
 在 `runs-design/` 下用 Node.js ≥22.12 执行 `npm ci`、`npm run build`、`npm run check`。构建同样产出 `dist/index.html` 及单独的 JS/CSS，详见 [USAGE.md](USAGE.md)。
 
