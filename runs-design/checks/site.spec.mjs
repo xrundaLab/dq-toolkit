@@ -4,9 +4,8 @@ import { resolve } from 'node:path';
 
 const local = (part, file = 'docs/index.html') => pathToFileURL(resolve(file)).href + '#' + part;
 const primary = 'rgb(112, 64, 216)';
-const antBlue = 'rgb(22, 119, 255)';
 
-test('single file runs offline with actual theme switch and button states', async ({ page, context }) => {
+test('single file runs offline with the xRunS theme and button states', async ({ page, context }) => {
   await context.setOffline(true);
   const errors = [];
   const external = [];
@@ -21,9 +20,9 @@ test('single file runs offline with actual theme switch and button states', asyn
   await page.mouse.down();
   await expect(button).toHaveCSS('background-color', 'rgb(93, 50, 185)');
   await page.mouse.up();
-  await page.locator('#rd-theme').selectOption('ant');
+  await expect(page.locator('#rd-theme')).toHaveCount(0);
   await page.mouse.move(0, 0);
-  await expect(button).toHaveCSS('background-color', antBlue);
+  await expect(button).toHaveCSS('background-color', primary);
   await expect(page.getByRole('button', { name: '已归档' })).toBeDisabled();
   await page.getByRole('searchbox').fill('任务生成与成果交付');
   await expect(page.locator('[data-page="task"]')).toBeVisible();
@@ -100,6 +99,6 @@ test('static fallback works without JavaScript', async ({ browser }) => {
 test('split build opens with its local script and stylesheet', async ({ page, context }) => {
   await context.setOffline(true);
   await page.goto(local('general', 'dist/index.html'));
-  await page.locator('#rd-theme').selectOption('ant');
-  await expect(page.getByRole('button', { name: '新建稿件' })).toHaveCSS('background-color', antBlue);
+  await expect(page.locator('#rd-theme')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '新建稿件' })).toHaveCSS('background-color', primary);
 });

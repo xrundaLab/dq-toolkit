@@ -30,7 +30,7 @@ export const demos = [
     rule: '每区一个主按钮。展示标准、加载、禁用及危险操作；高影响动作需明确影响范围。',
     tokens: ['colorPrimary', 'colorPrimaryHover', 'colorPrimaryActive', 'controlHeight', 'borderRadius'], links: [ant('button')] },
   { id: 'tags', page: 'general', title: 'Tag · 语义状态', source: 'general', component: 'StatusTags',
-    rule: '状态配文字，可加图标。切换主题可对比 Productivity 候选组合与上游状态。',
+    rule: '状态配文字，可加图标。使用润思 Productivity 候选组合。组件原始状态请见官方文档。',
     tokens: ['colorText', 'colorFillAlter', 'colorSuccess'], links: [ant('tag')] },
   { id: 'entry-form', page: 'forms', title: 'Form · 标注、默认值与错误', source: 'forms', component: 'EntryForm',
     rule: '使用标签和就近错误；保留输入。清空必填名称再提交可触发校验。',

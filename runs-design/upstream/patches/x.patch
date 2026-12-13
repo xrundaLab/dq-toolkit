@@ -1,0 +1,158 @@
+diff --git a/packages/x/.dumi/theme/layouts/DocLayout/index.tsx b/packages/x/.dumi/theme/layouts/DocLayout/index.tsx
+index 67a65f6..f4281c5 100644
+--- a/packages/x/.dumi/theme/layouts/DocLayout/index.tsx
++++ b/packages/x/.dumi/theme/layouts/DocLayout/index.tsx
+@@ -36,6 +36,10 @@ const DocLayout: React.FC = () => {
+   const location = useLocation();
+   const { pathname, search, hash } = location;
+   const [locale, lang] = useLocale(locales);
++  const officialPath = location.pathname.replace(/^\/x(?=\/)/, '');
++  const officialComponent = /^\/components\/[^/]+\/?$/.test(officialPath)
++    ? 'https://x.ant.design' + officialPath.replace(/\/$/, '') + (lang === 'cn' ? '-cn/' : '/')
++    : undefined;
+   const timerRef = useRef<ReturnType<typeof setTimeout>>(null!);
+   const { direction } = React.use(SiteContext);
+   const { loading } = useSiteData();
+@@ -84,8 +88,13 @@ const DocLayout: React.FC = () => {
+     if (pathname.startsWith('/theme-editor')) {
+       return outlet;
+     }
+-    return <SidebarLayout>{outlet}</SidebarLayout>;
+-  }, [pathname, outlet]);
++    return <SidebarLayout>{officialComponent && (
++            <p><a data-runs-upstream href={officialComponent} target="_blank" rel="noreferrer">
++              查看官方组件文档 ↗
++            </a></p>
++          )}
++          {outlet}</SidebarLayout>;
++  }, [officialComponent, pathname, outlet]);
+ 
+   return (
+     <>
+diff --git a/packages/x/.dumi/theme/layouts/GlobalLayout.tsx b/packages/x/.dumi/theme/layouts/GlobalLayout.tsx
+index c4fdc1d..a62638f 100644
+--- a/packages/x/.dumi/theme/layouts/GlobalLayout.tsx
++++ b/packages/x/.dumi/theme/layouts/GlobalLayout.tsx
+@@ -41,6 +41,39 @@ const getAlgorithm = (themes: ThemeName[] = []) =>
+     })
+     .filter(Boolean);
+ 
++const runsTokens = {
++  "colorPrimary": "#7040D8",
++  "colorLink": "#7040D8",
++  "colorPrimaryHover": "#8051E4",
++  "colorPrimaryActive": "#5D32B9",
++  "colorPrimaryBg": "#F4EEFF",
++  "colorLinkHover": "#8051E4",
++  "colorLinkActive": "#5D32B9",
++  "colorText": "#1E1E1E",
++  "colorTextSecondary": "#666666",
++  "colorTextTertiary": "#757575",
++  "colorBgLayout": "#F5F5F5",
++  "colorBgContainer": "#FFFFFF",
++  "colorFillAlter": "#FAFAFA",
++  "colorBorder": "#D9D9D9",
++  "colorSplit": "#F0F0F0",
++  "fontSize": 14,
++  "fontSizeHeading3": 24,
++  "fontSizeHeading5": 16,
++  "fontSizeSM": 12,
++  "controlHeight": 32,
++  "controlHeightSM": 24,
++  "controlHeightLG": 40,
++  "borderRadius": 6,
++  "borderRadiusLG": 8,
++  "paddingXXS": 4,
++  "paddingXS": 8,
++  "paddingSM": 12,
++  "padding": 16,
++  "paddingLG": 24,
++  "paddingXL": 32
++};
++
+ const GlobalLayout: React.FC = () => {
+   const outlet = useOutlet();
+   const { pathname } = useLocation();
+@@ -191,7 +224,11 @@ const GlobalLayout: React.FC = () => {
+         linters={[legacyNotSelectorLinter, parentSelectorLinter, NaNLinter]}
+       >
+         <SiteContext value={siteContextValue}>
+-          <SiteThemeProvider theme={themeConfig}>
++          <SiteThemeProvider theme={{
++            ...themeConfig,
++            cssVar: { key: 'runs-productivity' },
++            token: { ...themeConfig.token, ...runsTokens },
++          }}>
+             {alertVisible && !pathname?.includes?.('~demos') && (
+               <Alert
+                 onClose={() => {
+diff --git a/packages/x/.dumi/theme/slots/Header/Actions.tsx b/packages/x/.dumi/theme/slots/Header/Actions.tsx
+index 96db392..c212055 100644
+--- a/packages/x/.dumi/theme/slots/Header/Actions.tsx
++++ b/packages/x/.dumi/theme/slots/Header/Actions.tsx
+@@ -5,7 +5,6 @@ import { clsx } from 'clsx';
+ import { useLocation, useSiteData } from 'dumi';
+ import React from 'react';
+ 
+-import ThemeSwitch from '../../common/ThemeSwitch';
+ import DirectionIcon from '../../icons/DirectionIcon';
+ import * as utils from '../../utils';
+ import { getThemeConfig } from '../../utils';
+@@ -161,7 +160,6 @@ const HeaderActions: React.FC<HeaderActionsProps> = (props) => {
+       pure
+       aria-label="RTL Switch Button"
+     />,
+-    <ThemeSwitch key="theme" />,
+     <a key="github" href="https://github.com/ant-design/x" target="_blank" rel="noreferrer">
+       <SwitchBtn value={1} label1={<GithubOutlined />} tooltip1="Github" label2={null} pure />
+     </a>,
+diff --git a/packages/x/.dumirc.ts b/packages/x/.dumirc.ts
+index ca357da..7d17fe7 100644
+--- a/packages/x/.dumirc.ts
++++ b/packages/x/.dumirc.ts
+@@ -7,7 +7,7 @@ import remarkAntd from './.dumi/remarkAntd';
+ import { version } from './package.json';
+ 
+ export default defineConfig({
+-  plugins: ['dumi-plugin-color-chunk'],
++  plugins: ['dumi-plugin-color-chunk', './.dumi/runs-preview-plugin.ts'],
+ 
+   // For <Link prefetch />
+   routePrefetch: {},
+@@ -28,10 +28,11 @@ export default defineConfig({
+   // mfsu: {},
+   mako: ['Darwin', 'Linux'].includes(os.type()) ? {} : false,
+   crossorigin: {},
+-  runtimePublicPath: {},
+   fastRefresh: true,
+   // mako bundler 会将 devtool 强制转为 'source-map'（完整 source map），开发时关闭可大幅提升 HMR 速度
+   devtool: false,
++  base: '/x/',
++  publicPath: '/x/',
+   outputPath: '_site',
+   favicons: [
+     'https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*eco6RrQhxbMAAAAAAAAAAAAADgCCAQ/original',
+diff --git a/packages/x/.dumi/runs-preview-plugin.ts b/packages/x/.dumi/runs-preview-plugin.ts
+new file mode 100644
+index 0000000..e14dce5
+--- /dev/null
++++ b/packages/x/.dumi/runs-preview-plugin.ts
+@@ -0,0 +1,6 @@
++import path from 'node:path';
++import type { IApi } from 'dumi';
++
++export default function runsPreviewPlugin(api: IApi) {
++  api.addRuntimePlugin(() => [path.join(api.cwd, '.dumi/runs-preview-runtime.ts')]);
++}
+diff --git a/packages/x/.dumi/runs-preview-runtime.ts b/packages/x/.dumi/runs-preview-runtime.ts
+new file mode 100644
+index 0000000..72d7e70
+--- /dev/null
++++ b/packages/x/.dumi/runs-preview-runtime.ts
+@@ -0,0 +1,6 @@
++// Dumi exports standalone demos as client-rendered shells. Its default
++// detection checks /~demos at the root, so account for this mirror's base.
++export function modifyClientRenderOpts<T extends { hydrate?: boolean }>(options: T): T {
++  const pathname = typeof window === 'undefined' ? '' : window.location.pathname;
++  return pathname.startsWith('/x/~demos/') ? { ...options, hydrate: false } : options;
++}

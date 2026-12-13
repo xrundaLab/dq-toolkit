@@ -2,3 +2,7 @@
 docs/index.html -whitespace linguist-generated=true
 docs/static.html -whitespace linguist-generated=true
 effective-theme.json linguist-generated=true
+# Patch context uses a literal leading space on unchanged lines.
+upstream/patches/*.patch -whitespace
+acceptance/**/*.csv whitespace=cr-at-eol
+acceptance/*.csv whitespace=cr-at-eol

@@ -1,0 +1,141 @@
+diff --git a/rspress.config.ts b/rspress.config.ts
+index fbd633d..7bb9940 100644
+--- a/rspress.config.ts
++++ b/rspress.config.ts
+@@ -4,7 +4,6 @@ import fs from 'node:fs';
+ import { pluginPreview } from '@rspress/plugin-preview';
+ import { pluginSitemap } from '@rspress/plugin-sitemap';
+ import { defineConfig } from '@rspress/core';
+-import { pluginGoogleAnalytics } from 'rsbuild-plugin-google-analytics';
+ 
+ const SITE_URL = 'https://procomponents.ant.design';
+ 
+@@ -53,7 +52,8 @@ const DEMO_HELPER_ALIASES = {
+ 
+ export default defineConfig({
+   root: 'site',
+-  themeDir: 'theme',
++  base: '/pro-components/',
++  themeDir: 'runs-theme',
+   // zh-CN 为默认语言：路由无 /zh-CN 前缀，与旧 dumi 站点 URL 完全一致
+   lang: 'zh-CN',
+   title: 'ProComponents',
+@@ -96,13 +96,15 @@ export default defineConfig({
+   globalStyles: path.join(__dirname, 'site/theme/site-defaults.css'),
+   builderConfig: {
+     resolve: { alias: DEMO_HELPER_ALIASES },
+-    plugins: [pluginGoogleAnalytics({ id: 'G-RMBLDHGL1N' })],
++    plugins: [],
+   },
+   // logo/logoText 在 Rspress 2.x 属于顶层配置而非 themeConfig
+   logo: 'https://gw.alipayobjects.com/zos/antfincdn/upvrAjAPQX/Logo_Tech%252520UI.svg',
+   logoText: 'ProComponents',
+   themeConfig: {
+     lastUpdated: true,
++    darkMode: false,
++    nav: [{ text: '润思 / xRunS Design', link: '/', target: '_blank' }, { text: '官方文档', link: 'https://pro-components.antdigital.dev/', target: '_blank' }],
+     footer: {
+       // Rspress 2.x footer 支持 HTML 字符串（renderHtmlOrText 渲染）
+       message: `Open-source MIT Licensed | © 2017-present, Powered by <a href="https://rspress.dev" target="_blank" rel="noreferrer">Rspress</a>`,
+diff --git a/runs-theme/index.tsx b/runs-theme/index.tsx
+new file mode 100644
+index 0000000..c9691a2
+--- /dev/null
++++ b/runs-theme/index.tsx
+@@ -0,0 +1,45 @@
++import React from 'react';
++import { App, ConfigProvider } from 'antd';
++import { ProConfigProvider } from '@ant-design/pro-components';
++import type { RootProps } from '@rspress/core/theme-original';
++
++export * from '@rspress/core/theme-original';
++
++const token = {
++  "colorPrimary": "#7040D8",
++  "colorLink": "#7040D8",
++  "colorPrimaryHover": "#8051E4",
++  "colorPrimaryActive": "#5D32B9",
++  "colorPrimaryBg": "#F4EEFF",
++  "colorLinkHover": "#8051E4",
++  "colorLinkActive": "#5D32B9",
++  "colorText": "#1E1E1E",
++  "colorTextSecondary": "#666666",
++  "colorTextTertiary": "#757575",
++  "colorBgLayout": "#F5F5F5",
++  "colorBgContainer": "#FFFFFF",
++  "colorFillAlter": "#FAFAFA",
++  "colorBorder": "#D9D9D9",
++  "colorSplit": "#F0F0F0",
++  "fontSize": 14,
++  "fontSizeHeading3": 24,
++  "fontSizeHeading5": 16,
++  "fontSizeSM": 12,
++  "controlHeight": 32,
++  "controlHeightSM": 24,
++  "controlHeightLG": 40,
++  "borderRadius": 6,
++  "borderRadiusLG": 8,
++  "paddingXXS": 4,
++  "paddingXS": 8,
++  "paddingSM": 12,
++  "padding": 16,
++  "paddingLG": 24,
++  "paddingXL": 32
++};
++
++export function Root({ children }: RootProps) {
++  return <ConfigProvider theme={{ token, cssVar: { key: 'runs-pro-components' } }}>
++    <App><ProConfigProvider>{children}</ProConfigProvider></App>
++  </ConfigProvider>;
++}
+diff --git a/runs-theme/index.tsx b/runs-theme/index.tsx
+new file mode 100644
+index 0000000..c9691a2
+--- /dev/null
++++ b/runs-theme/index.tsx
+@@ -0,0 +1,45 @@
++import React from 'react';
++import { App, ConfigProvider } from 'antd';
++import { ProConfigProvider } from '@ant-design/pro-components';
++import type { RootProps } from '@rspress/core/theme-original';
++
++export * from '@rspress/core/theme-original';
++
++const token = {
++  "colorPrimary": "#7040D8",
++  "colorLink": "#7040D8",
++  "colorPrimaryHover": "#8051E4",
++  "colorPrimaryActive": "#5D32B9",
++  "colorPrimaryBg": "#F4EEFF",
++  "colorLinkHover": "#8051E4",
++  "colorLinkActive": "#5D32B9",
++  "colorText": "#1E1E1E",
++  "colorTextSecondary": "#666666",
++  "colorTextTertiary": "#757575",
++  "colorBgLayout": "#F5F5F5",
++  "colorBgContainer": "#FFFFFF",
++  "colorFillAlter": "#FAFAFA",
++  "colorBorder": "#D9D9D9",
++  "colorSplit": "#F0F0F0",
++  "fontSize": 14,
++  "fontSizeHeading3": 24,
++  "fontSizeHeading5": 16,
++  "fontSizeSM": 12,
++  "controlHeight": 32,
++  "controlHeightSM": 24,
++  "controlHeightLG": 40,
++  "borderRadius": 6,
++  "borderRadiusLG": 8,
++  "paddingXXS": 4,
++  "paddingXS": 8,
++  "paddingSM": 12,
++  "padding": 16,
++  "paddingLG": 24,
++  "paddingXL": 32
++};
++
++export function Root({ children }: RootProps) {
++  return <ConfigProvider theme={{ token, cssVar: { key: 'runs-pro-components' } }}>
++    <App><ProConfigProvider>{children}</ProConfigProvider></App>
++  </ConfigProvider>;
++}

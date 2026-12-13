@@ -3,3 +3,6 @@ dist/
 playwright-report/
 test-results/
 dist-build-*/
+preview/
+docs/markdown.html
+__pycache__/
