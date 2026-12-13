@@ -1,0 +1,88 @@
+/* Site chrome only. Demo menus, logos and source remain intact. */
+[data-xruns-brand] {
+  font-size: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+}
+
+[data-xruns-brand] > * {
+  display: none !important;
+}
+
+[data-xruns-brand]::before,
+body[data-xruns-section="pro-patterns"] .ant-pro-sider-logo::before,
+body[data-xruns-section="pro-patterns"] .ant-pro-layout-header .ant-pro-global-header-logo::before {
+  content: "";
+  display: inline-block;
+  width: 108px;
+  height: 37px;
+  flex: none;
+  background: url("/assets/logo.svg") left center / contain no-repeat;
+}
+
+body[data-xruns-section="pro-patterns"] .ant-pro-sider-logo > *,
+body[data-xruns-section="pro-patterns"] .ant-pro-layout-header .ant-pro-global-header-logo > * {
+  display: none !important;
+}
+
+[data-xruns-secondary-nav],
+body:is([data-xruns-section="antd"],[data-xruns-section="x"]) header a[href*="/docs/blog/"],
+body:is([data-xruns-section="antd"],[data-xruns-section="x"]) header a[href*="utm_source=ant-design"] {
+  display: none !important;
+}
+
+body:is([data-xruns-section="antd"],[data-xruns-section="x"]) header div:has(> a[href*="utm_source=ant-design"]),
+body:is([data-xruns-section="antd"],[data-xruns-section="x"]) :is(header,.ant-popover:has(.ant-menu a[href*="/docs/"])) .ant-select:has(.ant-select-content[title]) {
+  display: none !important;
+}
+
+body[data-xruns-section="antd"] main > .ant-col > .ant-menu-root.ant-menu-inline,
+body[data-xruns-section="antd"] .rc-drawer .ant-menu-root.ant-menu-inline {
+  --ant-menu-dark-item-bg: #fff;
+  --ant-menu-dark-sub-menu-item-bg: #fff;
+  --ant-menu-dark-item-color: #1e1e1e;
+  --ant-menu-dark-group-title-color: #666666;
+  --ant-menu-dark-item-hover-color: #7040d8;
+  --ant-menu-dark-item-hover-bg: #f4eeff;
+  --ant-menu-dark-item-selected-bg: #f4eeff;
+  --ant-menu-dark-item-selected-color: #7040d8;
+  background: #fff;
+}
+
+body[data-xruns-section="antd"] :is(main > .ant-col > .ant-menu-root,.rc-drawer .ant-menu-root).ant-menu-inline .ant-menu-sub {
+  background: #fff !important;
+}
+
+body[data-xruns-section="antd"] :is(main > .ant-col > .ant-menu-root,.rc-drawer .ant-menu-root).ant-menu-inline .ant-menu-item-selected {
+  color: #7040d8;
+  background: #f4eeff;
+}
+
+body[data-xruns-section="antd"] :is(main > .ant-col > .ant-menu-root,.rc-drawer .ant-menu-root).ant-menu-inline .ant-menu-item-selected a {
+  color: inherit;
+}
+
+body[data-xruns-section="antd"] .ant-popover:has(.ant-menu a[href^="/antd/docs/"]) .ant-menu {
+  --ant-menu-dark-item-color: #1e1e1e;
+  --ant-menu-dark-group-title-color: #666666;
+  --ant-menu-dark-item-hover-color: #7040d8;
+}
+
+body[data-xruns-section="mobile"] .__dumi-default-navbar nav a.active {
+  color: #7040d8;
+  border-color: #7040d8;
+}
+
+.xruns-source-notice {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 10px 20px;
+  color: #1e1e1e;
+  background: #f4eeff;
+}
+
+.xruns-source-notice a {
+  color: #7040d8;
+  text-decoration: underline;
+}

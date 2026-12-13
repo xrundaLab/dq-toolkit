@@ -39,3 +39,32 @@ index 23e8c83..3151bfe 100644
  
    --adm-color-highlight: var(--adm-color-danger);
  
+diff --git a/.dumi/theme/layouts/index.tsx b/.dumi/theme/layouts/index.tsx
+--- a/.dumi/theme/layouts/index.tsx
++++ b/.dumi/theme/layouts/index.tsx
+@@ -1,4 +1,4 @@
+-import React, { useContext, useLayoutEffect, useState } from 'react'
++import React, { useContext, useState } from 'react'
+ import type { IRouteComponentProps } from '@umijs/types'
+ import { context, Link } from 'dumi/theme'
+ import Navbar from '../components/Navbar'
+@@ -47,19 +47,6 @@
+     hour12: false,
+   })} ${updatedTimeIns.toLocaleTimeString([], { hour12: false })}`
+   const [darkSwitch, setDarkSwitch] = useState<boolean>(false)
+-
+-  useLayoutEffect(() => {
+-    if (window !== window.parent) {
+-      return
+-    }
+-
+-    if (
+-      window.innerWidth <= 600 &&
+-      !window.location.pathname.startsWith('/gallery')
+-    ) {
+-      window.location.href = '/gallery'
+-    }
+-  }, [])
+ 
+   return (
+     <div

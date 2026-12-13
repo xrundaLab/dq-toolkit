@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { readdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -46,5 +47,32 @@ app.use('/pro-patterns', router);
 app.get(/^\/mobile\/\.dumi__[\w.~@-]+\.(?:js|css)$/, (req, res) => {
   res.sendFile(req.path.slice(1), { root: resolve(webRoot), dotfiles: 'allow' });
 });
+// Brand full documentation pages at the gateway without editing generated bundles or Demo frames.
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  let path: string;
+  try {
+    path = decodeURIComponent(req.path);
+  } catch {
+    return next();
+  }
+  const section = /^\/(antd|x|mobile|pro-components|pro-patterns)(?:\/|$)/.exec(path)?.[1];
+  if (!section || /(?:^|\/)(?:\.{1,2}|~demos?|_demos)(?:\/|$)|[\\\0]/.test(path)) return next();
+  const candidates = path.endsWith('/') ? [path + 'index.html']
+    : path.endsWith('.html') ? [path]
+    : /\.[a-z0-9]+$/i.test(path) ? [] : [path + '.html', path + '/index.html'];
+  for (const candidate of candidates) {
+    let html: string;
+    try {
+      html = await readFile(resolve(webRoot, '.' + candidate), 'utf8');
+    } catch (error) {
+      if (['ENOENT', 'ENOTDIR', 'EISDIR'].includes(error.code)) continue;
+      return next(error);
+    }
+    const assets = '<link rel="stylesheet" href="/assets/mirror-shell.css"><script src="/assets/mirror-shell.js" defer></script>';
+    return res.type('html').send(html.replace(/<\/head>/i, assets + '</head>'));
+  }
+  next();
+});
 app.use(express.static(resolve(webRoot), { extensions: ['html'], index:'index.html' }));
-app.listen(Number(portText), '127.0.0.1', () => console.log('xRunS 阶段 C http://127.0.0.1:'+portText+' · '+registered.size+' upstream Mock routes'));
+app.listen(Number(portText), '127.0.0.1', () => console.log('润思 / xRunS Design http://127.0.0.1:'+portText+' · '+registered.size+' upstream Mock routes'));

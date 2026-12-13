@@ -40,6 +40,8 @@ python3 portal/prepare.py --mirrors /tmp/xruns-mirrors/mirrors
 
 Pro v6 的浏览器请求使用本机官方 Mock 和固定聊天示例。服务只监听 127.0.0.1。已验收的静态镜像也可以直接挂入 --mirrors 目录，要求五个子目录分别名为 antd、x、pro-components、mobile、pro-patterns。API Mock 仍需 Pro 源码及安装后的依赖。构建 Markdown 辅助页可单独使用 python3 build_site.py，生成 docs/markdown.html；互动版由 npm run build 产生。
 
+同域预览服务为分区文档页加载润思 Logo 和导航样式。独立 Demo 继续使用各镜像的组件主题。上游博客从主导航和可见目录移除，已有文章地址保留，并标注官方出处。
+
 | 本地入口 | 地址 |
 |---|---|
 | 门户 | [首页](http://127.0.0.1:18743/) |

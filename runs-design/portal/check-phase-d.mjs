@@ -30,6 +30,19 @@ try{
    expect(await p.locator('.brand-logo').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
    expect(await p.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
+ for (const [path, selector] of [
+   ['/antd/components/overview-cn/', '[data-xruns-brand]'],
+   ['/x/components/overview-cn/', '[data-xruns-brand]'],
+   ['/mobile/zh/components/nav-bar/', '[data-xruns-brand]'],
+   ['/pro-components/components/', '[data-xruns-brand]'],
+ ]) {
+   await p.goto(origin+path,{waitUntil:'domcontentloaded'});
+   const brand=p.locator(selector).first();
+   await expect(brand).toBeVisible();
+   await expect.poll(()=>brand.evaluate(node=>getComputedStyle(node,'::before').backgroundImage)).toContain('/assets/logo.svg');
+ }
+ await p.goto(origin+'/antd/docs/blog/v5-ood-cn/',{waitUntil:'domcontentloaded'});
+ await expect(p.locator('.xruns-source-notice a')).toHaveAttribute('href','https://ant.design/docs/blog/v5-ood-cn');
  await p.goto(origin+'/catalog/?library=antd&type=component&q='+encodeURIComponent('布局'));
  await expect(p.getByRole('link',{name:/布局 Layout/})).toBeVisible();
  await p.locator('#query').fill('zz-不存在');
@@ -46,7 +59,7 @@ try{
  await p.goto(origin+'/markdown.html');
  expect(await p.locator('img[alt="润思 xRunS"]').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
  await p.close();
- console.log(JSON.stringify({kind:'portal',browser:await b.version(),checks:['logo on portal, design, Markdown','390px and desktop','Chinese search and empty results','official link destination','standalone demo search']}));
+ console.log(JSON.stringify({kind:'portal',browser:await b.version(),checks:['logo on portal, design, Markdown','390px and desktop','Chinese search and empty results','official link destination','standalone demo search','mirror logos and blog attribution']}));
 
  let cursor=0;
  let failures=0;

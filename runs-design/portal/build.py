@@ -15,7 +15,7 @@ parser.add_argument('--audit',type=Path,default=root/'acceptance/indexes')
 args=parser.parse_args()
 out=args.output
 templates=root/'portal/templates'
-labels={'antd':'Ant Design','x':'Ant Design X','runs':'润思自有规范','mobile':'Ant Design Mobile','pro-components':'ProComponents','pro-patterns':'Ant Design Pro v6'}
+labels={'antd':'Web 组件','x':'AI 组件与交互','runs':'润思自有规范','mobile':'移动 Web 组件','pro-components':'复合组件','pro-patterns':'中后台业务页面'}
 kinds={'component':'组件目录','design':'设计规范','guide':'指南与参考','standalone-demo':'独立 Demo','embedded-demo':'页面内 Demo','runs':'润思规范与案例','pattern':'业务页面','demo-source':'文档内 Demo 源码'}
 def read(name):
     with (args.audit/name).open(encoding='utf-8-sig',newline='') as f: return list(csv.DictReader(f))
@@ -24,7 +24,7 @@ def url(slug,path):
 def title_for(file, fallback):
     content=file.read_text(encoding='utf-8')
     match=re.search(r'<title[^>]*>(.*?)</title>',content,re.S)
-    return unescape(match[1]).strip() if match else fallback
+    return re.sub(r'\s+[-|·]\s+(?:Ant Design(?: Mobile| X)?|ProComponents).*$', '', unescape(match[1])).strip() if match else fallback
 def add(source,kind,title,href,trace,locale=''):
     rows.append(dict(source=source,kind=kind,title=title,href=href,trace=trace,locale=locale))
 rows=[]
@@ -82,6 +82,8 @@ for id_,label in re.findall(r"^  \['([^']+)', '([^']+)'",source,re.M):
     add('runs','runs',label,'/design/#'+id_,id_,'中文')
 grouped=defaultdict(list)
 for row in rows:
+    if row['source'] in ('antd','x') and re.match(r'(?:docs/)?blog(?:/|-)',row['trace']):
+        continue
     grouped[(row['source'],row['kind'])].append(row)
 html=[]
 for (slug,kind),group in grouped.items():
@@ -98,7 +100,8 @@ def options(data):
 (out/'catalog').mkdir(parents=True,exist_ok=True)
 (out/'assets').mkdir(exist_ok=True)
 copyfile(templates/'search.js',out/'assets/search.js')
-copyfile(templates/'logo.svg',out/'assets/logo.svg')
+for asset in ('logo.svg','mirror-shell.css','mirror-shell.js'):
+    copyfile(templates/asset,out/'assets'/asset)
 source_tokens=json.loads((root/'tokens.json').read_text())
 theme=source_tokens['antdTheme']['token']
 css=(templates/'portal.css').read_text()
@@ -114,14 +117,15 @@ home=(templates/'index.html').read_text()
 if active:
     cards=[]
     for slug,(heading,description,entry,official) in active.items():
-        cards.append(f'<article><span class="symbol" aria-hidden="true">{escape(labels[slug][0])}</span><h3>{heading}</h3><p>{description}</p><div class="links"><a href="{entry}">本地预览</a><a href="{official}">官方资料 ↗</a></div></article>')
+        cards.append(f'<article><h3>{heading}</h3><p>{description}</p><div class="links"><a href="{entry}">本地预览</a></div></article>')
     home=home.replace('<section class="utilities"', '<section><div class="section-heading"><h2>业务与移动</h2></div><div class="library">' + ''.join(cards) + '</div></section><section class="utilities"')
-    home=home.replace('阶段 B · 本地预览','阶段 C · 本地预览')
+    references=''.join(f'<a href="{official}">{heading}官方资料 ↗</a>' for heading,_,_,official in active.values())
+    home=home.replace('</div></section></main>',references+'</div></section></main>')
 (out/'index.html').write_text(home,encoding='utf-8')
 (out/'catalog/index.html').write_text(f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>完整目录与 Demo · 润思 xRunS Design</title><link rel="stylesheet" href="/assets/portal.css"><script src="/assets/search.js" defer></script></head>
 <body><header class="bar"><a class="brand" href="/"><img class="brand-logo" src="/assets/logo.svg" alt="润思 xRunS"><span>设计体系</span></a><nav aria-label="站点导航"><a href="/catalog/" aria-current="page">目录与 Demo</a><a href="/design/">润思规范</a><a href="/#reference">参考资料</a></nav></header>
 <main class="page directory"><h1>完整目录与 Demo</h1>
 <form class="filters" role="search"><input type="search" id="query" aria-label="查找规范、组件或 Demo" placeholder="查找规范、组件或 Demo"><select id="library" aria-label="按来源筛选"><option value="">全部来源</option>{options(labels)}</select><select id="type" aria-label="按类型筛选"><option value="">全部类型</option>{options(kinds)}</select></form>
-<p class="result" id="result-count" aria-live="polite">共 {len(rows):,} 条</p>{''.join(html)}</main><footer>润思 / xRunS Design · 本地候选 · <a href="/assets/catalog.json">目录数据 JSON</a></footer></body></html>''',encoding='utf8')
+<p class="result" id="result-count" aria-live="polite">共 {sum(map(len,grouped.values())):,} 条</p>{''.join(html)}</main><footer>润思 / xRunS Design · 本地候选 · <a href="/assets/catalog.json">目录数据 JSON</a></footer></body></html>''',encoding='utf8')
 (out/'assets/catalog.json').write_text(json.dumps(rows,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
 print(f'{len(rows)} indexed entries; stage C mirrors: {list(active)}')
