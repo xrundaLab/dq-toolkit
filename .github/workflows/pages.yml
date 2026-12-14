@@ -83,9 +83,16 @@ jobs:
           python -m http.server 18746 --bind 127.0.0.1 --directory "$RUNNER_TEMP/web" &
           trap 'kill $!' EXIT
           RUNS_PREVIEW_ORIGIN=http://127.0.0.1:18746/dq-toolkit node portal/check-phase-d.mjs
-      - uses: actions/upload-pages-artifact@v4
+      - name: Archive Pages site including Mobile chunks and Agent discovery files
+        run: |
+          site="$RUNNER_TEMP/web/dq-toolkit"
+          test -f "$site/antd/.well-known/agent-skills/index.json"
+          compgen -G "$site/mobile/.dumi*.js" > /dev/null
+          tar --exclude=.git --exclude=.github -cf "$RUNNER_TEMP/artifact.tar" -C "$site" .
+      - uses: actions/upload-artifact@v4
         with:
-          path: ${{ runner.temp }}/web/dq-toolkit
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
           retention-days: 7
 
   deploy:
