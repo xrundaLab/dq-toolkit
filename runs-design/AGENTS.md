@@ -1,4 +1,4 @@
-# RunS Design · Agent 使用规范 v0.2
+# RunS Design · Agent 使用规范 v0.3
 
 适用设计、HTML 原型和前端开发任务。候选规范未冻结前，结果标记 DRAFT_FOR_VALIDATION。
 
@@ -22,10 +22,17 @@
 - [ ] 交付标记原型/生产状态；已知缺口及假设如实列出。
 
 ## 4. 可复制任务前缀
-> 本任务遵循 RunS Design v0.2。先读取 DESIGN.md、tokens.json、interaction.md、适用 patterns；涉及 AI 功能时读取 ai-interaction.md。继承 Ant Design/Ant Design X，优先复用现有项目组件；仅按规范做品牌与场景适配。不自行扩展业务流程或权限。交付时对照 AGENTS.md 验收，并列出偏差、未验证项及需要确认的决定。
+> 本任务遵循 RunS Design v0.3。先读取 DESIGN.md、tokens.json、interaction.md、适用 patterns；涉及 AI 功能时读取 ai-interaction.md。继承 Ant Design/Ant Design X，优先复用现有项目组件；仅按规范做品牌与场景适配。不自行扩展业务流程或权限。交付时对照 AGENTS.md 验收，并列出偏差、未验证项及需要确认的决定。
 
 ## 5. 变更回流
 记录：项目/页面、规范版本、问题、截图或复现、影响范围、解决方案、是否通用、批准状态。重复发生且有跨项目价值时提议更新通用规范；否则留在产品文档。冻结及发布由团队决定，不由 Agent 自行宣布。
 
 ## 6. 跨仓库接入
 业务仓库根目录的 AGENTS.md 应声明已授权的本地路径或 [RunS Design 仓库入口](https://github.com/xrundaLab/dq-toolkit/tree/main/runs-design)，并锁定 tag 或 commit。跨仓库引用需要具备读权限并实际读取。访问受限时说明缺口并使用经授权的同版本本地副本。先读取核心文件，再按任务读取场景文件；不必扫描全部目录或以网页截图替代源文档。参见 USAGE.md。
+
+## 7. 获取实际参数与示例
+
+- 以 tokens.json 获取 VIS、Productivity 输入覆盖和五组语义标签。在 effective-theme.json 下选择 `ant` 或 `productivity`，再查 `global.antd`、`global["@ant-design/x"]`、`components` 或 `proProvider`。每项含数值与来源；变更生成结果须重新构建。
+- 从 [site/catalog.mjs](site/catalog.mjs) 查规则、Token 和上游链接，按 `source` 与 `component` 读取 `site/demos/`；站内链接 `#example-<id>` 可定位同一条示例。
+- 查 [官方 CLI](https://ant.design/docs/react/cli-cn/) 支持的 `antd info Button`、`antd token Button`、`antd demo Select basic`、`antd design.md --lang zh`。使用 [Ant CLI Skill](https://github.com/ant-design/ant-design-cli/tree/main/skills/antd) 与 [X Skills](https://x.ant.design/x-skills/skills-cn)，先读 Skill 及目标项目的实际锁定版本。
+- 修改规范后使用 `npm run build && npm run check`，运行浏览器验收 `npm run test:browser`；变更已有规则时在 CHANGELOG.md 记录来源、原因和适用边界。具体命令见 [USAGE.md](USAGE.md)。
