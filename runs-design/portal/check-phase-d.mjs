@@ -1,6 +1,6 @@
 import {createRequire} from 'node:module';
 const {chromium,expect}=createRequire(new URL('../runs-design/package.json',import.meta.url))('@playwright/test');
-const b=await chromium.launch({executablePath:process.env.RUNS_DESIGN_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
+const b=await chromium.launch({executablePath:process.env.RUNS_DESIGN_CHROME || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : undefined)});
 const origin=process.env.RUNS_PREVIEW_ORIGIN||'http://127.0.0.1:18743';
 const tests=[
  ['/antd/components/layout-cn/','.ant-layout','--ant-color-primary'],
@@ -10,21 +10,21 @@ const tests=[
  ['/x/components/sender-cn/','.ant-sender','--ant-color-primary'],
  ['/x/~demos/sender-demo-basic/','.ant-sender','--ant-color-primary'],
  ['/mobile/~demos/button-demo1/','.adm-button','--adm-color-primary'],
- ['/pro-components/components/query-filter','.ant-btn','--ant-color-primary'],
- ['/pro-components/playground/pro-table','.ant-table','--ant-color-primary'],
+ ['/pro-components/components/query-filter.html','.ant-btn','--ant-color-primary'],
+ ['/pro-components/playground/pro-table.html','.ant-table','--ant-color-primary'],
  ['/pro-patterns/list/table-list/','.ant-table','--ant-color-primary'],
  ['/pro-patterns/form/basic-form/','.ant-form','--ant-color-primary'],
 ];
 async function newPage(){
   const p=await b.newPage();
-  await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(origin).origin?r.continue():r.abort());
   return p;
 }
 try{
  const p=await newPage();
  for(const width of [1440,390]){
    await p.setViewportSize({width,height:900});
-   await p.goto(origin);
+   await p.goto(origin+'/');
    await expect(p.getByRole('heading',{name:'润思设计体系'})).toBeVisible();
    await expect(p.locator('.brand-logo')).toHaveJSProperty('complete',true);
    expect(await p.locator('.brand-logo').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);

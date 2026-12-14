@@ -1,6 +1,7 @@
 (() => {
   const root = document.documentElement;
-  const [, section] = location.pathname.split('/');
+  const base = document.currentScript?.dataset.base || '';
+  const [, section] = location.pathname.slice(base.length).split('/');
   const configuration = {
     antd: ['header a[href^="/antd/index"]:has(img), header a[href="/antd/"]', 'https://ant.design'],
     x: ['header a[href^="/x/index"]:has(img), header a[href="/x/"]', 'https://x.ant.design'],
@@ -19,7 +20,7 @@
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           event.stopPropagation();
-          location.assign('/');
+          location.assign(base + '/');
         }, { capture: true });
       }
     }
@@ -47,7 +48,7 @@
       : title.endsWith('xRunS Design') || !title ? title : title + ' · xRunS Design';
     if (document.title !== brandedTitle) document.title = brandedTitle;
 
-    const articlePath = location.pathname.match(/^\/(?:antd|x)(\/docs\/blog\/[^?#]+)/);
+    const articlePath = location.pathname.slice(base.length).match(/^\/(?:antd|x)(\/docs\/blog\/[^?#]+)/);
     const existing = document.querySelector('.xruns-source-notice');
     if (!articlePath) {
       existing?.remove();

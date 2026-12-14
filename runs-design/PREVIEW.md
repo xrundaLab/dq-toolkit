@@ -56,3 +56,18 @@ Pro v6 的浏览器请求使用本机官方 Mock 和固定聊天示例。服务�
 [完整站验收报告](acceptance/阶段%20D%20完整站本地验收.md) · [特殊 Demo 源码清单](acceptance/特殊%20Demo%20源码筛查.csv) · [全量本地路由](acceptance/全量本地路由.csv) · [官方链接检查](acceptance/官方文档链接检查.csv)
 
 上游来源固定提交见 upstream/mirrors.json。已核验的上游 LICENSE 原文见 [upstream/licenses](upstream/licenses)，组装时复制到 preview/assets/upstream-licenses。外部字体、图像与商标的使用范围仍以各来源为准。
+
+## GitHub Pages 项目站
+
+PR 构建使用五个独立任务生成镜像，组装静态站并在 Chromium 中从 `/dq-toolkit/` 打开首页、搜索结果和组件深链。成功后可在 Actions 下载 `github-pages` 产物。手动运行只构建。改动进入 main 后，通过同一轮验收的产物才会发布。
+
+本地可复用已组装的 preview。下列命令在 runs-design 目录执行，导出目录须为新目录。
+
+```sh
+python3 portal/export-pages.py preview /tmp/xruns-pages/dq-toolkit
+# 使用已启动的本机 Pro Mock 生成静态数据，参数为该服务对应的 Pro 源码目录。
+python3 portal/export-demo-data.py /tmp/xruns-mirrors/sources/ant-design-pro /tmp/xruns-pages/dq-toolkit/pro-patterns --port 18743
+python3 -m http.server 18746 --bind 127.0.0.1 --directory /tmp/xruns-pages
+```
+
+打开 http://127.0.0.1:18746/dq-toolkit/ 。Pro 查询表格、工作台等使用固定示例响应。分页和筛选依赖服务端时只显示初始样例。登录、写入、验证码、按省份查询城市和流式聊天需要本地 Mock 或业务服务。外部地图和媒体仍依赖其原始站点。

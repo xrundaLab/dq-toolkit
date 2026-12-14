@@ -1,49 +1,101 @@
-name: Deploy RunS Design to GitHub Pages
-
+name: Build and publish xRunS Design
 on:
+  pull_request:
+    branches: [main]
+    paths: ['runs-design/**', '.github/workflows/pages.yml']
   push:
-    branches:
-      - main
-    paths:
-      - "runs-design/**"
-      - ".github/workflows/pages.yml"
+    branches: [main]
+    paths: ['runs-design/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: github-pages
-  cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  mirrors:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mirror: antd, node: '22.22.0', tool: 'utoo@1.1.14' }
+          - { mirror: x, node: '22.22.0', tool: 'utoo@1.1.14' }
+          - { mirror: pro-components, node: '22.22.0', tool: 'pnpm@12.10.1' }
+          - { mirror: mobile, node: '16.20.2', tool: 'pnpm@7.33.7' }
+          - { mirror: pro-patterns, node: '22.22.0', tool: 'utoo@1.1.14' }
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install --global "${{ matrix.tool }}"
+      - name: Build pinned upstream
+        run: python3 runs-design/upstream/build.py "${{ matrix.mirror }}" --workspace "$RUNNER_TEMP/build"
+      - name: Export Pro example data
+        if: matrix.mirror == 'pro-patterns'
+        working-directory: runs-design
+        run: |
+          pro="$RUNNER_TEMP/build/sources/ant-design-pro"
+          "$pro/node_modules/.bin/tsx" portal/serve-phase-c.mts "$RUNNER_TEMP/build/mirrors" "$pro" 18743 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry 12 --retry-connrefused http://127.0.0.1:18743/pro-patterns/api/currentUser -o /dev/null
+          python3 portal/export-demo-data.py "$pro" "$RUNNER_TEMP/build/mirrors/pro-patterns" --port 18743
+      - run: tar -czf "$RUNNER_TEMP/mirror.tgz" -C "$RUNNER_TEMP/build/mirrors/${{ matrix.mirror }}" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mirror-${{ matrix.mirror }}
+          path: ${{ runner.temp }}/mirror.tgz
+          retention-days: 2
+
+  assemble:
+    needs: mirrors
+    runs-on: ubuntu-latest
+    defaults:
+      run: {working-directory: runs-design}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: {node-version: '22.22.0'}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.12'}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mirror-*
+          path: ${{ runner.temp }}/downloads
+      - run: |
+          for archive in "$RUNNER_TEMP"/downloads/mirror-*/mirror.tgz; do
+            folder=$(basename "$(dirname "$archive")")
+            dest="$RUNNER_TEMP/mirrors/${folder#mirror-}"
+            mkdir -p "$dest"
+            tar -xzf "$archive" -C "$dest"
+          done
+          python -m pip install mistune==3.1.4
+          npm ci
+          npm run build
+          npm run check
+          python portal/prepare.py --mirrors "$RUNNER_TEMP/mirrors"
+          python portal/export-pages.py preview "$RUNNER_TEMP/web/dq-toolkit"
+      - name: Check project-site routes in Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          python -m http.server 18746 --bind 127.0.0.1 --directory "$RUNNER_TEMP/web" &
+          trap 'kill $!' EXIT
+          RUNS_PREVIEW_ORIGIN=http://127.0.0.1:18746/dq-toolkit node portal/check-phase-d.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/web/dq-toolkit
+          retention-days: 7
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: assemble
+    runs-on: ubuntu-latest
+    permissions: {pages: write, id-token: write}
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
-      - name: Install site generator dependency
-        run: python -m pip install mistune==3.1.4
-
-      - name: Build the design site
-        run: python runs-design/build_site.py
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: runs-design/docs
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v4
+        id: pages
