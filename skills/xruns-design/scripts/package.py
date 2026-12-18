@@ -25,7 +25,7 @@ patterns = ['*.md', 'patterns/*.md', 'tokens.json', 'effective-theme.json', 'sit
             'site/catalog.mjs', 'site/examples.jsx', 'site/demos/*.jsx', 'upstream/licenses/*.txt',
             'upstream/mirrors.json', 'preview/assets/catalog.json']
 with ZipFile(args.output, 'x', compression=ZIP_DEFLATED) as archive:
-    for name in ['SKILL.md', 'agents/openai.yaml', 'scripts/design.py']:
+    for name in ['SKILL.md', 'agents/openai.yaml', 'scripts/design.py', 'references/ppt.md']:
         archive.write(skill / name, 'xruns-design/' + name)
     for pattern in patterns:
         for path in sorted(root.glob(pattern)):

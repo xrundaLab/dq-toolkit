@@ -1,6 +1,6 @@
 ---
 name: xruns-design
-description: 按润思 xRunS Design 设计、实现或审查报告、数据看板、产品原型、Web、移动端、插件和 AI 界面，查询润思品牌资产、主题 Token、真实组件及 Demo。适用于指定润思视觉规范或已采用该体系的项目。单纯研究、数据分析和文字编辑无需触发。
+description: 按润思 xRunS Design 设计、实现或审查报告、PPT 演示文稿、数据看板、产品原型、Web、移动端、插件和 AI 界面，查询润思品牌资产、主题 Token、真实组件及 Demo。适用于指定润思视觉规范或已采用该体系的项目。单纯研究、数据分析和文字编辑无需触发。
 ---
 
 # 润思 xRunS Design
@@ -13,7 +13,8 @@ description: 按润思 xRunS Design 设计、实现或审查报告、数据看�
 
 读取该目录的 AGENTS.md、README.md、DESIGN.md、interaction.md 和 tokens.json。按任务追加以下资料。
 
-- 桌面与独立报告读 patterns/web.md。后台列表、表单、工作台再读 patterns/pro.md。
+- 制作或审查 PPT、PPTX 和幻灯片时，读取本 Skill 的 [PPT 制作指南](references/ppt.md)，使用规范目录里的 site/logo.svg。字号、版式为试用建议，保留已有优秀构图。依据用户要求选择演示文稿工具，交付前逐页渲染检查。
+- 桌面与独立网页报告读 patterns/web.md。后台列表、表单、工作台再读 patterns/pro.md。
 - 移动端读 patterns/mobile.md，核实触控和安全区。插件读 patterns/plugin.md，嵌入区域沿用宿主，独立页按 Web 处理，样式限定在自身容器。
 - AI 工作流读 ai-interaction.md，区分生成、预览、保存与发布。案例见 cases.md。报告由 AI 编写本身无需增加对话界面。
 
