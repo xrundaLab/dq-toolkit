@@ -1,0 +1,4 @@
+interface:
+  display_name: "润思 xRunS Design"
+  short_description: "按润思规范制作或检查报告、PPT、产品页面与原型，查询组件和主题参数"
+  default_prompt: "使用 $xruns-design，根据我的材料选择组件、应用润思规范并检查交付效果。"

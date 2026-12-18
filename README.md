@@ -21,8 +21,16 @@ DQ 维护的 Skill、插件和小工具，供团队查阅、安装和追踪版�
 
 ## RunS Design · 润思产品设计体系
 
-面向产品、设计、研发和 AI Agent 的共享设计规范，覆盖 Web、手机 App、插件、教学产品和网站。当前为 v0.2 候选版，团队可按场景查阅规范或离线浏览 HTML 站点。
+面向产品、设计、研发和 AI Agent 的共享设计规范，覆盖 Web、手机 App、插件、教学产品和网站。当前为 v0.3 候选版，团队可按场景查阅规范或离线浏览 HTML 站点。
 
 设计规范可供现有和未来的 Skill 按任务引用。Skill 继续维护各自的工作流程与安装包。
 
 - [RunS Design 使用入口](./runs-design/README.md)
+
+### xruns-design 设计 Skill
+
+[设计规范站](https://xrundalab.github.io/dq-toolkit/) · [Skill 使用规则](skills/xruns-design/SKILL.md) · [PPT 制作指南](skills/xruns-design/references/ppt.md) · [品牌与视觉基础](runs-design/DESIGN.md)
+
+在 Codex 中可输入「使用 $xruns-design，把这份 Markdown 底稿制作成可编辑的 PPTX，保留原始数据、引用和已有的优秀构图」。PPT 字号与版式为试用建议，欢迎在 PR 中按页说明使用场景、问题和修改建议。
+
+源码模式保留同仓的 runs-design 目录。若要离线查询完整目录，先按 [预览说明](runs-design/PREVIEW.md) 组装门户，再从仓库根目录运行 `python3 skills/xruns-design/scripts/package.py xruns-design.zip`。将包内的 xruns-design 目录解压到 Codex 个人技能目录即可使用。完整交互示例通过规范站查看。
