@@ -1,0 +1,4 @@
+interface:
+  display_name: "银河Mall 助手"
+  short_description: "从项目整理上架资料，查询街区规则，受托上架、支持和反馈"
+  default_prompt: "请用 $galaxy-mall 把这个项目整理成银河商业街上架草稿，先给我预览。"

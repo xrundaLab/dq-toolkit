@@ -1,0 +1,167 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawn,execFile} from 'node:child_process'
+import {once} from 'node:events'
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {promisify} from 'node:util'
+import {join} from 'node:path'
+import vm from 'node:vm'
+import {DatabaseSync} from 'node:sqlite'
+import {start,week,monday,newUser,split,game,day} from '../game.js'
+const exec=promisify(execFile)
+const base={op:'publish',s:1,c:0,name:'会议助手',aud:'编辑',tag:'自动分工',desc:'行动项',version:'1.0'}
+const now=monday(week(Date.now()))+day
+function fixture(){
+ const d=start(),lines=[]
+ for(let i=1;i<=6;i++)d.people.push(newUser(i,'用户'+i,week(now)))
+ const play=(uid,time=now)=>game(d,uid,time,x=>lines.push(x))
+ play(1).settle();play(1).write('rent',{pos:11,name:'猫',tag:'喵'})
+ const support=(id,v,time=now)=>play(id,time).write('support',{p:1,v,rev:1,stage:d.projects[0].s},'support'+id)
+ return {d,play,lines,support}
+}
+test('北京周一、结算去重、分润精度及过期',()=>{
+ const {d,play,support}=fixture()
+ assert.equal(new Date(monday(week(now))+8*3600000).getUTCDay(),1)
+ assert.deepEqual(split(5,[1,1,1]),[2,2,1])
+ play(1).write('publish',base)
+ play(1).write('invite',{p:1,rev:1,id:4,pct:40})
+ play(4).write('accept',{p:1,rev:1})
+ assert.throws(()=>support(4,10))
+ support(2,5)
+ const next=now+7*day
+ play(1,next).settle();play(1,next).settle()
+ assert.equal(d.people[0].cash,5100)
+ support(3,30,next);support(5,30,next)
+ assert.equal(d.invest[0].earned,1000)
+ assert.equal(d.pending.reduce((s,x)=>s+x.n,0),6000)
+ play(1,now+42*day).settle()
+ assert.equal(d.people[1].cash,1000)
+ support(6,30,now+42*day)
+ assert.equal(d.pending.length,2)
+})
+test('众筹门槛、半款、验收、退款',()=>{
+ const {d,play,support}=fixture()
+ play(1).write('publish',{...base,s:2,promise:'交付',target:50})
+ support(2,30);assert.throws(()=>support(3,20));support(3,10);support(4,10)
+ let p=d.projects[0];assert.equal(p.budget,2500)
+ play(1).write('publish',{...base,p:1,rev:1,s:0,version:'2',url:'https://example.org'})
+ for(let id of [2,3]){
+  for(let op of ['visit','feedback','verify'])play(id).write(op,{p:1,rev:2,text:'试用了'})
+ }
+ assert.equal(p.budget,5000);assert.equal(p.hold,0);assert.equal(p.phase,'已交付')
+ assert.equal(d.invest[0].begin,week(now)+1)
+ const f=fixture();f.play(1).write('publish',{...base,s:2,promise:'交付',target:50});f.support(2,10)
+ f.play(2,now+8*day).settle();assert.equal(f.play(2,now+8*day).view().self.coins,110)
+ f.play(2,now+16*day).settle();assert.equal(f.play(2,now+16*day).view().self.coins,100)
+})
+test('店铺装修、投放、撤单、话术奖励和渠道隔离',()=>{
+ const {d,play}=fixture()
+ play(1).write('publish',base)
+ play(1).write('decor',{wear:[0],total:10})
+ const a={p:1,rev:1,copy:'上新',type:0}
+ play(1).write('ad',a,'first');play(1).write('ad',a,'next')
+ assert.throws(()=>play(1).write('cancel',{...a,id:'first'}))
+ play(1).write('cancel',{...a,id:'next'})
+ assert.equal(d.people[0].cash,2000)
+ play(2).write('pitch',{...a,aud:'项目经理',text:'散会即有行动项'})
+ play(1).write('adopt',{...a,id:1})
+ assert.throws(()=>play(1).write('adopt',{...a,id:1}))
+ assert.equal(d.people[1].cash,500)
+ play(2).write('lead',{...a,text:'内部试点'})
+ assert.equal(play(3).view().projects[0].leads.length,0)
+})
+test('16 间铺、289 条路径和主要页面可生成',()=>{
+ const {play}=fixture()
+ play(1).write('publish',base)
+ const elem={classList:{toggle(){},remove(){}},close(){},showModal(){}}
+ const ctx={window:{addEventListener(){}},document:{querySelector:()=>elem,querySelectorAll:()=>[],addEventListener(){},body:elem},location:{origin:'http://localhost'},setInterval(){},localStorage:{getItem(){}},assert,view:{...play(1).view(),grants:[],log:[]}}
+ const source=readFileSync('web/art.js','utf8')+';\n'+readFileSync('web/app.js','utf8').split('\nboot().catch')[0]
+ vm.runInNewContext(source+`
+ load(view)
+ assert.equal((world().match(/id="house/g)||[]).length,16)
+ assert(world().includes("招财猫"))
+ for(let i=0;i<17;i++)for(let j=0;j<17;j++)assert.equal(routeTo(i,j).at(-1),j)
+ for(let f of [market,()=>shop(me),publish,decor,advertising,agent,bank,news,()=>proj(P(1))])assert(f().length>80)
+ for(tab=0;tab<5;tab++){news();if(tab<4)proj(P(1));if(tab<3)bank()}
+ loginPage(false,true);loginPage(true)
+ `,ctx)
+})
+test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=>{
+ const folder=mkdtempSync(join(tmpdir(),'galaxytest-')),port=20000+Math.floor(Math.random()*17000)
+ const origin='http://127.0.0.1:'+port,admin='admin@example.test'
+ const env={...process.env,DATA_DIR:folder,HOST:'127.0.0.1',TEAM_KEY:'',PORT:String(port),APP_ORIGIN:origin,ADMIN_EMAIL:admin}
+ let service
+ async function boot(){
+  service=spawn(process.execPath,['server.js'],{env,stdio:['ignore','pipe','inherit']})
+  await Promise.race([once(service.stdout,'data'),once(service,'exit').then(()=>{throw Error('服务未启动')})])
+ }
+ async function stop(){if(service?.exitCode===null&&service.signalCode===null){service.kill();await once(service,'exit')}}
+ t.after(async()=>{await stop();rmSync(folder,{recursive:true,force:true})})
+ await boot()
+ function client(token){
+  let cookie=''
+  return async(path,payload,code=200)=>{
+   const r=await fetch(origin+'/api/'+path,{method:payload?'POST':'GET',body:payload?JSON.stringify(payload):undefined,headers:{origin,'Content-Type':'application/json',cookie,...(token?{authorization:'Bearer '+token}:{})}})
+   const v=await r.json()
+   assert.equal(r.status,code,path+' '+(v.error||''))
+   if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0]
+   return v
+  }
+ }
+ const A=client(),B=client(),C=client(),key=()=>crypto.randomUUID()
+ async function activate(c,email){
+  await c('login',{email,password:email})
+  assert((await c('state')).reset)
+  await c('password',{password:key()})
+  await client()('login',{email,password:email},401)
+ }
+ await activate(A,admin)
+ await A('users',{csv:'a@demo.test,甲\nb@demo.test,乙'})
+ await activate(B,'a@demo.test');await activate(C,'b@demo.test')
+ const lot={op:'rent',pos:11,name:'小店',tag:'第一家'}
+ const race=await Promise.allSettled([A,B].map(c=>c('action',{...lot,key:key()})))
+ assert.equal(race.filter(r=>r.status==='fulfilled').length,1)
+ const [owner,buyer]=race[0].status==='fulfilled'?[A,B]:[B,A]
+ await owner('action',{...base,key:key(),s:0,url:'https://example.org/'})
+ const pr={p:1,rev:1}
+ await buyer('action',{...lot,pos:3,name:'另一家',key:key()})
+ await buyer('action',{...base,...pr,key:key(),version:'2'},403)
+ await buyer('action',{...pr,key:key(),op:'support',stage:0,v:5},400)
+ await buyer('action',{...pr,key:key(),op:'visit'})
+ const fb=(await buyer('grant',{...pr,op:'feedback'})).token
+ await client(fb)('action',{...pr,key:key(),op:'feedback',text:'按钮不清晰',machine:true})
+ assert.deepEqual((await buyer('state')).projects[0].terms.options,[])
+ const cli=async(token,...args)=>{
+  const out=await exec('python3',[join(folder,'galaxy-mall/scripts/mall.py'),...args],{env:{...env,GALAXY_URL:origin,GALAXY_TOKEN:token}})
+  return JSON.parse(out.stdout)
+ }
+ await exec('python3',['-m','zipfile','-e','web/galaxy-mall.zip',folder])
+ const fb2=(await buyer('grant',{...pr,op:'feedback'})).token
+ assert((await cli(fb2,'feedback','1','导出成功，建议增加撤销','--key',key(),'--commit')).agent)
+ const token=(await buyer('grant',{...pr,op:'support',v:5})).token
+ const D=client(token)
+ await D('action',{...pr,key:key(),op:'support',stage:0,v:10},403)
+ const args=['support','1','5','--key',key(),'--commit']
+ const paid=await cli(token,...args);assert.equal(paid.balance,95);assert.deepEqual(await cli(token,...args),paid)
+ await D('action',{...pr,key:key(),op:'support',stage:0,v:5},403)
+ const b=await buyer('state');assert.equal(b.self.coins,95)
+ assert.equal(b.log.filter(x=>x.title==='支持作品').length,1)
+ const grant=(await owner('grant',{op:'publish'})).token
+ const file=join(folder,'test.json')
+ const doc=await cli(grant,'draft','.')
+ writeFileSync(file,JSON.stringify({...doc,项目名称:'测试工具',目标用户:'同事',核心能力:['搜索'],一句话广告词:'找得到'}))
+ assert((await cli(grant,'publish',file,'--key',key()))['尚未提交'])
+ assert.equal((await cli(grant,'publish',file,'--key',key(),'--commit')).p,2)
+ const grantId=(await owner('state')).grants.find(g=>g.grantData.op==='publish').id
+ await owner('revoke',{id:grantId});await client(grant)('state',undefined,401)
+ await A('users',{id:3,enabled:false});await C('state',undefined,401)
+ const saved=await exec(process.execPath,['backup.js'],{env})
+ const restored=new DatabaseSync(saved.stdout.trim(),{readOnly:true})
+ assert.equal(restored.prepare('select count(*) as n from token').get().n,0)
+ assert.equal(JSON.parse(restored.prepare('select json from world').get().json).projects.length,2)
+ restored.close()
+ await stop();await boot()
+ const reread=await buyer('state')
+ assert.equal(reread.projects.length,2);assert.equal(reread.self.coins,95);assert.equal(reread.people.filter(u=>u.shop).length,2)
+})

@@ -34,3 +34,13 @@ DQ 维护的 Skill、插件和小工具，供团队查阅、安装和追踪版�
 在 Codex 中可输入「使用 $xruns-design，把这份 Markdown 底稿制作成可编辑的 PPTX，保留原始数据、引用和已有的优秀构图」。PPT 字号与版式为试用建议，欢迎在 PR 中按页说明使用场景、问题和修改建议。
 
 源码模式保留同仓的 runs-design 目录。若要离线查询完整目录，先按 [预览说明](runs-design/PREVIEW.md) 组装门户，再从仓库根目录运行 `python3 skills/xruns-design/scripts/package.py xruns-design.zip`。将包内的 xruns-design 目录解压到 Codex 个人技能目录即可使用。完整交互示例通过规范站查看。
+
+## 银河Mall · 银河商业街
+
+供团队开店上架工具、收集反馈、推荐作品并记录支持与分账的内测应用。当前版本为 0.4.0，支持本机运行和单实例部署。
+
+- [应用源码与启动、部署说明](galaxy-mall/README.md)
+- [galaxy-mall Skill](skills/galaxy-mall/SKILL.md)
+- [Skill 安装包](galaxy-mall/web/galaxy-mall.zip)
+
+安装时将 ZIP 内的 `galaxy-mall` 目录解压到 Codex 个人技能目录。可输入「使用 $galaxy-mall 整理当前项目，先预览上架 JSON 和三条推广语」。联网操作需在银河Mall 的助手页签发临时凭证，并在本机设置环境变量。
