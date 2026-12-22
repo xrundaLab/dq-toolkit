@@ -1,0 +1,4 @@
+interface:
+  display_name: "xRunS Project Showcase"
+  short_description: "从 GitHub 项目生成真实可信的 HTML 产品宣传页"
+  default_prompt: "请读取这个 GitHub 项目，分析真实功能和素材，提炼产品定位与卖点，策划并生成一份可预览、可部署的 HTML 产品宣传页。先建立事实依据，不要虚构未实现的能力。"
