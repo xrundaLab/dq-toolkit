@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim
 WORKDIR /app
 ENV HOST=0.0.0.0 PORT=3000 NODE_ENV=production DATA_DIR=/data
 RUN mkdir -p /data && chown node:node /data
-COPY --chown=node:node package.json server.js game.js backup.js rules.js LUCIDE-LICENSE ./
+COPY --chown=node:node package.json server.js game.js backup.js rules.js assets-loader.js LUCIDE-LICENSE ./
 COPY --chown=node:node web ./web
 USER node
 EXPOSE 3000

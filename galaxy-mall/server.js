@@ -1,3 +1,4 @@
+import {pending,init,fileAsset} from './assets-loader.js'
 import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto'
@@ -50,10 +51,18 @@ function add(d,csv){
  return added
 }
 const admin=(env.ADMIN_EMAIL||'').trim().toLowerCase()
+const initialList=env.INITIAL_MEMBERS_B64 ? Buffer.from(env.INITIAL_MEMBERS_B64,'base64').toString('utf8') : ''
 if(!one('select id from account limit 1')){
  if(!admin)throw Error('首次运行请设置 ADMIN_EMAIL 或执行本地启动脚本')
- tx(d=>add(d,admin+','+(env.ADMIN_NAME||'店长')))
+ const created=tx(d=>{
+  add(d,admin+','+(env.ADMIN_NAME||'店长'))
+  if(initialList)add(d,initialList)
+  return d.people.length
+ })
+ console.log('New team initialized, accounts:',created)
 }
+if(!one('select id from account where email=?',admin))throw Error('请核对 ADMIN_EMAIL 与已有数据库')
+console.log('Accounts on persistent volume:',one('select count(*) as n from account').n)
 const lookup=hash=>one('select t.*,a.email,a.secret,a.enabled from token t join account a on t.uid=a.id where hash=? and expires>? and enabled=1',hash,Date.now())
 function issue(uid,grant=null){
  const key=random()
@@ -100,11 +109,12 @@ async function handler(req,res){
  res.setHeader('Referrer-Policy','no-referrer')
  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
  const path=req.url.split('?')[0],get=req.method==='GET'
- if(get&&path==='/health')return send(res,{ok:!!one('select id from world')})
+ if(get&&path==='/health')return send(res,{ok:!!one('select id from world'),ready:!pending()})
+ if(pending())return init(req,res,path,send,origin)
  if(get&&Object.hasOwn(assets,path)){
   const [file,type]=assets[path]
   if(type.startsWith('image'))res.setHeader('Cache-Control','private,max-age=3600')
-  return send(res,readFileSync(new URL('web/'+file,import.meta.url)),200,type)
+  return send(res,readFileSync(fileAsset(file)),200,type)
  }
  const bearer=req.headers.authorization?.startsWith('Bearer ')
  if(!get){
