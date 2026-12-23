@@ -116,9 +116,12 @@ flowchart TD
 | V0.4.2 | 多媒体展示与推广 | **计划**：[项目多媒体资料 #16](https://github.com/xrundaLab/dq-toolkit/issues/16)（最多 5 个网页介绍、3 个 MP4、9 张图片）；[广告投放 #13](https://github.com/xrundaLab/dq-toolkit/issues/13)（大屏、开屏、浮窗、商报、霓虹按阶段交付，素材和目标可选）；[银河商报 #11](https://github.com/xrundaLab/dq-toolkit/issues/11)（报纸版式、免费推荐语与付费版面） |
 | V0.4.3 | 银河影院与内容传播 | **计划**：[银河影院 #17](https://github.com/xrundaLab/dq-toolkit/issues/17)，PC 横屏优先的视频、图文、网页内容流；直接上传或选择项目资料发布，展示创作者头像、昵称、店铺名和发布时间，首版点赞；[推广统计 #14](https://github.com/xrundaLab/dq-toolkit/issues/14) |
 | V0.4.4 | 深化经营与 Agent 能力 | **计划**：[增资与店主分红 #12](https://github.com/xrundaLab/dq-toolkit/issues/12)，可追溯跨账转账；[Agent 能力验收 #14](https://github.com/xrundaLab/dq-toolkit/issues/14)，补齐业务 Skill 覆盖并验收授权流程 |
+| 后续（待排期） | 星际买手 · 好物引进 | **计划**：[外部发现与引进转化 #18](https://github.com/xrundaLab/dq-toolkit/issues/18)。先在影院分享外部项目、产品、Skill 与使用发现；反馈积累后开放引进商品、支持意向、关联内部改造项目。 |
 | 远期 | 规模化内容与自主经营 | 收藏、评论；扩街与换铺、营销悬赏；按使用量考虑对象存储、独立内容平台；可控长期 Agent 授权、Agent 独立经营、MCP 与润思插件等探索 |
 
-**影院方向**：先作为商业街的新地标验证内容供给、观看和互动。项目素材与独立分享内容均可通过 Skill 发布。只有真实使用增长时再讨论扩容或独立产品。
+**影院方向**：先作为商业街的新地标验证内容供给、观看和互动。项目素材与独立分享内容均可通过 Skill 发布。先用视频、图文、网页分享外部好物，保留原始来源与推荐理由；真实使用增长后再讨论扩容或独立产品。
+
+**星际买手方向**：让发现者贡献外部优秀项目与产品的筛选、推荐和转化价值。影院先验证分享和需求，后续区分原创与引进商品，按反馈决定直接使用、借鉴或内部改造立项。来源、作者及授权信息可追溯；支持币、激励和转化规则待定。详见 [#18](https://github.com/xrundaLab/dq-toolkit/issues/18)。
 
 **广告方向**：先让推广素材可复用、广告可见、订单可直达，逐步记录展示、点击与去重点击人数。实际广告定价以发布时的规则为准。
 
