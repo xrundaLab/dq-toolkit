@@ -1,4 +1,6 @@
 import {prices,types,categories,ruleVersion,rules} from './rules.js'
+import {projectShowcase,validateShowcase} from './showcase.js'
+import {placement,orderState} from './placements.js'
 export const day=86400000
 export const week=t=>Math.floor((t+3*day+8*3600000)/(7*day))
 export const monday=w=>w*7*day-3*day-8*3600000
@@ -7,7 +9,7 @@ export function str(s,max=150,required=true){
  check(typeof s==='string'&&s.trim().length<=max&&(!required||s.trim()),'请检查必填项和长度，最长 '+max+' 字')
  return s.trim()
 }
-function link(s){
+export function link(s){
  if(!s)return ''
  let u
  try{u=new URL(str(s,1000))}catch{}
@@ -25,7 +27,7 @@ export function split(total,weights){
  for(let i=0;i<remainder;i++)parts[order[i][0]]++
  return parts
 }
-export function game(d,uid,now,log,agent=false){
+export function game(d,uid,now,log,agent=false,findMedia=()=>null){
  const w=week(now),person=id=>d.people.find(u=>u.id===id),me=person(uid),project=id=>d.projects.find(p=>p.id===id)
  const amount=u=>u.coins+u.refunds.reduce((s,v)=>s+v.cents,0)
  const member=(p,id)=>p.owner===id||p.team.some(t=>t.id===id&&t.ok)
@@ -135,6 +137,45 @@ export function game(d,uid,now,log,agent=false){
     if(!me.ready){me.ready=true;bank(me,3000,'首件可体验补贴',obj)}
    }
  }
+ function adQuote(a,confirm=false){
+  const p=project(+a.p),slot=placement(+a.type),useBudget=a.useBudget===true
+  check(p?.owner===uid,'仅主创可投放广告',403)
+  check(p.rev===a.rev,'请刷新项目版本',409)
+  check(slot,'无效广告位')
+  check(slot.orderable!==false,'广场旺铺已暂停新购，已有订单继续履行',409)
+  const n=slot.price*100
+  const queueEnd=d.orders.filter(o=>o.type===slot.id).reduce((end,o)=>Math.max(end,o.end),0)
+  const start=Math.max(now,queueEnd)
+  check(start<=now+day*7,'排队已超过 7 天')
+  const resources=projectShowcase(p),selection=a.creative??{kind:'copy',text:a.copy}
+  const kind=selection.kind
+  let creative
+  if(kind==='copy')creative={kind,text:str(selection.text,80)}
+  else if(kind==='page'){
+   const page=resources.pages.find(x=>x.url===selection.url)
+   check(page,'该宣传页已变更，请刷新',409)
+   creative={kind,...page,url:link(page.url)}
+  }else{
+   check(['image','video'].includes(kind),'无效广告素材')
+   const item=resources[kind==='image'?'images':'videos'].find(x=>x.id===selection.id)
+   check(item&&findMedia(item.id)?.kind===kind,'素材未关联此项目或不可用',409)
+   creative={kind,...item}
+  }
+  const dest=a.target??(resources.pages[0]?{kind:'page',url:resources.pages[0].url}:{kind:'project'})
+  let target
+  if(dest.kind==='project')target={kind:dest.kind,url:'#live/project/'+p.id}
+  else if(dest.kind==='shop')target={kind:dest.kind,url:'#live/shop/'+p.owner}
+  else{
+   const page=resources.pages.find(x=>x.url===dest.url)
+   check(dest.kind==='page'&&page,'请选择该项目已配置的介绍网页')
+   target={kind:'page',title:page.title,url:link(page.url)}
+  }
+  if(confirm)check(a.quote?.n===n&&a.quote.queueEnd===queueEnd&&a.quote.useBudget===useBudget&&
+   Object.entries(creative).every(([k,v])=>a.quote.creative?.[k]===v)&&Object.entries(target).every(([k,v])=>a.quote.target?.[k]===v)&&
+   Number.isSafeInteger(a.quote.at)&&now-a.quote.at>=0&&now-a.quote.at<=5*60000,'价格、排期或素材已变化，请重新预览',409)
+  return {p:p.id,rev:p.rev,type:slot.id,useBudget,n,start,end:start+slot.hours*3600000,
+   name:slot.name,route:slot.route,creative,target,queueEnd,available:useBudget?p.budget:me.cash}
+ }
  function write(op,a,ref){
   const p=project(+a.p),boss=p&&p.owner===uid
   const record={by:uid,time:now,agent,rev:p?.rev}
@@ -160,13 +201,21 @@ export function game(d,uid,now,log,agent=false){
    me.cash-=sum;book('店:'+uid,'装修城',sum,'装修购买')
    me.owns=[...new Set([...me.owns,...wear])];me.wear=wear;return {total:sum/100}
   }
+  if(op==='showcase'){
+   check(boss,'仅主创可维护宣传资料',403)
+   check(p.rev===a.rev&&(p.editRev??0)===a.editRev,'资料已变更，请刷新',409)
+   p.showcase=validateShowcase(a.showcase,findMedia)
+   p.editRev=(p.editRev??0)+1
+   return {p:p.id,rev:p.rev,editRev:p.editRev,showcase:p.showcase}
+  }
   if(op==='publish'){
    check(me.shop,'请先开店')
    const fields=registry(a)
+   const showcase=a.showcase===undefined?undefined:validateShowcase(a.showcase,findMedia)
    if(p&&a.f==null)fields.f=p.f
    let obj=p
    if(a.p!=null){
-    check(boss,'仅主创可更新',403);check(!d.projects.some(q=>q!==p&&q.owner===uid&&q.name===fields.name),'店内已有同名作品');check(a.rev===p.rev,'版本已变化，请先刷新',409)
+    check(boss,'仅主创可更新',403);check(!d.projects.some(q=>q!==p&&q.owner===uid&&q.name===fields.name),'店内已有同名项目');check(a.rev===p.rev,'版本已变化，请先刷新',409)
     if(a.editRev!=null)check(a.editRev===(p.editRev??0),'资料已变更，请刷新',409)
     if(a.save===true){
      check(!agent,'请在网页保存资料',403)
@@ -175,7 +224,7 @@ export function game(d,uid,now,log,agent=false){
      check((fields.s===2)===(p.s===2)&&(!['募集中','待验收','已交付','已终止'].includes(p.phase)||fields.s===p.s),'不能用资料编辑变更众筹流程')
      if(p.s===2)check(fields.target===p.target&&fields.promise===p.promise,'众筹内容不可修改')
      if(fields.url!==p.url) p.visits=[]
-     Object.assign(p,fields);p.editRev=(p.editRev??0)+1
+     Object.assign(p,fields);if(showcase)p.showcase=showcase;p.editRev=(p.editRev??0)+1
      markReady(p,fields)
      return {p:p.id,version:p.version,rev:p.rev}
     }
@@ -188,7 +237,7 @@ export function game(d,uid,now,log,agent=false){
     if(fields.s===2)Object.assign(obj,{phase:'募集中',deadline:now+7*day})
     d.projects.push(obj)
    }
-   Object.assign(obj,fields);obj.rev++;obj.visits=[];obj.history.unshift({...fields,agent,time:now})
+   Object.assign(obj,fields);if(showcase)obj.showcase=showcase;obj.rev++;obj.visits=[];obj.history.unshift({...fields,agent,time:now})
    markReady(obj,fields)
    return {p:obj.id,version:fields.version,rev:obj.rev}
   }
@@ -240,7 +289,7 @@ export function game(d,uid,now,log,agent=false){
      p.phase='制作中';p.s=1;p.delivery=now+14*day;person(p.owner).xp+=30
      p.hold/=2;p.budget=p.hold;book('托管:'+p.id,'经费:'+p.id,p.hold,'众筹首款',p)
     }
-   }else income(p,x.cents,uid,'支持作品','人:'+uid)
+   }else income(p,x.cents,uid,'支持项目','人:'+uid)
    d.invest.push(x);task('support',p)
    return {p:p.id,amount:v,shares:x.shares,balance:amount(me)/100,effective:t.begin}
   }else if(op==='terminate'){
@@ -257,19 +306,21 @@ export function game(d,uid,now,log,agent=false){
     bank(person(p.owner),3000,'众筹交付',p,true)
    }
   }else if(op==='ad'){
-   const type=+a.type,useBudget=a.useBudget===true,n=[2000,5000][type]
-   check(boss&&n&&(useBudget?p.budget:me.cash)>=n,'权限或余额不足')
-   const start=Math.max(now,...d.orders.filter(o=>o.type===type).map(o=>o.end))
-   check(start<=now+day*7,'排队已超过 7 天')
+   const quote=adQuote(a,!!a.creative||+a.type>=2)
+   const {p:projectId,type,useBudget,n,start,end,name,creative,target,route,available}=quote
+   check(available>=n,'余额不足')
    if(useBudget)p.budget-=n;else me.cash-=n
-   book(useBudget?'经费:'+p.id:'店:'+uid,'广告公司',n,type?'广场旺铺':'广告屏',p)
-   d.orders.push({id:ref,type,useBudget,n,owner:uid,p:p.id,copy:str(a.copy,80),start,end:start+day*(type+1)})
+   book(useBudget?'经费:'+p.id:'店:'+uid,'广告公司',n,name,p,ref)
+   const order={id:ref,type,useBudget,n,owner:uid,p:projectId,copy:creative.text??p.tag,start,end,creative,target}
+   d.orders.push(order)
+   return {...order,route,status:orderState(order,now),charged:n/100}
   }else if(op==='cancel'){
    const o=d.orders.find(o=>o.id===a.id&&o.p===p.id)
    check(boss&&o&&o.start>now,'仅可取消尚未开始的订单')
    if(o.useBudget)p.budget+=o.n;else me.cash+=o.n
    book('广告公司',o.useBudget?'经费:'+p.id:'店:'+uid,o.n,'广告退款',p,o.id)
    d.orders=d.orders.filter(x=>x!==o)
+   return {p:p.id,rev:p.rev,id:o.id,refunded:o.n/100,useBudget:o.useBudget,status:'cancelled'}
   }else if(op==='lead'){
    p.leads.unshift({...record,id:p.leads.length+1,text:str(a.text,400),state:'待跟进'})
   }else if(op==='progress'){
@@ -279,10 +330,23 @@ export function game(d,uid,now,log,agent=false){
   }else check(false,'不支持此操作')
   return {p:p.id,rev:p.rev}
  }
+ function news(includeOpportunities=!agent){
+  const pitches=d.projects.flatMap(p=>p.pitches.map(x=>({...x,p:p.id,shop:p.owner}))).filter(x=>x.chosen)
+  const rank=(items,id,score)=>items.map(x=>({id:id(x),score:score(x)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score)
+  return {
+   newest:d.projects.slice(-6).reverse().map(p=>p.id),
+   pitches:pitches.sort((a,b)=>b.time-a.time),
+   wealth:rank(d.people,u=>u.id,u=>u.cash/100),
+   ambassadors:rank(d.people,u=>u.id,u=>pitches.filter(x=>x.by===u.id).length),
+   reputation:rank(d.projects,p=>p.id,p=>new Set(p.reviews.filter(r=>!r.machine&&!member(p,r.by)).map(r=>r.by)).size),
+   opportunities:includeOpportunities?d.projects.flatMap(p=>p.leads.filter(x=>x.by===uid||p.owner===uid).map(x=>({...x,p:p.id}))):[],
+   ads:d.orders.filter(o=>o.type===3&&orderState(o,now)==='active')
+  }
+ }
  function view(){
   const people=d.people.map(u=>({id:u.id,name:u.name,shop:u.shop,face:u.face,avatar:u.avatar,wear:u.wear,xp:u.xp,cash:u.cash/100}))
-  const projects=d.projects.map(p=>({...p,terms:terms(p),leads:agent?[]:p.leads.filter(x=>x.by===uid||p.owner===uid)}))
-  return {people,projects,orders:d.orders,rev:d.rev,pid:uid,week:w,next:monday(w+1),fund:d.fund/100,rules,ruleVersion,issued:d.issued,invest:d.invest.filter(x=>x.by===uid),pending:d.pending.filter(x=>x.id===uid),self:{coins:amount(me)/100,owns:me.owns,tasks:me.tasks,refunds:me.refunds}}
+  const projects=d.projects.map(p=>({...p,showcase:projectShowcase(p),terms:terms(p),leads:agent?[]:p.leads.filter(x=>x.by===uid||p.owner===uid)}))
+  return {people,projects,orders:d.orders.filter(o=>o.owner===uid||orderState(o,now)==='active'),news:news(),rev:d.rev,pid:uid,week:w,next:monday(w+1),fund:d.fund/100,rules,ruleVersion,issued:d.issued,invest:d.invest.filter(x=>x.by===uid),pending:d.pending.filter(x=>x.id===uid),self:{coins:amount(me)/100,owns:me.owns,tasks:me.tasks,refunds:me.refunds}}
  }
- return {write,settle,view,terms}
+ return {write,settle,view,terms,adQuote,news}
 }

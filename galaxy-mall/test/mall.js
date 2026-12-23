@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os'
 import {promisify} from 'node:util'
 import {join} from 'node:path'
 import vm from 'node:vm'
+import {placements} from '../placements.js'
 import {DatabaseSync} from 'node:sqlite'
 import {start,week,monday,newUser,split,game,day} from '../game.js'
 const exec=promisify(execFile)
@@ -64,7 +65,7 @@ test('店铺装修、投放、撤单、话术奖励和渠道隔离',()=>{
  play(1).write('ad',a,'first');play(1).write('ad',a,'next')
  assert.throws(()=>play(1).write('cancel',{...a,id:'first'}))
  play(1).write('cancel',{...a,id:'next'})
- assert.equal(d.people[0].cash,2000)
+ assert.equal(d.people[0].cash,3500)
  play(2).write('pitch',{...a,aud:'项目经理',text:'散会即有行动项'})
  play(1).write('adopt',{...a,id:1})
  assert.throws(()=>play(1).write('adopt',{...a,id:1}))
@@ -72,16 +73,51 @@ test('店铺装修、投放、撤单、话术奖励和渠道隔离',()=>{
  play(2).write('lead',{...a,text:'内部试点'})
  assert.equal(play(3).view().projects[0].leads.length,0)
 })
+test('旺铺暂停新购，已有订单按原价退款和展示',()=>{
+ const {d,play}=fixture()
+ play(1).write('publish',base)
+ const active={id:'legacy-active',p:1,owner:1,type:1,n:5000,useBudget:false,copy:'旧旺铺',start:now-day,end:now+day}
+ const queued={...active,id:'legacy-queued',start:now+day,end:now+3*day}
+ d.orders.push(active,queued)
+ const ad={p:1,rev:1,type:1,copy:'暂停购买'}
+ assert.throws(()=>play(1).adQuote(ad),/暂停新购/)
+ assert.throws(()=>play(1).write('ad',ad),/暂停新购/)
+ assert.equal(play(2).view().orders[0].n,5000)
+ assert.equal(play(1).write('cancel',{p:1,rev:1,id:queued.id}).refunded,50)
+ assert.equal(d.people[0].cash,10000)
+ assert.deepEqual(d.orders,[active])
+})
 test('16 间铺、289 条路径和主要页面可生成',()=>{
  const {play}=fixture()
  play(1).write('publish',base)
  const elem={classList:{toggle(){},remove(){}},close(){},showModal(){}}
- const ctx={window:{addEventListener(){}},document:{querySelector:()=>elem,querySelectorAll:()=>[],addEventListener(){},body:elem},location:{origin:'http://localhost'},setInterval(){},localStorage:{getItem(){}},assert,view:{...play(1).view(),grants:[],log:[]}}
- const source=readFileSync('web/art.js','utf8')+';\n'+readFileSync('web/app.js','utf8').split('\nboot().catch')[0]
+ const ctx={window:{addEventListener(){}},document:{querySelector:()=>elem,querySelectorAll:()=>[],addEventListener(){},body:elem},location:{origin:'http://localhost'},setInterval(){},localStorage:{getItem(){}},assert,view:{...play(1).view(),grants:[],log:[],promotions:{placements}}}
+ const source=readFileSync('web/art.js','utf8')+';\n'+readFileSync('web/round-two.js','utf8')+';\n'+readFileSync('web/app.js','utf8').split('\nboot().catch')[0]
  vm.runInNewContext(source+`
  load(view)
  assert.equal((world().match(/id="house/g)||[]).length,16)
  assert(world().includes("招财猫"))
+ assert.match(screen(),/等你的项目登上大屏/)
+ assert.match(screen(),/暂无生效广告/)
+ assert(!screen().includes("查看广告 ·"))
+ assert(!market().includes('market-ad-carousel'))
+ const active={id:'a',p:1,type:0,copy:'同一推广',start:0,end:Date.now()+60000}
+ const legacy={...active,id:'b',type:1,n:5000}
+ view.orders=[active,legacy,{...legacy,id:'ended',end:0},{...legacy,id:'queued',start:Date.now()+30000}]
+ const marketPage=market()
+ assert.equal(marketPage.match(/同一推广/g).length,1)
+ assert.equal(marketPage.match(/>广告</g).length,1)
+ assert(!marketPage.includes('广场旺铺'))
+ assert(!marketPage.includes('广告轮播控制'))
+ assert.equal(marketAdItems().length,1)
+ assert.equal(legacy.n,5000)
+ view.orders[1]={...legacy,target:{kind:'shop',url:'#live/shop/1'}}
+ assert.equal(marketAdItems().length,2)
+ assert(market().includes('广告轮播控制'))
+ assert(marketPromotion(marketAdItems()[1]).includes('href="#live/shop/1"'))
+ view.orders=[legacy]
+ assert.equal(marketAdItems()[0].id,'b')
+ assert(!market().includes('广告轮播控制'))
  for(let i=0;i<17;i++)for(let j=0;j<17;j++)assert.equal(routeTo(i,j).at(-1),j)
  for(let f of [market,()=>shop(me),publish,decor,advertising,agent,bank,news,()=>proj(P(1))])assert(f().length>80)
  for(tab=0;tab<5;tab++){news();if(tab<4)proj(P(1));if(tab<3)bank()}
@@ -150,7 +186,7 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
  const paid=await cli(token,...args);assert.equal(paid.balance,95);assert.deepEqual(await cli(token,...args),paid)
  await D('action',{...pr,key:key(),op:'support',stage:0,v:5},403)
  const b=await buyer('state');assert.equal(b.self.coins,95)
- assert.equal(b.log.filter(x=>x.title==='支持作品').length,1)
+ assert.equal(b.log.filter(x=>x.title==='支持项目').length,1)
  const beforeEdit=(await owner('state')).projects[0]
  await buyer('action',{...base,...pr,save:true,key:key()},403)
  await owner('action',{...base,...pr,s:0,url:'https://example.org/new',save:true,desc:'资料修订',key:key()})
@@ -171,7 +207,7 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
  await B('grant',{op:'ledger'},403)
  const ledger=(await A('grant',{op:'ledger'})).token
  const ops=client(ledger)
- assert((await cli(ledger,'ledger')).entries.some(x=>x.title==='支持作品'))
+ assert((await cli(ledger,'ledger')).entries.some(x=>x.title==='支持项目'))
  await ops('state',undefined,403)
  await ops('action',{op:'profile',key:key(),name:'不应写入',avatar:1},403)
  assert((await buyer('state')).log.every(x=>[x.from,x.to].some(a=>['人','店','待结'].some(k=>a===k+':'+b.pid))))

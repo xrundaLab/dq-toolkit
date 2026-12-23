@@ -3,7 +3,10 @@ import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
-import {mkdirSync,readFileSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
+import {mediaDirectory,mediaLimits,mediaType,streamMedia} from './media.js'
+import {showcaseLimits,showcaseUses,validateShowcase} from './showcase.js'
+import {placements,placement,orderState} from './placements.js'
 import {game,start,newUser,week,day,check,str} from './game.js'
 const env=process.env,port=+(env.PORT||3000),host=env.HOST||'127.0.0.1',folder=env.DATA_DIR||'./data'
 const local=['127.0.0.1','localhost'].includes(host)
@@ -12,6 +15,7 @@ if(!local&&!origin.startsWith('https://'))throw Error('请配置 HTTPS APP_ORIGI
 if(new URL(origin).origin!==origin)throw Error('APP_ORIGIN 请勿带路径或尾斜线')
 process.umask(0o077)
 mkdirSync(folder,{recursive:true})
+const mediaDir=mediaDirectory(folder)
 const db=new DatabaseSync(folder+'/mall.sqlite')
 db.exec(`
  PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL;
@@ -19,12 +23,24 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS token(hash TEXT PRIMARY KEY,uid INTEGER,expires INTEGER,grantData TEXT,used TEXT);
  CREATE TABLE IF NOT EXISTS world(id INTEGER PRIMARY KEY, json TEXT);
  CREATE TABLE IF NOT EXISTS receipt(uid INTEGER,k TEXT,hash TEXT,body TEXT,PRIMARY KEY(uid,k));
+ CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,uid INTEGER NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,bytes INTEGER NOT NULL,title TEXT NOT NULL,created INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS mediaOwner ON media(uid);
  CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY,ref TEXT,src TEXT,dest TEXT,details TEXT);
  CREATE INDEX IF NOT EXISTS bySource ON ledger(src);
  CREATE INDEX IF NOT EXISTS byDest ON ledger(dest);
 `)
 const run=(sql,...a)=>db.prepare(sql).run(...a),one=(sql,...a)=>db.prepare(sql).get(...a),all=(sql,...a)=>db.prepare(sql).all(...a)
 const encode=JSON.stringify,random=()=>randomBytes(32).toString('hex'),digest=s=>createHash('sha256').update(s).digest('hex')
+const ownMedia=(uid,id)=>typeof id==='string'?one('select * from media where uid=? and id=?',uid,id):null
+const mediaList=uid=>all('select id,kind,mime,bytes,title,created from media where uid=? order by created desc',uid)
+const mediaUses=(d,id)=>d.projects.some(p=>showcaseUses(p,id))||
+ d.orders.some(o=>o.creative?.id===id||o.creative?.poster===id)
+const canStream=(d,uid,item,now)=>item.uid===uid||d.projects.some(p=>showcaseUses(p,item.id))||
+ d.orders.some(o=>(o.owner===uid||orderState(o,now)==='active')&&(o.creative?.id===item.id||o.creative?.poster===item.id))
+const stable=value=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?
+ Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value
+const binding=a=>digest(encode(stable(Object.fromEntries(Object.entries(a).filter(([k])=>k!=='key')))))
+const validKey=key=>typeof key==='string'&&/^[a-zA-Z0-9_-]{12,90}$/.test(key)
 const secret=async(s,salt=random())=>salt+':'+(await promisify(scrypt)(s,salt,64)).toString('hex')
 const equal=(a,b)=>timingSafeEqual(Buffer.from(digest(a)),Buffer.from(digest(b)))
 run('insert or ignore into world values(1,?)',encode(start()))
@@ -82,6 +98,7 @@ for(const [kind,count] of [['avatars',6],['shops',4]]){
  }
 }
 for(let i=0;i<6;i++)assets['/'+i+'.webp']=[i+'.webp','image/webp']
+for(const [path,type] of [['round-two.js','text/javascript'],['round-two.css','text/css'],['assets/billboard-frame.png','image/png']])assets['/'+path]=[path,type]
 const limits=new Map()
 function rate(key,max){
  let l=limits.get(key)||{n:0,end:0}
@@ -99,7 +116,32 @@ function records(uid){
  const a='人:'+uid,b='店:'+uid,c='待结:'+uid
  return all('select * from ledger where src in (?,?,?) or dest in (?,?,?) order by id desc',a,b,c,a,b,c).map(x=>({...JSON.parse(x.details),order:x.ref,id:x.id}))
 }
-function scope(d,uid,g,isAdmin){
+function scope(d,uid,g,isAdmin,x){
+ if(g.exact){
+  const a=g.exact,p=d.projects.find(p=>p.id===a.p)
+  const find=id=>ownMedia(uid,id)
+  check(a.op===g.op,'授权操作不一致')
+  if(a.op==='upload'){
+   check(/^[a-f0-9]{64}$/.test(a.sha)&&Object.hasOwn(mediaLimits,a.kind)&&['image','video'].includes(a.kind)&&
+    Number.isSafeInteger(a.bytes)&&a.bytes>0&&a.bytes<=mediaLimits[a.kind],'无效文件声明')
+   str(a.title,60)
+  }else if(a.op==='mediaDelete'){
+   check(find(a.id)&&!mediaUses(d,a.id),'素材仍被引用或不可用',409)
+  }else if(a.op==='cancel'){
+   check(p?.owner===uid&&p.rev===a.rev&&d.orders.some(o=>o.p===p.id&&o.id===a.id&&o.start>Date.now()),'仅可撤销本人待排期订单',403)
+  }else if(a.op==='ad'){
+   const quote=x.adQuote(a,true)
+   check(quote.available>=quote.n,'余额不足')
+  }else if(a.op==='showcase'||a.op==='publish'){
+   if(a.op==='showcase'||a.p!=null)
+    check(p?.owner===uid&&p.rev===a.rev&&(p.editRev??0)===a.editRev,'请刷新自己的项目',409)
+   else check(d.people.find(u=>u.id===uid)?.shop,'请先开店')
+   if(a.showcase!==undefined)validateShowcase(a.showcase,find)
+   check(a.op!=='publish'||!a.save,'保存多媒体资料请选择宣传资料委托')
+  }else check(false,'无效委托')
+  return {op:a.op,p:a.p??null,rev:a.rev,binding:binding(a),...(a.op==='ad'?{v:a.quote.n/100,type:a.type}:{}),exact:stable(a)}
+ }
+
  if(g.op==='ledger'){check(isAdmin,'仅管理员可授权运营流水',403);return {op:'ledger'}}
  check(['read','publish','support','feedback'].includes(g.op),'无效委托')
  const p=d.projects.find(p=>p.id===g.p)
@@ -109,6 +151,56 @@ function scope(d,uid,g,isAdmin){
  if(g.op==='publish')check(p.owner===uid,'只可更新主创项目')
  if(g.op==='support')check(game(d,uid,Date.now()).terms(p).options.includes(g.v),'金额不符合项目规则')
  return {op:g.op,p:p.id,rev:p.rev,stage:p.s,v:g.op==='support'?g.v:null}
+}
+let uploads=0
+async function upload(req,res,uid,g,hash){
+ const q=new URL(req.url,origin).searchParams
+ const kind=q.get('kind'),key=q.get('key'),title=str(q.get('title'),60)
+ check(['image','video'].includes(kind)&&validKey(key),'请填写有效的媒体类型、标题和请求号')
+ const bytes=Number(req.headers['content-length'])
+ check(Number.isSafeInteger(bytes)&&bytes>0&&bytes<=mediaLimits[kind],'文件大小超限或缺少长度',413)
+ check(!g||g.op==='upload'&&g.exact?.bytes===bytes&&g.exact?.kind===kind&&g.exact?.title===title,'委托超出范围',403)
+ rate('upload:'+uid,12)
+ check(uploads<3,'上传繁忙，请稍后重试',429)
+ uploads++
+ let file,committed=false
+ try{
+  const buffer=Buffer.alloc(bytes)
+  let size=0
+  for await(const part of req){
+   check(size+part.length<=bytes,'文件超过声明长度',413)
+   part.copy(buffer,size);size+=part.length
+  }
+  check(size===bytes,'文件长度不匹配')
+  const a={op:'upload',title,kind,bytes,sha:digest(buffer)}
+  const mime=mediaType(buffer)
+  check(mime?.startsWith(kind+'/'),'仅支持 PNG、JPEG、WebP 图片或含视频轨的 MP4',415)
+  const result=tx(()=>{
+   const t=lookup(hash)
+   check(t&&t.secret,'登录或委托已过期',401)
+   const h=digest(binding(a)+(g?hash:'web'))
+   const prior=one('select * from receipt where uid=? and k=?',uid,key)
+   if(prior){check(prior.hash===h,'同一请求号不可变更参数',409);return JSON.parse(prior.body)}
+   if(g){
+    check(!t.used&&g.binding===binding(a),'委托已使用或文件与授权不符',403)
+    run('update token set used=? where hash=?',key,hash)
+   }
+   const stats=one('select count(*) as n,coalesce(sum(bytes),0) as bytes from media where uid=?',uid)
+   check(stats.n<mediaLimits.count&&stats.bytes+bytes<=mediaLimits.library,'个人素材库已满，请清理未引用素材',409)
+   const id=random(),created=Date.now()
+   file=mediaDir+'/'+id
+   writeFileSync(file,buffer,{flag:'wx',mode:0o600,flush:true})
+   run('insert into media values(?,?,?,?,?,?,?)',id,uid,kind,mime,bytes,title,created)
+   const item={id,kind,mime,bytes,title,created,agent:!!g,key}
+   run('insert into receipt values(?,?,?,?)',uid,key,h,encode(item))
+   return item
+  })
+  committed=true
+  send(res,result)
+ }finally{
+  uploads--
+  if(file&&!committed){try{unlinkSync(file)}catch(e){if(e.code!=='ENOENT')console.error(e)}}
+ }
 }
 async function handler(req,res){
  res.setHeader('Cache-Control','no-store')
@@ -124,12 +216,13 @@ async function handler(req,res){
   return send(res,readFileSync(fileAsset(file)),200,type)
  }
  const bearer=req.headers.authorization?.startsWith('Bearer ')
+ const raw=path==='/api/media/upload'&&!get
  if(!get){
-  check(req.method==='POST'&&req.headers['content-type']?.split(';')[0]==='application/json','请提交 JSON',415)
+  check(req.method==='POST'&&req.headers['content-type']?.split(';')[0]===(raw?'application/octet-stream':'application/json'),'请求格式错误',415)
   if(!bearer)check(req.headers.origin===origin||local&&req.headers.origin==='http://localhost:'+port,'请求来源不一致，请核对 APP_ORIGIN',403)
  }
  let a={}
- if(!get){
+ if(!get&&!raw){
   const chunks=[];let n=0
   for await(const part of req){n+=part.length;check(n<=65536,'请求过大',413);chunks.push(part)}
   try{a=JSON.parse(Buffer.concat(chunks).toString())}catch{check(false,'JSON 格式错误')}
@@ -174,22 +267,50 @@ async function handler(req,res){
   cookie(res,token);return send(res,{})
  }
  if(!t.secret){if(get&&path==='/api/state')return send(res,{reset:true});check(false,'请先修改初始密码',403)}
+ if(raw)return upload(req,res,uid,g,hash)
+ if(get&&path.startsWith('/media/')){
+  const id=path.slice(7)
+  const item=/^[a-f0-9]{64}$/.test(id)?one('select * from media where id=?',id):null
+  check(item&&canStream(JSON.parse(one('select json from world').json),uid,item,Date.now()),'素材不可访问',404)
+  return streamMedia(req,res,mediaDir+'/'+id,item)
+ }
  tick()
- let result=tx(d=>{
-  const now=Date.now(),x=game(d,uid,now,logger(a.key||''),bearer)
+ let removed
+ const result=tx(d=>{
+  const now=Date.now(),x=game(d,uid,now,logger(a.key||''),bearer,id=>ownMedia(uid,id))
+  const promotions={placements:placements.map(slot=>{
+   const queueEnd=d.orders.filter(o=>o.type===slot.id).reduce((end,o)=>Math.max(end,o.end),0)
+   return {...slot,orderable:slot.orderable!==false,queueEnd,next:Math.max(now,queueEnd)}
+  }),mediaLimits,showcaseLimits}
+  if(get&&path==='/api/media'){
+   check(!g||['read','upload','mediaDelete','showcase','publish','ad'].includes(g.op),'委托未包含素材读取',403)
+   return {items:mediaList(uid),limits:mediaLimits}
+  }
+  if(get&&path==='/api/ads'){
+   check(!g||['read','ad','cancel'].includes(g.op),'委托未包含广告查询',403)
+   return {...promotions,orders:d.orders.filter(o=>o.owner===uid).map(o=>({...o,status:orderState(o,now),route:placement(o.type)?.route}))}
+  }
+  if(get&&path==='/api/news')return x.news(!g||g.op==='read')
+  if(!get&&path==='/api/ads/preview'){
+   check(!g||g.op==='read'||g.op==='ad','委托未包含广告预览',403)
+   const quote=x.adQuote(a)
+   const {p,rev,type,creative,target,useBudget}=quote
+   const params=new URLSearchParams({draft:encode({p,rev,type,creative,target,useBudget})})
+   return {...quote,at:now,reviewUrl:origin+'/#live/ad?'+params}
+  }
   if(get&&path==='/api/state'){
-   const v=x.view()
+   const v={...x.view(),promotions}
    if(bearer)return {...v,grant:g,used:!!t.used,expires:t.expires}
    const grants=all('select rowid as id,grantData,expires,used from token where uid=? and grantData is not null',uid).map(r=>({...r,grantData:JSON.parse(r.grantData)}))
    return {...v,log:records(uid),grants,admin:isAdmin,accounts:isAdmin?all('select id,email,enabled,secret is not null as active from account'):[],debts:isAdmin?d.debts:undefined}
   }
   if(get&&path==='/api/rules'){
-   const {rules,ruleVersion,issued}=x.view();return {rules,ruleVersion,issued,url:origin+'/#rules'}
+   const {rules,ruleVersion,issued}=x.view();return {rules,ruleVersion,issued,...promotions,url:origin+'/#rules'}
   }
   check(!get,'没有此接口',404)
   if(!bearer&&path==='/api/grant'){
    rate('grants:'+uid,20)
-   const grant=scope(d,uid,a,isAdmin);return {token:issue(uid,grant),grant}
+   const grant=scope(d,uid,a,isAdmin,x);return {token:issue(uid,grant),grant}
   }
   if(!bearer&&path==='/api/revoke'){
    run('delete from token where uid=? and rowid=? and grantData is not null',uid,+a.id);return {}
@@ -201,21 +322,30 @@ async function handler(req,res){
    run('delete from token where uid=?',+a.id);return {}
   }
   check(path==='/api/action','无效接口',404)
-  const key=str(a.key,90)
-  check(/^[a-zA-Z0-9_-]{12,90}$/.test(key)&&key===a.key,'需要唯一请求号')
-  const h=digest(encode(a)+(bearer?hash:'web'))
+  const key=a.key
+  check(validKey(key),'需要唯一请求号')
+  const h=digest(encode(g?.binding?stable(a):a)+(bearer?hash:'web'))
   const prior=one('select * from receipt where uid=? and k=?',uid,key)
   if(prior){check(prior.hash===h,'同一请求号不可变更参数',409);return JSON.parse(prior.body)}
   if(g){
-   check(!t.used&&a.op===g.op&&g.op!=='read'&&(a.p??null)===g.p&&(!g.p||a.rev===g.rev)&&
-    (g.op!=='support'||a.v===g.v&&a.stage===g.stage),'委托已使用或超出范围',403)
+   check(!t.used&&(g.binding?g.binding===binding(a):
+    a.op===g.op&&g.op!=='read'&&(a.p??null)===g.p&&(!g.p||a.rev===g.rev)&&!a.showcase?.images?.length&&!a.showcase?.videos?.length&&!a.showcase?.cover&&
+    (g.op!=='support'||a.v===g.v&&a.stage===g.stage)),'委托已使用或超出范围',403)
    run('update token set used=? where hash=?',key,hash)
   }
   rate('actions:'+uid,100)
-  const r={...x.write(a.op,a,key),key,uid,agent:!!g,at:now,op:a.op}
+  let out
+  if(a.op==='mediaDelete'){
+   check(ownMedia(uid,a.id),'素材不存在或无权操作',403)
+   check(!mediaUses(d,a.id),'该素材仍被项目或广告订单引用，请先移除引用',409)
+   run('delete from media where id=? and uid=?',a.id,uid)
+   removed=a.id;out={id:a.id,deleted:true}
+  }else out=x.write(a.op,a,key)
+  const r={...out,key,uid,agent:!!g,at:now,op:a.op}
   run('insert into receipt values(?,?,?,?)',uid,key,h,encode(r))
   return r
  })
+ if(removed){try{unlinkSync(mediaDir+'/'+removed)}catch(e){if(e.code!=='ENOENT')console.error(e)}}
  send(res,result)
 }
 setInterval(tick,60000).unref()

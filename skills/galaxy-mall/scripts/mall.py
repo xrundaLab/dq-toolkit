@@ -1,5 +1,6 @@
 """银河商业街本地草稿与受托操作客户端。"""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -53,7 +54,8 @@ def draft_input(source=None, info=None, demo=None):
         if info:
             doc['核心能力'] = [info.strip()[:240]]
     labeled = re.search(r'(?im)^\s*(?:[-*]\s*)?(?:Demo(?:\s*地址)?|体验地址)\s*[:：]\s*<?(https?://[^\s<>]+)', content)
-    url = demo or (labeled.group(1).rstrip('。，；') if labeled else '')
+    linked = re.search(r'(?i)\[(?:在线体验|Demo(?:\s*地址)?|体验地址)\]\((https?://[^\s)]+)\)', content)
+    url = demo or (labeled.group(1).rstrip('。，；') if labeled else linked.group(1) if linked else '')
     if url:
         if not web_url(url):
             raise ValueError('Demo 地址必须是有效的 HTTP 或 HTTPS 链接')
@@ -73,7 +75,7 @@ class NoRedirect(request.HTTPRedirectHandler):
         raise ValueError("拒绝转发凭证，请检查服务地址")
 
 
-def api(path, data=None):
+def api(path, data=None, binary=None):
     root = os.environ.get("GALAXY_URL","").rstrip("/")
     url = parse.urlsplit(root)
     if not url.hostname or url.username or url.password or url.path or url.query or url.fragment or not (
@@ -83,9 +85,9 @@ def api(path, data=None):
     token = os.environ.get("GALAXY_TOKEN","")
     if not re.fullmatch("[0-9a-f]{64}",token):
         raise ValueError("请在本机设置 GALAXY_TOKEN")
-    req = request.Request(root+"/api/"+path, data=json.dumps(data, ensure_ascii=False).encode() if data else None,
-                          headers={"Authorization":"Bearer "+token, "Content-Type":"application/json"})
-    with request.build_opener(NoRedirect()).open(req,timeout=15) as res:
+    req = request.Request(root+"/api/"+path, data=binary if binary is not None else json.dumps(data, ensure_ascii=False).encode() if data is not None else None,
+                          headers={"Authorization":"Bearer "+token, "Content-Type":"application/octet-stream" if binary is not None else "application/json"})
+    with request.build_opener(NoRedirect()).open(req,timeout=120 if binary is not None else 15) as res:
         return json.load(res)
 
 
@@ -100,7 +102,47 @@ def package(doc):
              s=TYPES.index(doc["项目阶段"]), c=CATS.index(doc["项目分类"]), target=doc.get("众筹目标"))
     if not all(a[k] for k in ["name","version","aud","tag","desc"]) or a["s"]==0 and not a["url"]:
         raise ValueError("请先完善项目名称、版本、受众、广告词、能力和必要链接")
+    if "宣传资料" in doc:
+        a["showcase"] = doc["宣传资料"]
+    elif doc.get("项目资料链接"):
+        a["showcase"] = {"pages":[{"title":"项目介绍","url":doc["项目资料链接"]}],"images":[],"videos":[]}
     return a
+
+
+def local_file(path):
+    file = Path(path)
+    if file.is_symlink() or not file.is_file() or file.stat().st_size > 50 * 1024 * 1024:
+        raise ValueError("请选择 50 MB 以内的本地文件")
+    with file.open("rb") as handle:
+        content = handle.read(50 * 1024 * 1024 + 1)
+    if not content or len(content) > 50 * 1024 * 1024:
+        raise ValueError("文件为空或超过上限")
+    return content
+
+
+def exact_action(args, state):
+    grant = state["grant"]
+    command = {"media-upload":"upload", "media-remove":"mediaDelete", "showcase":"showcase",
+               "ad-place":"ad", "ad-cancel":"cancel", "publish-confirmed":"publish"}[args.op]
+    payload = grant.get("exact")
+    if grant.get("op") != command or not payload:
+        raise ValueError("需要网页对应操作生成的单次精确委托")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{12,90}", args.key):
+        raise ValueError("请提供有效的唯一请求号")
+    content = None
+    if command == "upload":
+        content = local_file(args.file)
+        if len(content) != payload["bytes"] or hashlib.sha256(content).hexdigest() != payload["sha"]:
+            raise ValueError("本地文件与授权不一致")
+    if not args.commit:
+        return show({"预览":payload,"请求号":args.key,"尚未提交":True})
+    if command == "upload":
+        query = parse.urlencode(dict(kind=payload["kind"], title=payload["title"], key=args.key))
+        return show(api("media/upload?"+query, binary=content))
+    result = api("action", {**payload, "key":args.key})
+    if result.get("route"):
+        result["url"] = os.environ["GALAXY_URL"].rstrip("/") + "/" + result["route"]
+    return show(result)
 
 
 def main():
@@ -113,6 +155,17 @@ def main():
     ledger = sub.add_parser("ledger")
     ledger.add_argument("--before", type=int)
     sub.add_parser("rules")
+    sub.add_parser("media-list")
+    sub.add_parser("ads")
+    sub.add_parser("news")
+    preview = sub.add_parser("ad-preview")
+    preview.add_argument("file", help="投放参数 JSON")
+    for op in ("media-upload","media-remove","showcase","ad-place","ad-cancel","publish-confirmed"):
+        cmd = sub.add_parser(op)
+        cmd.add_argument("--key", required=True)
+        cmd.add_argument("--commit", action="store_true")
+        if op == "media-upload":
+            cmd.add_argument("file")
     sub.add_parser("list").add_argument("query",nargs="?",default="")
     sub.add_parser("show").add_argument("id",type=int)
     for op in ("publish","support","feedback"):
@@ -137,7 +190,13 @@ def main():
         return show(api("ledger" + ("?before=" + str(a.before) if a.before is not None else "")))
     if a.op=="rules":
         return show(api("rules"))
+    if a.op in ("media-list","ads","news"):
+        return show(api({"media-list":"media","ads":"ads","news":"news"}[a.op]))
+    if a.op == "ad-preview":
+        return show(api("ads/preview", json.loads(Path(a.file).read_text(encoding="utf-8-sig"))))
     state = api("state")
+    if a.op in ("media-upload","media-remove","showcase","ad-place","ad-cancel","publish-confirmed"):
+        return exact_action(a, state)
     people = {u["id"]:u for u in state["people"]}
     def item(p):
         u=people[p["owner"]]
