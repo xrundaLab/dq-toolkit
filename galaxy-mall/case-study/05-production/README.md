@@ -22,6 +22,7 @@
 - [V0.2 视频旁白全稿](voiceover-v0.2.md)：N01–N28 约 11.5 分钟，带时间码、屏幕文字与版本替换提示
 - [V0.2 分镜初稿](storyboard-v0.2.md)：S01–S32 镜头表，逐镜标注素材编号、版本、替代方案与待补占位
 - [V0.2.1 网页制作稿](web-draft-v0.2.md)：八章同源网页结构、V0.4.2 成果层素材、润思双 Skill 分工与真实性门禁；附「可直接交给润思双 Skill 的执行输入」（两段可直接粘贴的提示词、本机素材路径表与 `@PLACEHOLDER:Gxx` 可替换约定）
+- [V0.2 案例网页收尾版](case-web-v0.2/README.md)：最终 HTML、[素材索引](case-web-v0.2/ASSET-INDEX.md)、[G04 双 Skill 实操记录](case-web-v0.2/G04-双Skill实操记录.md)与本地预览说明；全部相对路径，大体积媒体随本地交付包装配
 - [V0.2 配乐与许可](music-and-licensing-v0.2.md)：可商用配乐选型口径与既有素材复用边界
 - [V0.2 共用大纲（策划已通过）](outline-v0.2.md)：结构与时长基线
 - [逐章节素材需求表](asset-requirement-matrix.md)：已有素材、待补素材、可替代方案与视频/网页分别适配原则

@@ -17,6 +17,21 @@
 - **对应衍生输出**：<视频/网页/PPT 名称与版本，若无写「无」>
 ```
 
+## V0.2.2（案例网页收尾交付：A13 / A22 / A23 回填 + G04 解决）｜2026-12-23
+
+- **基线产品版本 / commit**：展示版本冻结为 V0.4.2 / `7f4c03b`（2026-12-23 20:19:22 发布）；历史素材 `6f09184`
+- **基线文档分支 / PR**：`docs/galaxy-mall-case-study-v0.1` / [PR #20](https://github.com/xrundaLab/dq-toolkit/pull/20)
+- **本版目标**：在润思初版视觉设计上完成 G04、A22/A23、A13 三处收尾回填与浏览器验收，形成可本地预览的完整交付包
+- **新增 / 更新**：
+  - `05-production/case-web-v0.2/index.html`：沿用润思初版视觉与八章结构；第一章三处占位替换为 A22 `01-map-overview.png` / `05-gazette.png` / `11-market-mobile.png`（16:10 与 390×844）并接入 A23 三段录屏链接；第六章接入 A13 60 秒 `<video>` 并保留 CC-BY-NC 4.0 提示与内部分享边界；G04 占位卡回填为双 Skill 实操摘要；字体/图片/图标/Skill 包全部本地化为相对路径；修复移动端表格容器溢出与视频容器裁切
+  - `05-production/case-web-v0.2/ASSET-INDEX.md`：A13/A22/A23 及随包资源索引、许可与浏览器验收结果
+  - `05-production/case-web-v0.2/G04-双Skill实操记录.md`：调用顺序、两段提示词来源、产物与 1440/390 验收记录
+  - `05-production/case-web-v0.2/README.md`、`serve.py`：装配与本地预览说明（支持 HTTP Range 拖动视频进度）
+  - `03-assets/gaps-and-requests.md`、`02-workflow/cross-agent-handoff.md`、`04-evidence/evidence-index.md`、`06-outputs/version-matrix.md`、`05-production/README.md`、`README.md`：G04 / H04 / P-C04 标为已解决，新增 E30 与 V0.2.2 映射
+- **证据与素材变化**：新增 E30；A13、A22、A23 与 A02/A05 本地相对路径接入；大体积媒体按约定不提交 Git
+- **待补充 / 已知缺口**：G01、G02、G03、G06（7 秒导览源文件）、G07（Coolify 脱敏截图与运营反馈）、G09 部分、G10–G12；见 [缺口清单](03-assets/gaps-and-requests.md)
+- **对应衍生输出**：案例网页 V0.2 收尾版（仅团队内部分享，不擅自公开发布）
+
 ## V0.2.1-r1（正式制作启动：视频 V0.1 初版 + 润思执行输入）｜2026-12-23
 
 - **基线产品版本 / commit**：**展示版本冻结为 V0.4.2 / `7f4c03b`**（2026-12-23 20:19:22 发布）；历史素材 `6f09184`；不追踪后续产品更新

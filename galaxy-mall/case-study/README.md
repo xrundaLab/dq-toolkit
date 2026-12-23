@@ -57,13 +57,14 @@ galaxy-mall/case-study/
 3. 案例包版本、产品版本、视频/网页版本独立管理；每次输出必须登记产品版本或 commit、案例版本、日期与链接（见 [版本矩阵](06-outputs/version-matrix.md)）。
 4. 历史对话、录屏、真实业务数据库与成员信息由维护者在受控环境提供；本仓库只保留脱敏摘录与文件索引。
 
-## 当前状态（V0.2.1 制作稿）
+## 当前状态（V0.2.2 案例网页收尾交付）
 
 - **V0.4.2 已核验并补齐成果素材**：生产发布回执与验收文档（E26–E27、A24）、13 张整改复验截图（A21）、从干净 `7f4c03b` 采集的 11 张实机截图（A22）与 3 段操作录屏（A23）；G05、G08 已解决，G07 部分覆盖。
 - **V0.2 视频/网页制作稿已完成**：[共用内容底稿](05-production/shared-script-v0.2.md)、[旁白全稿](05-production/voiceover-v0.2.md)、[分镜初稿](05-production/storyboard-v0.2.md)、[网页制作稿](05-production/web-draft-v0.2.md) 与 [配乐与许可](05-production/music-and-licensing-v0.2.md)；成果层以 V0.4.2 为主，历史层保留 60 秒宣传片与 A14 录屏并做新旧对比（S05）。
 - **版本边界**：`008be7b`（PR #23 / Issue #22）已合入分支尚未部署；#21、#13 余项、#14、#17、#18、#12 均为规划，不写成已上线。
 - **资料供给为分布式**：ChatGPT（G01–G03）、Codex（G07 技术）、润思 Agent（G04）、WorkBuddy（G06/G08/G09 自身盘点）、DQ（必要补充与决策验收）；按 [跨 Agent 交接模板](02-workflow/cross-agent-handoff.md) 提交。
-- **当前缺口**：G01–G04、G06（7 秒导览源文件）、G07（Coolify 控制台脱敏截图与真实运营反馈）、G10；详见 [03-assets/gaps-and-requests.md](03-assets/gaps-and-requests.md)。
+- **案例网页 V0.2 收尾版已交付**：[case-web-v0.2/index.html](05-production/case-web-v0.2/index.html) 完成 A22/A23/A13 回填与 G04 实操记录（E30），全部资源相对路径、支持本地预览；1440×900 与 390×844 验收通过；仅用于团队内部分享，不擅自公开发布。
+- **当前缺口**：G01–G03、G06（7 秒导览源文件）、G07（Coolify 控制台脱敏截图与真实运营反馈）、G10；G04 已解决；详见 [03-assets/gaps-and-requests.md](03-assets/gaps-and-requests.md)。
 
 ## 相关链接
 

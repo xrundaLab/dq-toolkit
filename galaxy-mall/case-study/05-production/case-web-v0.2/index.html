@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<meta name="description" content="银河 Mall 实践案例：一条像素商业街，如何从想法走到真实运行的产品。成果、创意、共创、开发、部署、传播与复用，七个问题一次讲清。">
+<link rel="icon" type="image/svg+xml" href="assets/icon/favicon.svg">
+<link rel="stylesheet" crossorigin="anonymous" href="assets/fonts/fonts.css">
+<style>
+/* ============================================================
+   银河 Mall｜AI 原生产品创造实践 · 专题网页样式
+   视觉基线：xRunS Design v0.3（候选版）· tokens.json
+   品牌紫 #9260FE / 品牌绿 #D4FB79 / 深墨 #1E1E1E / 浅底 #FBF9FF
+   ============================================================ */
+
+:root {
+  --ink: #1E1E1E;
+  --ink-2: #26262B;
+  --ink-3: #313138;
+  --paper: #FBF9FF;
+  --paper-2: #F4F0FB;
+  --mute: #747079;
+  --mute-2: #9A96A2;
+  --line: rgba(30, 30, 30, 0.13);
+  --line-strong: rgba(30, 30, 30, 0.28);
+  --purple: #9260FE;
+  --purple-deep: #7040D8;
+  --purple-soft: #F1EBFF;
+  --lime: #D4FB79;
+  --lime-deep: #B9E85A;
+  --white: #FFFFFF;
+
+  --ff-display: "Fredoka", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ff-body: "Nunito", "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  --wrap: 1120px;
+  --gutter: 20px;
+  --sec: 68px;
+  --radius: 8px;
+  --radius-lg: 12px;
+
+  --t-hero: clamp(34px, 7vw, 68px);
+  --t-h2: clamp(26px, 4.4vw, 42px);
+  --t-h3: clamp(18px, 2.5vw, 23px);
+  --t-body: clamp(15px, 1.85vw, 17px);
+  --t-small: 13px;
+}
+
+@media (min-width: 760px) {
+  :root { --gutter: 32px; --sec: 112px; }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--ff-body);
+  font-size: var(--t-body);
+  line-height: 1.75;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+img { max-width: 100%; display: block; }
+a { color: var(--purple-deep); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+:focus-visible {
+  outline: 2px solid var(--purple-deep);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* ---------- 排版 ---------- */
+
+h1, h2, h3, h4 {
+  font-family: var(--ff-display);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+p { margin: 0 0 1em; }
+p:last-child { margin-bottom: 0; }
+
+.num {
+  font-family: var(--ff-display);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.mono {
+  font-family: "SFMono-Regular", "Nunito", ui-monospace, monospace;
+  font-size: 0.92em;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- 布局 ---------- */
+
+.wrap {
+  width: 100%;
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.wrap-wide {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.sec { padding: var(--sec) 0; }
+.sec--tight { padding: calc(var(--sec) * 0.72) 0; }
+.sec--dark { background: var(--ink); color: var(--paper); }
+.sec--tint { background: var(--paper-2); }
+
+.sec-head { max-width: 780px; margin-bottom: 40px; }
+@media (min-width: 760px) { .sec-head { margin-bottom: 56px; } }
+
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t-small);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--purple-deep);
+  margin-bottom: 14px;
+}
+.sec--dark .kicker { color: var(--lime); }
+
+.kicker__idx {
+  font-family: var(--ff-display);
+  font-size: 15px;
+  letter-spacing: 0;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  opacity: 0.9;
+}
+
+.kicker__rule {
+  flex: 1;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.25;
+  min-width: 24px;
+}
+
+.sec-title { font-size: var(--t-h2); margin-bottom: 18px; }
+.sec-lede {
+  font-size: var(--t-body);
+  color: var(--mute);
+  max-width: 62ch;
+}
+.sec--dark .sec-lede { color: #BDB8C8; }
+
+/* ---------- 按钮 ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: var(--ff-body);
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.2;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+.btn:hover { text-decoration: none; transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+
+.btn--lime { background: var(--lime); color: #16260A; border-color: var(--lime); }
+.btn--lime:hover { background: var(--lime-deep); border-color: var(--lime-deep); }
+
+.btn--purple { background: var(--purple-deep); color: var(--white); border-color: var(--purple-deep); }
+.btn--purple:hover { background: #5D32B9; border-color: #5D32B9; }
+
+.btn--ghost { background: transparent; color: var(--paper); border-color: rgba(251, 249, 255, 0.4); }
+.btn--ghost:hover { border-color: var(--paper); background: rgba(251, 249, 255, 0.08); }
+
+.btn--ghost-dark { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+.btn--ghost-dark:hover { border-color: var(--ink); background: rgba(30, 30, 30, 0.04); }
+
+.btn-row { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ---------- 标签 / 证据 ---------- */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.tag--ev { background: rgba(114, 64, 216, 0.1); color: #5B2FC0; }
+.tag--plan { background: #FFF3D6; color: #7A5200; }
+.tag--live { background: rgba(35, 120, 4, 0.1); color: #237804; }
+.tag--todo { background: rgba(30, 30, 30, 0.07); color: #4A4750; border: 1px dashed rgba(30, 30, 30, 0.3); }
+.sec--dark .tag--ev { background: rgba(210, 251, 121, 0.14); color: var(--lime); }
+.sec--dark .tag--plan { background: rgba(255, 201, 74, 0.14); color: #FFD98A; }
+.sec--dark .tag--live { background: rgba(120, 220, 120, 0.16); color: #A8F0A0; }
+.sec--dark .tag--todo { background: rgba(251, 249, 255, 0.06); color: #CFCADF; border-color: rgba(251, 249, 255, 0.28); }
+
+/* ---------- Hero ---------- */
+
+.hero {
+  position: relative;
+  background: var(--ink);
+  color: var(--paper);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.hero__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-size: cover;
+  background-position: center 42%;
+  image-rendering: pixelated;
+  opacity: 0.5;
+  filter: saturate(0.92);
+}
+
+.hero__bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(30, 30, 30, 0.72) 0%, rgba(30, 30, 30, 0.45) 38%, rgba(30, 30, 30, 0.94) 100%),
+    radial-gradient(120% 80% at 12% 8%, rgba(146, 96, 254, 0.42) 0%, rgba(146, 96, 254, 0) 62%),
+    radial-gradient(90% 70% at 88% 92%, rgba(212, 251, 121, 0.16) 0%, rgba(212, 251, 121, 0) 60%);
+}
+
+.hero__inner {
+  position: relative;
+  padding: 84px 0 56px;
+  display: grid;
+  gap: 34px;
+}
+@media (min-width: 900px) {
+  .hero__inner { padding: 132px 0 84px; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 56px; align-items: end; }
+}
+
+.hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-small);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lime);
+  margin-bottom: 20px;
+}
+.hero__eyebrow::before {
+  content: "";
+  width: 8px; height: 8px;
+  background: var(--lime);
+  box-shadow: 0 0 0 3px rgba(212, 251, 121, 0.18);
+}
+
+.hero h1 {
+  font-size: var(--t-hero);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: 22px;
+  text-wrap: balance;
+}
+.hero h1 em {
+  font-style: normal;
+  color: var(--lime);
+}
+
+.hero__sub {
+  font-size: clamp(16px, 2.1vw, 19px);
+  line-height: 1.7;
+  color: #E6E2F0;
+  max-width: 46ch;
+  margin-bottom: 28px;
+}
+
+.hero__badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+
+.hero__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: rgba(251, 249, 255, 0.14);
+  border: 1px solid rgba(251, 249, 255, 0.14);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.hero__fact {
+  background: rgba(30, 30, 30, 0.72);
+  padding: 16px 18px;
+}
+.hero__fact b {
+  display: block;
+  font-family: var(--ff-display);
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--lime);
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+}
+.hero__fact span { display: block; font-size: 12.5px; color: #C8C3D4; margin-top: 6px; }
+
+.hero__note {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #A9A4B6;
+  border-left: 2px solid rgba(212, 251, 121, 0.5);
+  padding-left: 12px;
+  margin-top: 26px;
+  max-width: 56ch;
+}
+
+/* ---------- 顶部导航 ---------- */
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(251, 249, 255, 0.92);
+  backdrop-filter: saturate(140%) blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.nav__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.brand:hover { text-decoration: none; }
+.brand__mark {
+  width: 22px; height: 22px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, var(--purple) 0%, var(--purple-deep) 100%);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-family: var(--ff-display);
+  font-size: 13px;
+  line-height: 1;
+}
+.brand small { color: var(--mute); font-weight: 700; font-size: 12px; }
+
+.nav__links {
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+@media (min-width: 980px) { .nav__links { display: flex; } }
+
+.nav__link {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #4A4750;
+  padding: 7px 10px;
+  border-radius: 999px;
+}
+.nav__link:hover { background: rgba(146, 96, 254, 0.1); color: var(--purple-deep); text-decoration: none; }
+.nav__link.is-active { background: var(--purple-deep); color: #fff; }
+
+.nav__cta { display: inline-flex; align-items: center; gap: 8px; }
+
+/* 移动端章节条 */
+.chapters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px var(--gutter) 10px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  border-top: 1px solid var(--line);
+}
+.chapters::-webkit-scrollbar { display: none; }
+@media (min-width: 980px) { .chapters { display: none; } }
+
+.chapters a {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mute);
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.chapters a.is-active { color: var(--purple-deep); border-color: var(--purple-deep); background: var(--purple-soft); }
+
+/* ---------- 卡片 ---------- */
+
+.grid { display: grid; gap: 16px; }
+@media (min-width: 760px) {
+  .grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sec--tint .card { background: var(--paper); }
+.card h3 { font-size: var(--t-h3); }
+.card p { color: var(--mute); font-size: 14.5px; line-height: 1.72; }
+.card--dark { background: var(--ink-2); border-color: rgba(251, 249, 255, 0.12); }
+.card--dark h3 { color: var(--paper); }
+.card--dark p { color: #B9B4C6; }
+
+.card--accent {
+  border-color: rgba(146, 96, 254, 0.45);
+  box-shadow: 5px 5px 0 rgba(146, 96, 254, 0.16);
+}
+
+/* ---------- 引文 ---------- */
+
+.quote {
+  border-left: 3px solid var(--lime);
+  padding: 4px 0 4px 22px;
+  margin: 0 0 28px;
+}
+.quote p {
+  font-size: clamp(17px, 2.4vw, 22px);
+  line-height: 1.62;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.sec--dark .quote p { color: var(--paper); }
+.quote cite {
+  font-style: normal;
+  font-size: var(--t-small);
+  color: var(--mute);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sec--dark .quote cite { color: #A9A4B6; }
+
+/* ---------- 流程图（经营主循环） ---------- */
+
+.flow {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 6px;
+}
+@media (min-width: 760px) {
+  .flow { display: flex; align-items: stretch; gap: 8px; }
+  .flow__node { flex: 1 1 0; }
+  .flow__arrow { flex: 0 0 16px; }
+}
+
+.flow__node {
+  position: relative;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 15px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.flow__node span { display: block; font-weight: 400; font-size: 12.5px; color: var(--mute); margin-top: 4px; }
+.flow__node--loop { border-color: rgba(146, 96, 254, 0.5); background: var(--purple-soft); }
+
+.flow__arrow {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--purple);
+  font-size: 15px;
+}
+@media (min-width: 760px) {
+  .flow__arrow { display: flex; }
+}
+
+.flow-loop {
+  font-size: 12.5px;
+  color: var(--mute);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ---------- 时间线 ---------- */
+
+.timeline { position: relative; margin: 0; padding: 0; list-style: none; }
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--line-strong);
+}
+.timeline li {
+  position: relative;
+  padding: 0 0 26px 34px;
+}
+.timeline li:last-child { padding-bottom: 0; }
+.timeline li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 7px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--purple);
+}
+.timeline li.is-now::before { background: var(--lime); border-color: #7FA33A; }
+.timeline li.is-future::before { background: var(--paper); border-style: dashed; border-color: var(--mute-2); }
+
+.timeline time {
+  font-family: var(--ff-display);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--purple-deep);
+  letter-spacing: 0.02em;
+}
+.timeline h4 { font-size: 16px; margin: 3px 0 6px; }
+.timeline p { font-size: 14px; color: var(--mute); margin: 0; }
+
+/* ---------- 步骤条 ---------- */
+
+.steps { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+@media (min-width: 760px) { .steps { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.step { background: var(--paper); padding: 18px 16px; }
+.step b {
+  display: block;
+  font-family: var(--ff-display);
+  font-size: 13px;
+  color: var(--purple-deep);
+  letter-spacing: 0.08em;
+  margin-bottom: 6px;
+}
+.step span { display: block; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.step em { display: block; font-style: normal; font-size: 12.5px; color: var(--mute); margin-top: 6px; line-height: 1.6; }
+
+/* ---------- 表格 ---------- */
+
+.grid > *, .tbl-wrap { min-width: 0; max-width: 100%; }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--white); min-width: 520px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  font-weight: 800;
+  background: var(--paper-2);
+  white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: none; }
+td .tag { margin: 1px 4px 1px 0; }
+
+/* ---------- 截图占位 ---------- */
+
+.shots { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 760px) { .shots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.shot {
+  position: relative;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--line-strong);
+  background:
+    repeating-linear-gradient(45deg, rgba(146, 96, 254, 0.05) 0 8px, transparent 8px 16px),
+    var(--paper-2);
+  aspect-ratio: 16 / 10;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.shot--tall { aspect-ratio: 390 / 844; }
+
+.shot__tag { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; color: var(--purple-deep); text-transform: uppercase; }
+.shot__name { font-family: var(--ff-display); font-size: 15px; font-weight: 600; color: var(--ink); }
+.shot__meta { font-size: 12px; color: var(--mute); line-height: 1.6; }
+
+.shot__frame {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.6);
+  display: grid;
+  place-items: center;
+  margin: 10px 0;
+  color: var(--mute-2);
+  font-size: 12px;
+  text-align: center;
+  padding: 10px;
+}
+
+/* ---------- 已接入实机截图 / 视频 / 实操记录 ---------- */
+.shot--filled { border-style: solid; background: var(--paper); }
+.shot--filled .shot__frame { padding: 0; border: 1px solid var(--line); background: #1A1530; overflow: hidden; }
+.shot__frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.shot__links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.shot__links a {
+  font-size: 11.5px; font-weight: 700; color: var(--purple-deep);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+
+.player.player--video { aspect-ratio: auto; padding: 0; display: block; }
+.player__video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; object-fit: contain; }
+.player.player--video .player__caption { padding: 14px 18px 4px; }
+.player.player--video .player__msg { display: block; margin: 10px 18px 16px; }
+.player.player--video a { color: var(--lime); text-decoration: underline; text-underline-offset: 2px; }
+
+.g04-record {
+  margin-top: 22px;
+  border: 1px solid rgba(212, 251, 121, 0.38);
+  border-radius: var(--radius-lg);
+  background: rgba(251, 249, 255, 0.04);
+  padding: 18px 20px;
+}
+.g04-record__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.g04-record__head b { font-size: 15px; color: var(--paper); }
+.g04-record ol { margin: 0; padding-left: 20px; }
+.g04-record li { font-size: 13.5px; line-height: 1.75; color: #D5CEE7; margin: 6px 0; }
+.g04-record code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px; background: rgba(146, 96, 254, 0.24);
+  border-radius: 4px; padding: 1px 5px; color: var(--paper);
+}
+.g04-record__links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 13px; }
+.g04-record__links a { color: var(--lime); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+
+/* ---------- 视频位 ---------- */
+
+.player {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background:
+    radial-gradient(80% 70% at 30% 20%, rgba(146, 96, 254, 0.35) 0%, rgba(146, 96, 254, 0) 70%),
+    var(--ink-2);
+  border: 1px solid rgba(251, 249, 255, 0.14);
+  color: var(--paper);
+  aspect-ratio: 16 / 9;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 18px;
+}
+.player__badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lime);
+  border: 1px solid rgba(212, 251, 121, 0.45);
+  background: rgba(30, 30, 30, 0.5);
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+.player__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--paper);
+}
+.player__play span {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 1px solid rgba(251, 249, 255, 0.5);
+  background: rgba(30, 30, 30, 0.4);
+  display: grid;
+  place-items: center;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+.player__play:hover span { transform: scale(1.06); background: rgba(146, 96, 254, 0.7); }
+.player__body { position: relative; z-index: 2; }
+.player__title { font-family: var(--ff-display); font-size: clamp(15px, 2vw, 19px); font-weight: 600; }
+.player__meta { font-size: 12px; color: #C3BED0; margin-top: 4px; }
+
+.player__msg {
+  display: none;
+  position: relative;
+  z-index: 2;
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--paper);
+  background: rgba(146, 96, 254, 0.28);
+  border: 1px solid rgba(251, 249, 255, 0.2);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.player.is-open .player__msg { display: block; }
+
+/* ---------- 原则 / 清单 ---------- */
+
+.principles { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+@media (min-width: 760px) { .principles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.principle { background: var(--paper); padding: 18px 20px; }
+.principle b {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.principle b i {
+  font-style: normal;
+  font-family: var(--ff-display);
+  font-size: 13px;
+  color: var(--purple);
+}
+.principle p { font-size: 13.5px; color: var(--mute); margin: 0; line-height: 1.68; }
+
+.list { list-style: none; margin: 0; padding: 0; }
+.list li {
+  position: relative;
+  padding: 9px 0 9px 22px;
+  font-size: 14.5px;
+  line-height: 1.68;
+  border-bottom: 1px solid var(--line);
+}
+.list li:last-child { border-bottom: none; }
+.list li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 16px;
+  width: 7px;
+  height: 7px;
+  background: var(--purple);
+  border-radius: 1px;
+}
+.list--lime li::before { background: var(--lime-deep); }
+
+.todo p a { color: var(--purple-deep); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- 占位卡（待补） ---------- */
+
+.todo {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  background: rgba(146, 96, 254, 0.04);
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.todo b { font-size: 13.5px; display: block; margin-bottom: 3px; }
+.todo p { font-size: 13px; color: var(--mute); margin: 0; line-height: 1.62; }
+.todo__icon {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--purple-deep);
+  font-family: var(--ff-display);
+}
+
+/* ---------- 安全区示意 ---------- */
+
+.safe {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+  padding: 18px;
+}
+.safe__canvas {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1024 / 768;
+  background: #E4DDF3;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.safe__area {
+  position: absolute;
+  left: 18.75%;
+  top: 28.125%;
+  width: 62.5%;
+  height: 46.875%;
+  background: rgba(146, 96, 254, 0.18);
+  border: 1.5px dashed var(--purple);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: #4B2A9E;
+  font-weight: 700;
+  text-align: center;
+  padding: 6px;
+}
+
+/* ---------- 版本切换器 ---------- */
+
+.switcher { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.switcher button {
+  font-family: var(--ff-body);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.switcher button[aria-selected="true"] { background: var(--purple-deep); border-color: var(--purple-deep); color: #fff; }
+.switcher button:hover { border-color: var(--purple-deep); }
+
+.panel { display: none; }
+.panel.is-active { display: block; }
+
+/* ---------- 目录树 ---------- */
+
+.tree {
+  font-family: "SFMono-Regular", ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.9;
+  background: var(--ink);
+  color: #D6D1E2;
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  overflow-x: auto;
+}
+.tree b { color: var(--lime); font-weight: 600; }
+
+/* ---------- 角色 / 头像 ---------- */
+
+.role { align-items: flex-start; }
+.role img {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  image-rendering: pixelated;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+
+/* ---------- 页脚 ---------- */
+
+.footer { background: var(--ink); color: #B9B4C6; padding: 56px 0 40px; font-size: 13.5px; }
+.footer h4 { color: var(--paper); font-size: 16px; margin-bottom: 12px; }
+.footer a { color: var(--lime); }
+.footer__grid { display: grid; gap: 28px; }
+@media (min-width: 760px) { .footer__grid { grid-template-columns: 1.4fr 1fr 1fr; gap: 40px; } }
+.footer__fine { margin-top: 34px; padding-top: 20px; border-top: 1px solid rgba(251, 249, 255, 0.14); font-size: 12.5px; line-height: 1.7; color: #918CA0; }
+.footer__badge { margin-top: 16px; opacity: 0.55; }
+.footer__badge img { height: 16px; width: auto; }
+
+/* ---------- 动效 ---------- */
+
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.5s ease, transform 0.5s ease; }
+.reveal.is-in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* ---------- 打印 / 导出 ---------- */
+
+@media print {
+  .nav, .chapters, .player__play { display: none !important; }
+  body { background: #fff; color: #000; }
+  .sec { padding: 32px 0; break-inside: avoid; }
+  .sec--dark { background: #fff; color: #000; }
+  .sec--dark .sec-lede, .card--dark p, .quote cite { color: #444; }
+  .reveal { opacity: 1; transform: none; }
+}
+
+</style>
+<title>银河 Mall｜AI 原生产品创造实践</title>
+<meta name="description" content="M 银河 Mall · 实践案例 成果 创意 共创 开发 上线 传播 复用 版本 在线体验 open_in_new 01 成果 02 创意 03 共创 04 开发 05 上线 06 传播 07 复用 08 版本 AI 原生产品创造实践 从一…">
+<meta property="og:type" content="article">
+<meta property="og:title" content="银河 Mall｜AI 原生产品创造实践">
+<meta property="og:description" content="M 银河 Mall · 实践案例 成果 创意 共创 开发 上线 传播 复用 版本 在线体验 open_in_new 01 成果 02 创意 03 共创 04 开发 05 上线 06 传播 07 复用 08 版本 AI 原生产品创造实践 从一…">
+<link rel="canonical" href="https://web.dev.xruns.cn/creator-review/6965a22b7e0645d58b6b9210ef14bde9.html">
+<meta property="og:url" content="https://web.dev.xruns.cn/creator-review/6965a22b7e0645d58b6b9210ef14bde9.html">
+<meta property="og:image" content="assets/images/0.webp">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"银河 Mall｜AI 原生产品创造实践","description":"M 银河 Mall · 实践案例 成果 创意 共创 开发 上线 传播 复用 版本 在线体验 open_in_new 01 成果 02 创意 03 共创 04 开发 05 上线 06 传播 07 复用 08 版本 AI 原生产品创造实践 从一…","inLanguage":"zh-CN","image":["assets/images/0.webp"],"dateModified":"2026-12-23T21:01:18+08:00","mainEntityOfPage":"https://web.dev.xruns.cn/creator-review/6965a22b7e0645d58b6b9210ef14bde9.html"}</script>
+</head>
+<body>
+
+<!-- ================= 导航 ================= -->
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="brand" href="#top">
+      <span class="brand__mark" aria-hidden="true">M</span>
+      银河 Mall <small>· 实践案例</small>
+    </a>
+    <nav class="nav__links" aria-label="章节导航">
+      <a class="nav__link" data-nav href="#result">成果</a>
+      <a class="nav__link" data-nav href="#idea">创意</a>
+      <a class="nav__link" data-nav href="#cocreate">共创</a>
+      <a class="nav__link" data-nav href="#dev">开发</a>
+      <a class="nav__link" data-nav href="#deploy">上线</a>
+      <a class="nav__link" data-nav href="#spread">传播</a>
+      <a class="nav__link" data-nav href="#reuse">复用</a>
+      <a class="nav__link" data-nav href="#version">版本</a>
+    </nav>
+    <div class="nav__cta">
+      <a class="btn btn--purple" href="https://kikisunny-galaxy.labs.xrunda.com/" target="_blank" rel="noopener noreferrer" style="min-height:36px;padding:0 16px;font-size:13.5px">
+        在线体验<span class="material-icons" style="font-size:15px">open_in_new</span>
+      </a>
+    </div>
+  </div>
+  <div class="chapters" aria-label="章节导航（移动端）">
+    <a href="#result" data-nav>01 成果</a>
+    <a href="#idea" data-nav>02 创意</a>
+    <a href="#cocreate" data-nav>03 共创</a>
+    <a href="#dev" data-nav>04 开发</a>
+    <a href="#deploy" data-nav>05 上线</a>
+    <a href="#spread" data-nav>06 传播</a>
+    <a href="#reuse" data-nav>07 复用</a>
+    <a href="#version" data-nav>08 版本</a>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ================= HERO ================= -->
+<section class="hero" id="hero">
+  <div class="hero__bg" style="background-image:url('assets/images/5.webp')" aria-hidden="true"></div>
+  <div class="wrap hero__inner">
+    <div>
+      <p class="hero__eyebrow">AI 原生产品创造实践</p>
+      <h1>从一个想法，<br>到一家<em>银河商店</em></h1>
+      <p class="hero__sub">银河 Mall 用一条像素商业街，把团队里的小工具和创意原型变成可以经营的店铺：被看见、被试用、被反馈，也由人和 Agent 一起经营。</p>
+      <div class="hero__badges">
+        <span class="tag tag--live">当前线上 V0.4.2</span>
+        <span class="tag tag--ev">提交 7f4c03b</span>
+        <span class="tag tag--todo">团队内测 · 需管理员分发账号</span>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn--lime" href="https://kikisunny-galaxy.labs.xrunda.com/" target="_blank" rel="noopener noreferrer">进入商业街<span class="material-icons" style="font-size:16px">arrow_forward</span></a>
+        <a class="btn btn--ghost" href="#result">看这条路径怎么走</a>
+      </div>
+    </div>
+    <div>
+      <div class="hero__facts">
+        <div class="hero__fact"><b class="num">4</b><span>条街，12 个可租铺位 + 4 家 NPC 系统店铺</span></div>
+        <div class="hero__fact"><b class="num">8</b><span>大模块：从集市、银行到广告公司与助手</span></div>
+        <div class="hero__fact"><b class="num">60</b><span>秒产品宣传片，采集自真实操作录屏</span></div>
+        <div class="hero__fact"><b class="num">1</b><span>个 Skill，让人和 Agent 共用同一套业务规则</span></div>
+      </div>
+      <p class="hero__note">本页所有产品画面均为演示数据；银河币是团队沙盒内的虚拟计量单位，无现金价值。页面以 V0.4.2（7f4c03b）为成果基线，历史过程按真实版本讲述。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 01 成果 ================= -->
+<section class="sec" id="result">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <p class="kicker"><span class="kicker__idx">01</span>成果展示<span class="kicker__rule"></span></p>
+      <h2 class="sec-title">先看做出来的东西</h2>
+      <p class="sec-lede">一句话定位：面向团队的 Vibe Coding 商业化实验室与人机协同经营平台。它不是又一套文档或看板，而是一条能开店、能上架、能被同事真的走进来逛的街。</p>
+    </div>
+
+    <div class="grid grid--2" style="align-items:center;margin-bottom:44px" data-reveal>
+      <div>
+        <div class="quote" style="margin-bottom:20px">
+          <p>「让创意开张，让价值发生。」</p>
+          <cite>产品 README · <span class="tag tag--ev">E05</span></cite>
+        </div>
+        <p style="color:var(--mute);font-size:15px">创作者开店上架项目，体验者走进店里试用并留下反馈，推广者贡献面向具体受众的推荐语，Agent 在授权范围内代为执行操作。同一个成员可以扮演多个角色，真正的价值由试用和应用机会验证。</p>
+      </div>
+      <figure style="margin:0">
+        <img src="assets/images/0.webp" alt="银河商业街街区画面" data-fallback loading="lazy" style="width:100%;border-radius:12px;border:1px solid var(--line);image-rendering:pixelated">
+        <figcaption style="font-size:12.5px;color:var(--mute);margin-top:10px">商业街街区画面 · 产品随附资源 <span class="tag tag--ev">A02 / E11</span></figcaption>
+      </figure>
+    </div>
+
+    <h3 style="font-size:var(--t-h3);margin-bottom:6px" data-reveal>经营主循环</h3>
+    <p style="color:var(--mute);font-size:14.5px;margin-bottom:18px" data-reveal>四步走完一圈，再回到推广；体验与反馈还会分岔出一条应用机会的支线。</p>
+    <div class="flow" data-reveal>
+      <div class="flow__node">开店 · 上架创意<span>选空铺、装修、把项目摆上货架</span></div>
+      <div class="flow__arrow" aria-hidden="true">→</div>
+      <div class="flow__node">介绍项目 · 推广曝光<span>资料、封面、广告位</span></div>
+      <div class="flow__arrow" aria-hidden="true">→</div>
+      <div class="flow__node flow__node--loop">同事体验 · 反馈与支持<span>真实试用，留下具体意见</span></div>
+      <div class="flow__arrow" aria-hidden="true">→</div>
+      <div class="flow__node">优化版本 · 沉淀话术<span>采纳的推荐语变成营销资产</span></div>
+    </div>
+    <p class="flow-loop" data-reveal><span class="tag tag--ev">E05</span>支线：体验与反馈 → 发现场景 · 推荐应用机会 → 内部试用 / 客户试点 → 回到优化</p>
+
+    <h3 style="font-size:var(--t-h3);margin:44px 0 6px" data-reveal>八个模块，都在线</h3>
+    <p style="color:var(--mute);font-size:14.5px;margin-bottom:20px" data-reveal>以下能力均以 V0.4.2 线上版本为准，未上线的规划单独标在<a href="#version">版本与路线</a>。</p>
+    <div class="grid grid--4" data-reveal>
+      <article class="card">
+        <span class="tag tag--ev">E05 · E26</span>
+        <h3>银河商业街</h3>
+        <p>四条街、12 个可租铺位与 4 家 NPC 系统店铺混排；全景与街区近景，点击或键盘进店。</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--ev">E05 · E27</span>
+        <h3>项目集市</h3>
+        <p>项目介绍、Demo 与源码链接、三种项目阶段；宣传资料最多 5 个网页 / 3 段视频 / 9 张图片。</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--ev">E05</span>
+        <h3>经营与支持</h3>
+        <p>每周消费预算、开店扶持、装修、广告排期、项目支持、灵感众筹、份额与分润、周结。</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--ev">E05</span>
+        <h3>银河银行</h3>
+        <p>消费与经营两类余额、总资产聚合、待结算、整数金额显示、分类账本与只读运营流水。</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--ev">E05 · E27</span>
+        <h3>银河商报</h3>
+        <p>报纸版式：新品、已采纳推荐语、头版广告、三大榜单与应用机会。</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--ev">E05 · E27</span>
+        <h3>银河广告公司</h3>
+        <p>大屏与集市屏 5 币 / 24 小时，商报 10 币 / 24 小时；付款前预览，旺铺暂停新购、旧单履约。</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--ev">E05 · E10</span>
+        <h3>银河助手</h3>
+        <p>Skill 可离线生成上架草稿、查询规则与项目、受托上架或更新、支持、反馈与单次受托投放。</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--ev">E05</span>
+        <h3>成员与运营</h3>
+        <p>邮箱账号由管理员批量创建、改密、停用、撤销会话与授权；新手任务、等级与荣誉。</p>
+      </article>
+    </div>
+
+    <h3 style="font-size:var(--t-h3);margin:44px 0 6px" data-reveal>实机画面</h3>
+    <p style="color:var(--mute);font-size:14.5px;margin-bottom:18px" data-reveal>以下三张为 V0.4.2（<span class="mono">7f4c03b</span>）干净环境实机截图，采集自独立临时演示数据，保持 16:10 与 390×844 呈现比例。</p>
+    <div class="shots" data-reveal>
+      <div class="shot shot--filled">
+        <div><span class="shot__tag">A22 · 01</span><div class="shot__name">地图全景</div></div>
+        <div class="shot__frame"><img src="assets/media/01-map-overview.png" width="1920" height="1080" alt="V0.4.2 银河商业街四条街、铺位与中央广场全景实机截图" loading="lazy" decoding="async"></div>
+        <div class="shot__meta">四条街、铺位与中央广场 · V0.4.2 演示数据</div>
+        <div class="shot__links"><a href="assets/media/clips/v042-01-map-to-market.mp4" target="_blank" rel="noopener noreferrer">A23 · 地图到集市录屏（6.44s）</a></div>
+      </div>
+      <div class="shot shot--filled">
+        <div><span class="shot__tag">A22 · 05</span><div class="shot__name">银河商报</div></div>
+        <div class="shot__frame"><img src="assets/media/05-gazette.png" width="1920" height="1080" alt="V0.4.2 银河商报报纸版式、新品、推荐语、头版广告与三榜实机截图" loading="lazy" decoding="async"></div>
+        <div class="shot__meta">新品、推荐语、头版广告与三榜 · 7f4c03b</div>
+        <div class="shot__links"><a href="assets/media/clips/v042-02-gazette-ads.mp4" target="_blank" rel="noopener noreferrer">A23 · 商报与广告录屏（6.64s）</a></div>
+      </div>
+      <div class="shot shot--tall shot--filled">
+        <div><span class="shot__tag">A22 · 11</span><div class="shot__name">集市 · 窄屏</div></div>
+        <div class="shot__frame"><img src="assets/media/11-market-mobile.png" width="390" height="844" alt="V0.4.2 390×844 移动端项目集市实机截图" loading="lazy" decoding="async"></div>
+        <div class="shot__meta">390×844 移动端画面 · 响应式对照</div>
+        <div class="shot__links"><a href="assets/media/clips/v042-03-agent-bank.mp4" target="_blank" rel="noopener noreferrer">A23 · 助手与银行录屏（4.84s）</a></div>
+      </div>
+    </div>
+    <div class="todo" style="margin-top:18px" data-reveal>
+      <span class="todo__icon" aria-hidden="true">!</span>
+      <div>
+        <b>素材已随交付包接入</b>
+        <p>A22 实机截图 11 张（桌面 1920×1080 与窄屏 390×844）与 A23 真实操作录屏 3 段（6.44s / 6.64s / 4.84s）均按相对路径随包交付，采集自独立临时演示数据（<span class="mono">7f4c03b</span>），未触碰生产数据；完整清单见 <a href="ASSET-INDEX.md">素材索引</a>。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 02 创意 ================= -->
+<section class="sec sec--dark" id="idea">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <p class="kicker"><span class="kicker__idx">02</span>创意诞生<span class="kicker__rule"></span></p>
+      <h2 class="sec-title">为什么要再修一条街</h2>
+      <p class="sec-lede">AI 辅助开发让小工具和创意原型更容易诞生。问题不在产出，而在产出之后。</p>
+    </div>
+
+    <div class="quote" data-reveal>
+      <p>「团队需要一种机制，让项目被看见、被理解、被真实使用，并在反馈中找到值得继续投入的方向。」</p>
+      <cite>产品 README《为什么做银河Mall》<span class="tag tag--ev">E05</span></cite>
+    </div>
+
+    <div class="grid grid--3" style="margin-bottom:44px" data-reveal>
+      <article class="card card--dark">
+        <span class="tag tag--ev">痛点 1</span>
+        <h3>原型很多，看不见</h3>
+        <p>做完的东西散落在各自的目录和聊天记录里，同事不知道它存在，更不知道能拿它做什么。</p>
+      </article>
+      <article class="card card--dark">
+        <span class="tag tag--ev">痛点 2</span>
+        <h3>看见了，也用不上</h3>
+        <p>缺少一个低门槛的入口去试：没有 Demo、没有场景说明，试用成本高过好奇心。</p>
+      </article>
+      <article class="card card--dark">
+        <span class="tag tag--ev">痛点 3</span>
+        <h3>用过了，没有反馈</h3>
+        <p>一句「挺好用」沉淀不成产品资产：没有具体意见，没有面向受众的话术，也没有下一步的机会。</p>
+      </article>
+    </div>
+
+    <h3 style="font-size:var(--t-h3);margin-bottom:6px" data-reveal>答案：把项目变成一家店</h3>
+    <p class="sec-lede" style="margin-bottom:26px" data-reveal>把项目包装成可以经营的店铺商品，把每周有限的银河币转化为团队的注意力和支持意愿，再把推广语、反馈、应用机会沉淀成产品与营销资产。</p>
+
+    <div class="grid grid--4" data-reveal>
+      <article class="card card--dark role">
+        <img src="assets/images/avatars/0.png" alt="创作者头像" data-fallback loading="lazy">
+        <h3>创作者</h3>
+        <p>开店、发布项目、维护版本、寻找合伙人、投放广告、跟进机会。</p>
+      </article>
+      <article class="card card--dark role">
+        <img src="assets/images/avatars/1.png" alt="体验者头像" data-fallback loading="lazy">
+        <h3>体验者</h3>
+        <p>探索项目、实际试用、给出反馈，用有限的银河币支持看好的项目。</p>
+      </article>
+      <article class="card card--dark role">
+        <img src="assets/images/avatars/2.png" alt="推广者头像" data-fallback loading="lazy">
+        <h3>推广者</h3>
+        <p>为他人的项目贡献面向具体受众的推荐语，帮助发现潜在应用场景。</p>
+      </article>
+      <article class="card card--dark role">
+        <img src="assets/images/avatars/3.png" alt="受托 Agent 头像" data-fallback loading="lazy">
+        <h3>受托 Agent</h3>
+        <p>读取规则、整理项目资料，并在授权范围内代表团队成员执行已支持的操作。</p>
+      </article>
+    </div>
+    <p style="font-size:12.5px;color:#918CA0;margin-top:14px" data-reveal>头像为产品随附资源 <span class="tag tag--ev">A02</span>；同一个成员可以扮演多个角色。</p>
+
+    <div class="todo" style="margin-top:28px" data-reveal>
+      <span class="todo__icon" aria-hidden="true">G01</span>
+      <div>
+        <b>原始对话待补</b>
+        <p>创意起点与当时的原始提示词尚未取得。本章只引用已核实的产品文档表达动机，不虚构「某天突发奇想」的故事。<span class="tag tag--todo">待补 G01</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 03 共创 ================= -->
+<section class="sec" id="cocreate">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <p class="kicker"><span class="kicker__idx">03</span>产品共创<span class="kicker__rule"></span></p>
+      <h2 class="sec-title">和 ChatGPT 一起，把想法收敛成规则</h2>
+      <p class="sec-lede">设计不是画一张漂亮的街景图，而是把「让项目被看见」这句愿望，拆成可以执行、可以记账、可以被 Agent 读取的规则。</p>
+    </div>
+
+    <h3 style="font-size:var(--t-h3);margin-bottom:14px" data-reveal>六项产品原则 <span class="tag tag--ev">E05</span></h3>
+    <div class="principles" data-reveal>
+      <div class="principle"><b><i>01</i>真实需求优先</b><p>鼓励真实试用、具体反馈、价值表达和场景推荐；未经验证的效果不包装为事实。</p></div>
+      <div class="principle"><b><i>02</i>游戏化降低展示门槛</b><p>允许从灵感、制作中到可体验逐步发布，开发工具、模型和耗时等资料按需补充。</p></div>
+      <div class="principle"><b><i>03</i>模拟经营，真实沉淀</b><p>虚拟币、店铺与广告提供营销练习环境；项目资料、采纳的话术与反馈持续积累。</p></div>
+      <div class="principle"><b><i>04</i>人机共用一套业务能力</b><p>用户功能原则上应有清晰的机器可读规则、权限明确的 API 与 Skill 入口，不能绕过权限或记账。</p></div>
+      <div class="principle"><b><i>05</i>受托自主，逐步演进</b><p>当前由人发起或确认具体操作，保留回执与授权记录；长期经营授权与独立 Agent 店主留待后续。</p></div>
+      <div class="principle"><b><i>06</i>小步发布</b><p>内部小规模验证，关注参与、真实试用与商业机会的反馈，再考虑扩容与独立服务。</p></div>
+    </div>
+
+    <div class="grid grid--2" style="margin-top:44px" data-reveal>
+      <div>
+        <h3 style="font-size:var(--t-h3);margin-bottom:10px">玩法规则怎么定 <span class="tag tag--ev">D02</span></h3>
+        <ul class="list">
+          <li>消费余额北京时间每周一重置为 <b>100 币</b>，用于支持他人项目。</li>
+          <li>开店扶持 <b>50 币</b>，首周免租；租金、装修、广告与经营所得走经营账。</li>
+          <li>项目分 <b>灵感 / 制作中 / 可体验</b> 三种阶段，先试用留反馈，再谈支持。</li>
+          <li>主创与合伙人不可自投；被采纳的推广语有奖励。</li>
+          <li>银河币是沙盒虚拟计量单位，<b>无现金价值</b>；两类余额互转尚未开放。</li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="font-size:var(--t-h3);margin-bottom:10px">视觉方案怎么定 <span class="tag tag--ev">D01 · E12</span></h3>
+        <ul class="list list--lime">
+          <li>像素商业街承载展示，项目就是店铺里的商品。</li>
+          <li>第一轮产出 15 张 PNG 设计素材：头像 6、店标 4、广告屏 2、商报参考 1、方向板 2。</li>
+          <li>素材由整体视觉稿裁切而来，<b>浅色底与非透明 PNG</b> 是已知局限，第二轮需重制。</li>
+          <li>广告屏 16:9 安全区由估算校正为 <span class="mono">x=192, y=216, w=640, h=360</span>。</li>
+        </ul>
+        <div class="safe" style="margin-top:16px">
+          <div class="safe__canvas">
+            <div class="safe__area">16:9 内容安全区<br>1024×768 画布 · 640×360</div>
+          </div>
+          <p style="font-size:12px;color:var(--mute);margin:10px 0 0">广告屏安全区示意：按裁切后实际可见内框选取，第二轮接入时在街道缩放布局中复核。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="todo" style="margin-top:26px" data-reveal>
+      <span class="todo__icon" aria-hidden="true">G01</span>
+      <div>
+        <b>设计对话与提示词待补</b>
+        <p>本章只陈述已核实的协作成果与素材局限，不复原、也不臆造原始对话中的提示词、否决意见与迭代轮次。<span class="tag tag--todo">待补 G01</span> <span class="tag tag--todo">第二轮重制素材 L3</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 04 开发 ================= -->
+<section class="sec sec--tint" id="dev">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <p class="kicker"><span class="kicker__idx">04</span>开发协作<span class="kicker__rule"></span></p>
+      <h2 class="sec-title">人定验收，Codex 写代码，GitHub 留痕</h2>
+      <p class="sec-lede">一天之内三个版本，靠的不是加班，而是把「谁验收、谁实现、在哪里留证据」分清楚。</p>
+    </div>
+
+    <div class="flow" data-reveal style="margin-bottom:38px">
+      <div class="flow__node">人 · 定验收<span>列出必须通过的项与可以留到下一版的项</span></div>
+      <div class="flow__arrow" aria-hidden="true">→</div>
+      <div class="flow__node">Codex · 实现与归档<span>写代码、跑测试、整理提交与版本归档</span></div>
+      <div class="flow__arrow" aria-hidden="true">→</div>
+      <div class="flow__node">GitHub · 留痕<span>提交、PR、Issue 与发布记录可追溯</span></div>
+      <div class="flow__arrow" aria-hidden="true">→</div>
+      <div class="flow__node flow__node--loop">人 · 复验与发布决策<span>对照清单复验，再决定是否上线</span></div>
+    </div>
+
+    <div class="grid grid--2" style="gap:36px;align-items:start">
+      <div data-reveal>
+        <h3 style="font-size:var(--t-h3);margin-bottom:18px">提交链 <span class="tag tag--ev">E06 · E26–E28</span></h3>
+        <ol class="timeline">
+          <li>
+            <time class="num">12-22 15:56 · faf25df</time>
+            <h4>V0.4.0 源码与 Skill 归档</h4>
+            <p>把已经跑起来的原型与配套 Skill 一并入库，先留证据再谈优化。</p>
+          </li>
+          <li>
+            <time class="num">12-22 16:00 · 6f09184</time>
+            <h4>线上恢复包差异归档</h4>
+            <p>SHA-256 校验后仅归档、不切换部署——历史版本从此可追溯，也是 60 秒宣传片的采集源。</p>
+          </li>
+          <li>
+            <time class="num">12-23 09:18 · 1d93d4b</time>
+            <h4>第一轮验收 #6–#10</h4>
+            <p>按验收清单逐项过，问题记录在案，进入下一轮整改。</p>
+          </li>
+          <li class="is-now">
+            <time class="num">12-23 20:14 · 7f4c03b</time>
+            <h4>Release V0.4.2 → 20:19:22 生产发布</h4>
+            <p>8 项整改复验、5 项定向测试、旧库升级、支付幂等与备份恢复回归全部通过后发布。</p>
+          </li>
+          <li class="is-future">
+            <time class="num">008be7b · PR #23 / Issue #22</time>
+            <h4>集市总资产与空屏「欢迎入驻」</h4>
+            <p>已合入分支，<b>尚未部署</b>，因此不写进「已上线」。<span class="tag tag--plan">待上线</span></p>
+          </li>
+        </ol>
+      </div>
+
+      <div data-reveal>
+        <h3 style="font-size:var(--t-h3);margin-bottom:12px">三个版本，差在哪里</h3>
+        <div class="switcher" role="tablist" data-switcher="ver">
+          <button type="button" role="tab" data-panel="a" aria-selected="false">6f09184</button>
+          <button type="button" role="tab" data-panel="b" aria-selected="false">1d93d4b</button>
+          <button type="button" role="tab" data-panel="c" aria-selected="true">7f4c03b</button>
+        </div>
+        <div class="panel" data-panel-id="ver" data-key="a" role="tabpanel">
+          <div class="card card--accent">
+            <span class="tag tag--ev">V0.4 内测版</span>
+            <h3>能跑，但还没验收</h3>
+            <p>这一版是 60 秒宣传片与 20 段操作录屏的采集源：地图、开店、上架、反馈、支持、推广采纳、银行、榜单、广告与助手都已可用，但界面与规则仍在快速变动。</p>
+            <p style="font-size:13px">片中店铺、居民与金额均为本地演示数据，不代表真实业务。</p>
+          </div>
+        </div>
+        <div class="panel" data-panel-id="ver" data-key="b" role="tabpanel">
+          <div class="card card--accent">
+            <span class="tag tag--ev">第一轮验收</span>
+            <h3>把问题一条条记下来</h3>
+            <p>围绕 #6–#10 做第一轮验收：项目资料、版本发布、钱包与账本逐项核对。发现的问题不就地糊过去，而是进入整改清单，留给下一版复验。</p>
+          </div>
+        </div>
+        <div class="panel is-active" data-panel-id="ver" data-key="c" role="tabpanel">
+          <div class="card card--accent">
+            <span class="tag tag--live">当前线上 V0.4.2</span>
+            <h3>8 项整改复验 + 5 项定向测试</h3>
+            <p>项目封面在集市、店铺与广告三处同步；广告价格与付款前预览对齐；商报榜单与应用机会补充说明；旧库升级、支付幂等、备份恢复回归一并验证。</p>
+            <p style="font-size:13px">13 张整改复验截图（A21）与 11 张干净环境实机截图（A22）作为证据留存。</p>
+          </div>
+        </div>
+
+        <h3 style="font-size:var(--t-h3);margin:30px 0 10px">为什么案例包要另起分支 <span class="tag tag--ev">E19 · D07</span></h3>
+        <p style="font-size:14.5px;color:var(--mute)">产品开发在 <span class="mono">codex/add-galaxy-mall</span>，案例文档在 <span class="mono">docs/galaxy-mall-case-study-v0.1</span>。PR #20 指向产品开发分支，<b>不合并、不触发部署、不改产品代码</b>——文档可以慢慢写，产品不用等。</p>
+      </div>
+    </div>
+
+    <div class="todo" style="margin-top:30px" data-reveal>
+      <span class="todo__icon" aria-hidden="true">G07</span>
+      <div>
+        <b>过程素材待补</b>
+        <p>Coolify 控制台脱敏截图与 Codex 开发过程录屏尚未取得，本章用提交链与验收范围表达，不臆造控制台画面。<span class="tag tag--todo">待补 G07</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 05 上线 ================= -->
+<section class="sec" id="deploy">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <p class="kicker"><span class="kicker__idx">05</span>部署上线<span class="kicker__rule"></span></p>
+      <h2 class="sec-title">五步，把仓库变成一个能打开的地址</h2>
+      <p class="sec-lede">上线不是「点一下部署」，而是五个可以复述、可以交接、出问题能退回来的动作。</p>
+    </div>
+
+    <div class="steps" data-reveal>
+      <div class="step"><b>STEP 01</b><span>锁定已验收提交</span><em>关闭自动部署，发布的就是验过的那个 commit</em></div>
+      <div class="step"><b>STEP 02</b><span>从 GitHub 构建</span><em>构建上下文 galaxy-mall/，使用 Dockerfile</em></div>
+      <div class="step"><b>STEP 03</b><span>先备份再切换</span><em>复用持久卷前保存独立 SQLite 备份</em></div>
+      <div class="step"><b>STEP 04</b><span>健康检查</span><em>GET /health 核对 ok 与 ready</em></div>
+      <div class="step"><b>STEP 05</b><span>保留回滚路径</span><em>保留旧镜像与数据目录，可回到上一版</em></div>
+    </div>
+
+    <div class="grid grid--2" style="margin-top:36px;align-items:start">
+      <div data-reveal>
+        <p style="font-size:12.5px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:var(--mute);margin-bottom:6px">V0.4.2 生产发布</p>
+        <p class="num" style="font-size:clamp(26px,5vw,40px);font-weight:600;line-height:1.1;letter-spacing:-0.01em;margin-bottom:6px">2026-12-23 20:19:22</p>
+        <p style="font-size:14px;color:var(--mute);margin-bottom:18px">北京时间，Coolify 滚动发布，锁定 <span class="mono">7f4c03b</span>。同日 09:33:25 已完成 V0.4.1（<span class="mono">1d93d4b</span>）的生产部署。<span class="tag tag--ev">E08 · E09 · E26</span></p>
+        <ul class="list">
+          <li>容器端口 <b>3000</b>，HTTPS 由前置代理终止，根路径部署。</li>
+          <li>独立可写持久卷挂载至 <span class="mono">/data</span>（容器 UID 1000），仅运行一个实例。</li>
+          <li>启动脚本已移除固定账号信息，真实成员表留在部署环境。</li>
+          <li><span class="mono">node backup.js</span> 生成一致性快照，并清除会话与临时授权。</li>
+        </ul>
+      </div>
+      <div data-reveal>
+        <h3 style="font-size:var(--t-h3);margin-bottom:10px">环境变量（只列名，不列值）</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>变量</th><th>用途</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">ADMIN_EMAIL</td><td>空库初始化管理员，已有库保持一致</td></tr>
+              <tr><td class="mono">ADMIN_NAME</td><td>管理员昵称，可选</td></tr>
+              <tr><td class="mono">INITIAL_MEMBERS_B64</td><td>首批成员表，仅空库读取</td></tr>
+              <tr><td class="mono">APP_ORIGIN</td><td>实际 HTTPS 根域名</td></tr>
+              <tr><td class="mono">HOST / PORT / DATA_DIR</td><td>镜像预设 0.0.0.0 / 3000 / /data</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:12.5px;color:var(--mute);margin-top:12px">凭证、成员表与生产数据库不进入本页，也不进入仓库。</p>
+      </div>
+    </div>
+
+    <div class="todo" style="margin-top:26px" data-reveal>
+      <span class="todo__icon" aria-hidden="true">!</span>
+      <div>
+        <b>当前边界</b>
+        <p>这是团队单实例内测，未配置自动异地备份，也不对陌生人开放。首次登录改密、初始密码策略仅限内部内测；如果要对外开放，需要先换成安全的邀请或统一登录机制。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 06 传播 ================= -->
+<section class="sec sec--dark" id="spread">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <p class="kicker"><span class="kicker__idx">06</span>产品传播<span class="kicker__rule"></span></p>
+      <h2 class="sec-title">做出来之后，怎么把它讲清楚</h2>
+      <p class="sec-lede">一个产品要被内部看见，通常需要四样东西：一条片子、一套素材、一个网页、一份能交接的案例包。这一章是整条路径里最容易被低估的部分。</p>
+    </div>
+
+    <div class="grid grid--2" style="gap:22px;align-items:start;margin-bottom:34px">
+      <div data-reveal>
+        <div class="player player--video">
+          <span class="player__badge">60 秒产品宣传片</span>
+          <video class="player__video" controls preload="metadata" playsinline poster="assets/images/poster-60s.jpg" aria-label="银河 Mall 60 秒产品宣传片">
+            <source src="assets/media/galaxy-mall-promo.mp4" type="video/mp4">
+            您的浏览器不支持 HTML5 视频，请直接打开 <a href="assets/media/galaxy-mall-promo.mp4">A13 宣传片 MP4</a>。
+          </video>
+          <div class="player__body player__caption">
+            <p class="player__title">《银河 Mall｜让每一个好工具，都有自己的商业街》</p>
+            <p class="player__meta">60.000 s · 1920×1080 · 30 fps · H.264 + AAC · 40.7 MB <span class="tag tag--ev">A13 · E22</span></p>
+          </div>
+          <p class="player__msg">成片已按相对路径随交付包接入（<a href="assets/media/galaxy-mall-promo.mp4">A13 MP4</a>）。画面采集自 <span class="mono">6f09184</span> 与独立临时演示数据（9 居民 / 8 店 / 10 作品），未改产品代码与真实数据。配乐为 MusicGen 生成，<b>CC-BY-NC 4.0，仅限非商业使用</b>；对外或商业传播需替换配乐。当前仅用于团队内部分享，不擅自公开发布。</p>
+        </div>
+      </div>
+      <div data-reveal>
+        <div class="player" data-player style="aspect-ratio:16/9">
+          <span class="player__badge">内部分享视频 · 待渲染</span>
+          <button class="player__play" type="button" aria-expanded="false" aria-label="查看内部分享视频说明">
+            <span class="material-icons" aria-hidden="true">play_arrow</span>
+          </button>
+          <div class="player__body">
+            <p class="player__title">八个章节的内部分享片（8–12 分钟）</p>
+            <p class="player__meta">旁白全稿与分镜初稿已完成 <span class="tag tag--todo">A10 · 待渲染</span></p>
+          </div>
+          <p class="player__msg">本页为这条片子预留了播放位。成片渲染完成后，把视频地址填进 <span class="mono">&lt;video src&gt;</span> 即可，不需要改版面。</p>
+        </div>
+        <p style="font-size:12.5px;color:#918CA0;margin-top:12px">本页同时为后续版本迭代视频（A11）预留位置。</p>
+      </div>
+    </div>
+    <p style="font-size:13px;color:#B9B4C6;margin:-6px 0 34px" data-reveal>制作链路：WorkBuddy 承接制作 → HeyGen HyperFrames <span class="num">0.10.60</span> 合成成片 → 20 段真实操作录屏 + 微软晓晓 12 句旁白 → 16 帧 QA 抽检。<span class="tag tag--ev">E21–E25</span></p>
+
+    <h3 style="font-size:var(--t-h3);margin-bottom:6px" data-reveal>六个坑，六个修法 <span class="tag tag--ev">E23–E25 · F05–F09</span></h3>
+    <p style="color:#B9B4C6;font-size:14.5px;margin-bottom:16px" data-reveal>60 秒片子做下来，真正花时间的不是剪辑，而是这些与画面无关的事。</p>
+    <div class="grid grid--2" data-reveal>
+      <ul class="list" style="border:1px solid rgba(251,249,255,0.14);border-radius:12px;padding:6px 18px;background:rgba(251,249,255,0.03)">
+        <li>Skill 装好了却读不到 —— 安装路径需要镜像到 WorkBuddy 的技能目录。</li>
+        <li>字体在渲染机上缺字 —— 把字体本地化，不依赖在线字体。</li>
+        <li>音频引擎起不来 —— 需要前台运行，并关闭 oneDNN。</li>
+      </ul>
+      <ul class="list" style="border:1px solid rgba(251,249,255,0.14);border-radius:12px;padding:6px 18px;background:rgba(251,249,255,0.03)">
+        <li>字幕看不清、停留太短 —— 修字幕层级与停留时长。</li>
+        <li>旁白音色不合适 —— 整体替换为更稳的合成音色。</li>
+        <li>占位 Demo 页混进成片 —— 明确不剪入，宁可留空镜。</li>
+      </ul>
+    </div>
+    <p style="font-size:13px;color:#B9B4C6;margin-top:14px" data-reveal>交付线：<b class="num">lint 0 error</b> · <b class="num">-15.7 LUFS</b> · <b class="num">16</b> 帧 QA 抽检通过。</p>
+
+    <h3 style="font-size:var(--t-h3);margin:40px 0 6px" data-reveal>网页这一侧：两个 Skill 怎么分工 <span class="tag tag--ev">E02 · E04</span></h3>
+    <p style="color:#B9B4C6;font-size:14.5px;margin-bottom:16px" data-reveal>本页由润思 Agent 调用两个 Skill 协作产出：一个管「长什么样」，一个管「说什么、凭什么这么说」。</p>
+    <div class="grid grid--2" data-reveal>
+      <article class="card card--dark">
+        <span class="tag tag--live">xruns-design v0.3（候选版）</span>
+        <h3>视觉体系与响应式版式</h3>
+        <p>提供品牌 Token、四级字号、间距与圆角、可访问性对比度要求，以及「一屏一个焦点」的版式约束。像素商业街的视觉个性由产品自身素材承担，规范只负责让它可读、可信。</p>
+      </article>
+      <article class="card card--dark">
+        <span class="tag tag--live">xruns-project-showcase</span>
+        <h3>以真实仓库为依据的展示页</h3>
+        <p>从 README、提交链、素材登记表里建立事实清单，每个关键卖点必须关联证据编号；缺证据就弱化表达或标为「规划」，不把未实现的能力写成已上线。</p>
+      </article>
+    </div>
+
+    <div class="g04-record" id="g04-record" data-reveal>
+      <div class="g04-record__head">
+        <b>G04 · 双 Skill 实操记录</b>
+        <span class="tag tag--live">已回填</span>
+        <span class="tag tag--ev">E02 · E04 · G04</span>
+      </div>
+      <ol>
+        <li><b>调用 <code>xruns-design</code>（v0.3 候选版）</b>：按 <code>01-执行总览.md</code> 第二节提示词确定视觉基调与响应式骨架，落定品牌 Token（<span class="mono">#9260FE</span> / <span class="mono">#D4FB79</span> / <span class="mono">#1E1E1E</span> / <span class="mono">#FBF9FF</span>）、四级字号、卡片与角标、真实性门禁占位卡样式，以及 1440px 桌面 / 390px 窄屏版式约束。</li>
+        <li><b>调用 <code>xruns-project-showcase</code></b>：按 <code>01-执行总览.md</code> 第三节提示词，以 GitHub 仓库 <code>codex/add-galaxy-mall</code>、冻结版本 <code>7f4c03b</code>、案例包证据 E01–E29 与素材 A01–A24 为唯一事实基线，走「仓库理解 → 事实清单 → 传播目标 → 页面脚本 → HTML 生成 → 浏览器验收」流程，产出八章单页 HTML/CSS/JS；无证据处保留 G01/G02/G04/G07 占位，<code>008be7b</code> 标「待上线」，规划项与演示数据分层标注。</li>
+        <li><b>浏览器验收与回填</b>：在 1440px 桌面与 390px 移动端检查首屏、版本矩阵表格、图片、A13 视频播放、锚点与外链，修正占位素材与本地相对路径；G04 占位卡按本记录替换，页面结构与其余章节文案未改。验收明细见 <a href="G04-双Skill实操记录.md">双 Skill 实操记录全文</a>，素材路径见 <a href="ASSET-INDEX.md">素材索引</a>。</li>
+      </ol>
+      <div class="g04-record__links">
+        <a href="G04-双Skill实操记录.md">查看 G04 实操记录全文</a>
+        <a href="ASSET-INDEX.md">查看素材索引</a>
+      </div>
+    </div>
+
+    <h3 style="font-size:var(--t-h3);margin:40px 0 12px" data-reveal>案例包：让事实可以被交接 <span class="tag tag--ev">E19 · D08</span></h3>
+    <div class="tree" data-reveal>
+galaxy-mall/case-study/<br>
+├── <b>01-story</b> 背景、定位、时间线与关键决策<br>
+├── <b>02-workflow</b> 工具与 Skill 清单、人与 Agent 协作、复刻指南<br>
+├── <b>03-assets</b> 素材登记、盘点与缺口<br>
+├── <b>04-evidence</b> 证据索引 E01–E29<br>
+├── <b>05-production</b> 共用底稿、旁白、分镜、网页制作稿<br>
+└── <b>06-outputs</b> 成果索引与版本对应矩阵
+    </div>
+    <p style="font-size:13px;color:#B9B4C6;margin-top:14px" data-reveal>事实分级：<span class="tag tag--live">已实现 / 已核实</span><span class="tag tag--plan">已确认规划</span><span class="tag tag--todo">待核实 / 待补充</span> 每条关键事实至少关联一个证据编号，大体积媒体只登记索引。</p>
+  </div>
+</section>
+
+<!-- ================= 07 复用 ================= -->
+<section class="sec" id="reuse">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <p class="kicker"><span class="kicker__idx">07</span>经验复用<span class="kicker__rule"></span></p>
+      <h2 class="sec-title">同事和 Agent，怎么照着做一遍</h2>
+      <p class="sec-lede">这条路径的价值不在于「银河 Mall 做得多好」，而在于它可以被复制：五件输入、七步路径、一套授权闭环。</p>
+    </div>
+
+    <div class="grid grid--2" style="margin-bottom:36px">
+      <div data-reveal>
+        <h3 style="font-size:var(--t-h3);margin-bottom:10px">五件输入 <span class="tag tag--ev">复刻指南</span></h3>
+        <ol class="list">
+          <li>一句话定位与边界：做给谁、不做什么。</li>
+          <li>已核实的事实与证据编号。</li>
+          <li>素材来源与许可。</li>
+          <li>当前产品版本与 commit。</li>
+          <li>授权范围与敏感信息边界。</li>
+        </ol>
+      </div>
+      <div data-reveal>
+        <h3 style="font-size:var(--t-h3);margin-bottom:10px">七步路径</h3>
+        <ol class="list list--lime">
+          <li>定事实，不编故事。</li>
+          <li>定原则与授权闭环。</li>
+          <li>定素材与索引。</li>
+          <li>隔离分支，小步验收。</li>
+          <li>建人与 Agent 共用的入口。</li>
+          <li>消费同一母稿，产出视频 / 网页 / PPT。</li>
+          <li>反馈与复刻验证。</li>
+        </ol>
+      </div>
+    </div>
+
+    <h3 style="font-size:var(--t-h3);margin-bottom:12px" data-reveal>授权闭环：Agent 可以做什么，做之前要经过什么 <span class="tag tag--ev">E10</span></h3>
+    <div class="grid grid--4" data-reveal>
+      <article class="card"><b class="num" style="color:var(--purple)">01</b><h3>预览</h3><p>先生成可核对的草稿或订单，不动真实数据。</p></article>
+      <article class="card"><b class="num" style="color:var(--purple)">02</b><h3>明确授权</h3><p>一次性写授权限定操作、对象与金额，有效期 30 分钟，可撤销。</p></article>
+      <article class="card"><b class="num" style="color:var(--purple)">03</b><h3>提交</h3><p>重试保留相同请求号，防止重复提交与扣款。</p></article>
+      <article class="card"><b class="num" style="color:var(--purple)">04</b><h3>回执</h3><p>每次操作都有回执可查，Agent 没有独立账号、钱包与铺位。</p></article>
+    </div>
+    <p style="font-size:12.5px;color:var(--mute);margin-top:12px" data-reveal>机器评测不能冒充真人亲测，也不能解锁真人体验奖励。</p>
+
+    <div class="grid grid--2" style="margin-top:36px;align-items:start">
+      <div data-reveal>
+        <h3 style="font-size:var(--t-h3);margin-bottom:10px">Agent 入口：一个 Skill，几种说法</h3>
+        <p style="font-size:14.5px;color:var(--mute);margin-bottom:12px">配套 Skill 为 <span class="mono">galaxy-mall</span>（Python 3.10+，无第三方依赖）。在「银河助手」下载并安装到 Agent 能读取的目录，就可以这样发起任务：</p>
+        <div class="card card--accent">
+          <ul class="list" style="border:0;padding:0">
+            <li>「整理当前项目，生成银河Mall 上架 JSON，给我三条面向不同受众的推荐语，先预览。」</li>
+            <li>「从我这周可以支持的项目里找出三个效率工具，展示支持条件。」</li>
+            <li>「给指定项目支持 5 银河币，使用我的消费余额。」</li>
+            <li>「把我体验时遇到的导出失败现象反馈给主创。」</li>
+          </ul>
+          <a class="btn btn--ghost-dark" href="assets/downloads/galaxy-mall.zip" target="_blank" rel="noopener noreferrer" style="margin-top:14px;align-self:flex-start">下载 galaxy-mall.zip<span class="material-icons" style="font-size:16px">download</span></a>
+        </div>
+      </div>
+      <div data-reveal>
+        <h3 style="font-size:var(--t-h3);margin-bottom:10px">版本对应矩阵</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>产物</th><th>版本</th><th>对应</th></tr></thead>
+            <tbody>
+              <tr><td>产品</td><td class="mono">V0.4.2</td><td class="mono">7f4c03b · 2026-12-23 20:19:22 发布</td></tr>
+              <tr><td>案例包</td><td class="mono">V0.2.1</td><td class="mono">docs/galaxy-mall-case-study-v0.1</td></tr>
+              <tr><td>视频</td><td class="mono">V0.2 制作稿</td><td>旁白与分镜完成，成片待渲染</td></tr>
+              <tr><td>网页</td><td class="mono">V0.2</td><td>本页 · 2026-12-23</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:12.5px;color:var(--mute);margin-top:12px">四个版本各自独立管理，只登记对应关系，不互相绑定发布。</p>
+        <div class="todo" style="margin-top:16px">
+          <span class="todo__icon" aria-hidden="true">V0.1</span>
+          <div>
+            <b>复刻指南还是草案</b>
+            <p>当前为 V0.1 草案，尚待 V0.4 同事与 Agent 实测复刻，不宣称「已验证可复刻」。<span class="tag tag--todo">待实测</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 08 版本 ================= -->
+<section class="sec sec--tint" id="version">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <p class="kicker"><span class="kicker__idx">08</span>版本与路线<span class="kicker__rule"></span></p>
+      <h2 class="sec-title">哪些已经上线，哪些还在路上</h2>
+      <p class="sec-lede">把「已上线」和「计划」分开写，是这份案例最基本的一条纪律。规划中的能力不写进成果，也不写进宣传语。</p>
+    </div>
+
+    <div class="tbl-wrap" data-reveal>
+      <table>
+        <thead><tr><th>方向</th><th>状态</th><th>范围与进展</th></tr></thead>
+        <tbody>
+          <tr><td><b>V0.4.1</b><br><span class="mono">1d93d4b</span></td><td><span class="tag tag--live">已上线</span></td><td>基础体验与部署：#6–#10，从 GitHub 构建部署；昵称头像、地图、项目资料与版本、简化登录、钱包与账本。</td></tr>
+          <tr><td><b>V0.4.2</b><br><span class="mono">7f4c03b</span></td><td><span class="tag tag--live">已上线</span></td><td>多媒体展示与推广：项目多媒体 #16、广告投放 #13 的大屏 / 商报 / 集市广告屏、银河商报 #11。</td></tr>
+          <tr><td><b>PR #23</b><br><span class="mono">008be7b</span></td><td><span class="tag tag--plan">待上线</span></td><td>集市总资产与空屏「欢迎入驻」（Issue #22）已合入分支，尚未部署。</td></tr>
+          <tr><td><b>V0.4.3</b></td><td><span class="tag tag--plan">计划</span></td><td>银河影院 #17：PC 横屏优先的视频、图文、网页内容流；首版点赞；推广统计 #14。</td></tr>
+          <tr><td><b>V0.4.4</b></td><td><span class="tag tag--plan">计划</span></td><td>增资与店主分红 #12，可追溯跨账转账；Agent 能力验收，补齐业务 Skill 覆盖。</td></tr>
+          <tr><td><b>后续</b></td><td><span class="tag tag--plan">计划</span></td><td>星际买手 · 好物引进 #18；旺铺店铺级重构 #21；#13 余项、#17、#18、#12 均待排期。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:12.5px;color:var(--mute);margin-top:14px" data-reveal>「已上线」以生产发布记录与 /health 结果为准；规划项来源为对应 GitHub Issue，未列入「已上线」的内容均需开发和验收。</p>
+
+    <div class="grid grid--2" style="margin-top:40px">
+      <div class="card card--accent" data-reveal>
+        <span class="tag tag--ev">入口</span>
+        <h3>直接去看</h3>
+        <p>线上街区需要管理员分发的企业邮箱账号；几位同事一起体验时请使用同一个部署地址，各自本机启动会创建不同的街区。</p>
+        <a class="btn btn--purple" href="https://kikisunny-galaxy.labs.xrunda.com/" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">打开银河 Mall<span class="material-icons" style="font-size:16px">open_in_new</span></a>
+      </div>
+      <div class="card" data-reveal>
+        <span class="tag tag--ev">入口</span>
+        <h3>去读证据</h3>
+        <p>产品仓库、案例包、共用底稿与网页制作稿都公开可读，本页的每个说法都能回到对应的文件。</p>
+        <div class="btn-row" style="margin-top:4px">
+          <a class="btn btn--ghost-dark" href="https://github.com/xrundaLab/dq-toolkit/tree/codex/add-galaxy-mall/galaxy-mall" target="_blank" rel="noopener noreferrer">产品仓库</a>
+          <a class="btn btn--ghost-dark" href="https://github.com/xrundaLab/dq-toolkit/tree/docs/galaxy-mall-case-study-v0.1/galaxy-mall/case-study" target="_blank" rel="noopener noreferrer">案例包</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ================= 页脚 ================= -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer__grid">
+      <div>
+        <h4>从一个想法，到一家银河商店</h4>
+        <p>银河 Mall · AI 原生产品创造实践。本页以 V0.4.2（<span class="mono">7f4c03b</span>）为成果基线，历史过程按真实版本讲述。</p>
+        <p style="margin-top:10px">银河币为团队沙盒虚拟计量单位，无现金价值；页面中的产品画面均为演示数据。</p>
+        <div class="footer__badge">
+          <img src="assets/icon/powered-by-runs.svg" alt="Powered by xRunS" loading="lazy">
+        </div>
+      </div>
+      <div>
+        <h4>相关链接</h4>
+        <p style="margin-bottom:6px"><a href="https://kikisunny-galaxy.labs.xrunda.com/" target="_blank" rel="noopener noreferrer">在线体验</a></p>
+        <p style="margin-bottom:6px"><a href="https://github.com/xrundaLab/dq-toolkit/tree/codex/add-galaxy-mall/galaxy-mall" target="_blank" rel="noopener noreferrer">GitHub 产品目录</a></p>
+        <p style="margin-bottom:6px"><a href="https://github.com/xrundaLab/dq-toolkit/issues/19" target="_blank" rel="noopener noreferrer">Issue #19 · 案例立项</a></p>
+        <p style="margin-bottom:6px"><a href="https://github.com/xrundaLab/dq-toolkit/pull/20" target="_blank" rel="noopener noreferrer">PR #20 · 案例包</a></p>
+        <p><a href="https://github.com/xrundaLab/dq-toolkit/pull/23" target="_blank" rel="noopener noreferrer">PR #23 · 待部署改动</a></p>
+      </div>
+      <div>
+        <h4>内容来源</h4>
+        <p style="margin-bottom:6px"><a href="https://github.com/xrundaLab/dq-toolkit/blob/docs/galaxy-mall-case-study-v0.1/galaxy-mall/case-study/05-production/shared-script-v0.2.md" target="_blank" rel="noopener noreferrer">共用内容底稿 v0.2</a></p>
+        <p style="margin-bottom:6px"><a href="https://github.com/xrundaLab/dq-toolkit/blob/docs/galaxy-mall-case-study-v0.1/galaxy-mall/case-study/05-production/web-draft-v0.2.md" target="_blank" rel="noopener noreferrer">网页制作稿 v0.2</a></p>
+        <p style="margin-bottom:6px"><a href="https://github.com/xrundaLab/dq-toolkit/blob/codex/add-galaxy-mall/galaxy-mall/README.md" target="_blank" rel="noopener noreferrer">产品 README</a></p>
+        <p style="margin-bottom:6px"><a href="G04-双Skill实操记录.md">G04 · 双 Skill 实操记录</a></p>
+        <p><a href="ASSET-INDEX.md">素材索引（A13 / A22 / A23）</a></p>
+      </div>
+    </div>
+    <div class="footer__fine">
+      视觉规范：xRunS Design v0.3（候选版）· 内容依据：案例包 V0.2.1 / 产品 V0.4.2 · 网页版本 V0.2 · 2026-12-23<br>
+      A22 实机截图、A23 操作录屏、A13 60 秒成片与 G04 双 Skill 实操记录已按相对路径随包接入；原始对话（G01/G02）与 Coolify 控制台脱敏截图（G07）仍以占位与文字说明表达，不用生成的画面顶替。
+    </div>
+  </div>
+</footer>
+
+<script>
+/* 银河 Mall 专题页 · 交互脚本（无依赖） */
+(function () {
+  "use strict";
+
+  var reduce = false;
+  try {
+    reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch (e) { reduce = false; }
+
+  /* ---------- 进场显隐（无 JS 时保持可见） ---------- */
+  var targets = Array.prototype.slice.call(document.querySelectorAll("[data-reveal]"));
+  targets.forEach(function (el) { el.classList.add("reveal"); });
+
+  if (!("IntersectionObserver" in window) || reduce) {
+    targets.forEach(function (el) { el.classList.add("is-in"); });
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-in");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    targets.forEach(function (el) { io.observe(el); });
+  }
+
+  /* ---------- 章节滚动高亮 ---------- */
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll("[data-nav]"));
+  var sections = navLinks
+    .map(function (a) {
+      var id = a.getAttribute("href");
+      if (!id || id.charAt(0) !== "#") return null;
+      return document.querySelector(id);
+    })
+    .filter(Boolean);
+
+  function setActive(id) {
+    navLinks.forEach(function (a) {
+      a.classList.toggle("is-active", a.getAttribute("href") === "#" + id);
+    });
+  }
+
+  if ("IntersectionObserver" in window && sections.length) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) setActive(entry.target.id);
+      });
+    }, { rootMargin: "-45% 0px -50% 0px", threshold: 0 });
+    sections.forEach(function (s) { spy.observe(s); });
+  }
+
+  /* ---------- 版本切换器 ---------- */
+  var switchers = Array.prototype.slice.call(document.querySelectorAll("[data-switcher]"));
+  switchers.forEach(function (group) {
+    var buttons = Array.prototype.slice.call(group.querySelectorAll("button[data-panel]"));
+    var panels = Array.prototype.slice.call(
+      document.querySelectorAll('[data-panel-id="' + group.getAttribute("data-switcher") + '"]')
+    );
+    buttons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var key = btn.getAttribute("data-panel");
+        buttons.forEach(function (b) { b.setAttribute("aria-selected", b === btn ? "true" : "false"); });
+        panels.forEach(function (p) { p.classList.toggle("is-active", p.getAttribute("data-key") === key); });
+      });
+    });
+  });
+
+  /* ---------- 视频位：说明展开 ---------- */
+  var players = Array.prototype.slice.call(document.querySelectorAll("[data-player]"));
+  players.forEach(function (player) {
+    var trigger = player.querySelector(".player__play");
+    if (!trigger) return;
+    trigger.addEventListener("click", function () {
+      var open = player.classList.toggle("is-open");
+      trigger.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  });
+
+  /* ---------- 图片失败兜底 ---------- */
+  var imgs = Array.prototype.slice.call(document.querySelectorAll("img[data-fallback]"));
+  imgs.forEach(function (img) {
+    img.addEventListener("error", function () {
+      var box = img.parentElement;
+      img.style.display = "none";
+      if (box) box.style.background = "linear-gradient(135deg, #EFE9FB, #E0F5C4)";
+    });
+  });
+})();
+
+</script>
+</body>
+</html>
