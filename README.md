@@ -37,10 +37,14 @@ DQ 维护的 Skill、插件和小工具，供团队查阅、安装和追踪版�
 
 ## 银河Mall · 银河商业街
 
-供团队开店上架工具、收集反馈、推荐作品并记录支持与分账的内测应用。当前版本为 0.4.0，支持本机运行和单实例部署。
+**让创意开张，让价值发生。**
 
-- [应用源码与启动、部署说明](galaxy-mall/README.md)
-- [galaxy-mall Skill](skills/galaxy-mall/SKILL.md)
-- [Skill 安装包](galaxy-mall/web/galaxy-mall.zip)
+团队 Vibe Coding 商业化实验室与人机协同经营平台。以像素商业街连接项目展示、真实试用、营销推广、虚拟币经营和内部试点机会。Agent 可通过配套 Skill 受托参与，后续逐步扩展覆盖能力。
 
-安装时将 ZIP 内的 `galaxy-mall` 目录解压到 Codex 个人技能目录。可输入「使用 $galaxy-mall 整理当前项目，先预览上架 JSON 和三条推广语」。联网操作需在银河Mall 的助手页签发临时凭证，并在本机设置环境变量。
+当前线上 **V0.4.1（内部试用）**；规划多媒体资料、广告公司与银河商报升级、银河影院及进一步的 Agent 经营能力。
+
+- [在线体验（团队账号）](https://kikisunny-galaxy.labs.xrunda.com/#live/home/0/0)
+- [产品定位、当前能力、发展路线及运行部署](galaxy-mall/README.md)
+- [galaxy-mall Skill](skills/galaxy-mall/SKILL.md) · [Skill 安装包](galaxy-mall/web/galaxy-mall.zip)
+
+将 ZIP 内的 galaxy-mall 目录安装到 Codex 个人技能目录，可输入「使用 $galaxy-mall 整理当前项目，先预览上架 JSON 和三条推广语」。联网操作需在银河助手页签发临时凭证，并配置本机环境变量。按 [产品路线](galaxy-mall/README.md#发展路线) 区分当前能力与后续规划。
