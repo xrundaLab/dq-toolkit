@@ -6,7 +6,7 @@
 
 | 实际名称 | 路径 | 状态 | 在银河 Mall 案例中的角色 | 证据 |
 | --- | --- | --- | --- | --- |
-| `galaxy-mall` | `skills/galaxy-mall/SKILL.md` | **已实现**（随产品分支迭代） | 离线整理项目生成中文上架 JSON 与三条推广语草稿；查询规则与作品；受托上架/更新、支持、反馈、管理员只读流水；支持 `GALAXY_URL` / `GALAXY_TOKEN` 最小权限凭证与请求号防重 | E05、E10 |
+| `galaxy-mall` | `skills/galaxy-mall/SKILL.md`；`CAPABILITIES.md` | **已实现**（V0.4.2 随产品分支迭代） | 离线整理项目生成中文上架 JSON 与三条推广语草稿；查询规则与作品；受托上架/更新、支持、反馈、管理员只读流水；V0.4.2 新增宣传素材管理、商报与版位查询、广告预览 `reviewUrl`、精确单次受托投放与取消；支持 `GALAXY_URL` / `GALAXY_TOKEN` 最小权限凭证与请求号防重 | E05、E10、E26、E27 |
 | `xruns-design` | `skills/xruns-design/SKILL.md` | **已实现**（`xruns-design-v0.3.0-rc.1`，候选版） | 润思设计规范、主题 Token、组件与 Demo 查询；覆盖 Web/移动端/插件/报告/PPT；与 `xruns-project-showcase` 可选协作 | E02、E03 |
 | `xruns-project-showcase` | `skills/xruns-project-showcase/SKILL.md` | **Draft / 已确认规划**（PR #15 未合并，尚未用银河 Mall 端到端实测） | 从 GitHub 仓库/本地项目与文档提炼事实清单与卖点，生成响应式 HTML 宣传页并做浏览器验收；规定与 `xruns-design` 的分工 | E02、E04 |
 | `jiayou-morning-brief` | `skills/jiayou-morning-brief/SKILL.md` | 已实现（v1.0.0） | 仓库背景资产，与银河 Mall 无直接关系 | E03 |
@@ -32,9 +32,9 @@ Issue #19 要求核验「润思两个 Skill 协作制作网页的步骤」。**�
 | Python | 3.10+ | `galaxy-mall` Skill 与 `xruns-design` 脚本、静态资源包生成 | 已核实（E05、E02、E11） |
 | SQLite | 应用内单实例，`/data` 持久卷 | 账号、会话、授权、回执、账本与 world 状态；`node backup.js` 生成一致性快照 | 已核实（E05） |
 | Docker / `Dockerfile` / `compose.yaml` | 容器 3000 端口 | 仓库源码构建；`Dockerfile.live` 为线上恢复包参考 | 已核实（E05、E06） |
-| Coolify | 团队内部部署平台 | 从 GitHub 构建并部署已验收提交 `1d93d4b`；关闭自动部署；`/health` 就绪检查 | 已核实（E09） |
+| Coolify | 团队内部部署平台 | 从 GitHub 构建并部署已验收提交 `1d93d4b`（V0.4.1）与 `7f4c03b`（V0.4.2）；关闭自动部署；`/health` 就绪检查 | 已核实（E09、E26） |
 | GitHub Pages | `.github/workflows/pages.yml` | 构建发布 xRunS Design 规范站 `https://xrundalab.github.io/dq-toolkit/`（仅 `runs-design/**` 触发） | 已核实（E03） |
-| Playwright / 浏览器自动化 | `1.66.1`（宣传片录屏）；本地 `output/playwright/` 截图 | 60 秒宣传片 20 段真实录屏（A14）；V0.4.2 本地预览验收截图 10 张（A08） | 已核实（A08、A14、E23） |
+| Playwright / 浏览器自动化 | `1.66.1` | 60 秒宣传片 20 段真实录屏（A14）；V0.4.2 首轮验收截图 10 张（A08）与整改复验 13 张（A21）；从干净 `7f4c03b` 采集的 11 张实机截图（A22）与 3 段录屏（A23） | 已核实（A08、A14、A21–A23、E23、E27、E29） |
 | HyperFrames | `0.10.60`（HeyGen 开源） | 60 秒宣传片工程与渲染（`npx hyperframes@0.10.60 check / snapshot / render`）；本机需 `HYPERFRAMES_CHROME_SANDBOX=0` | 已核实（E22、E24） |
 | edge-tts / MusicGen / GSAP | `edge-tts` 7.4.2 晓晓；`facebook/musicgen-small`；GSAP 3.15.0 | 宣传片 12 句旁白、60 s 配乐（CC-BY-NC 4.0，非商业）、本地化动画库 | 已核实（E23、A17–A18） |
 | ChatGPT 历史对话 | 未取得 | 早期原型设计与视频 Skill 识别过程 | **待补充**（由维护者提供） |

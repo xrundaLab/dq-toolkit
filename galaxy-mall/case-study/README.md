@@ -1,7 +1,7 @@
 # 银河 Mall 产品实践案例包｜Case Study Kit
 
-> **案例包版本：V0.2（内容制作稿：共用底稿 / 旁白 / 分镜初稿）** · 建立日期：2026-12-23 · 基线：[Issue #19](https://github.com/xrundaLab/dq-toolkit/issues/19)
-> 对应产品基线：已核实基线线上 V0.4.1（提交 [`1d93d4b`](https://github.com/xrundaLab/dq-toolkit/commit/1d93d4bcab12a7dbf8f23ae680763419d050e676)，2026-12-23 09:33:25 北京时间 Coolify 部署完成）；**成果展示优先采用今日实际验收的新版本（`[待补：V-NEW]`）**，验收后仅更新版本对应关系；60 秒宣传片与历史录屏采集基线 `6f09184`，作为创造、传播与版本演进素材保留；文档分支基于 `codex/add-galaxy-mall` 的 [`94fa4d3`](https://github.com/xrundaLab/dq-toolkit/commit/94fa4d33008386b1183048e77499de006ef93ea4)，[PR #20](https://github.com/xrundaLab/dq-toolkit/pull/20)（未合并、未部署）。
+> **案例包版本：V0.2.1（V0.4.2 新版成果与视频/网页制作稿）** · 建立日期：2026-12-23 · 基线：[Issue #19](https://github.com/xrundaLab/dq-toolkit/issues/19)
+> 对应产品基线：**当前线上 V0.4.2（提交 [`7f4c03b`](https://github.com/xrundaLab/dq-toolkit/commit/7f4c03b2a574207cb7f6ab340c9cfc1aa18f78b7)，2026-12-23 20:19:22 北京时间 Coolify 发布）**；V0.4.1 `1d93d4b` 与 60 秒宣传片/历史录屏 `6f09184` 均按真实历史保留，用于新旧版本对比；PR #23 `008be7b` 已合入分支但尚未部署。文档分支基于 `codex/add-galaxy-mall`，[PR #20](https://github.com/xrundaLab/dq-toolkit/pull/20)（未合并、未部署）。
 
 ## 它是什么
 
@@ -57,13 +57,13 @@ galaxy-mall/case-study/
 3. 案例包版本、产品版本、视频/网页版本独立管理；每次输出必须登记产品版本或 commit、案例版本、日期与链接（见 [版本矩阵](06-outputs/version-matrix.md)）。
 4. 历史对话、录屏、真实业务数据库与成员信息由维护者在受控环境提供；本仓库只保留脱敏摘录与文件索引。
 
-## 当前状态（V0.2 内容制作稿）
+## 当前状态（V0.2.1 制作稿）
 
-- **已补录**：WorkBuddy 历史会话中已完成的 60 秒产品宣传片及完整 HyperFrames 工程（A13–A19、E21–E25），采集自 `6f09184`，作为产品创造、传播与版本演进的真实历史素材保留。
-- **V0.2 策划已通过**：已产出 [共用内容底稿](05-production/shared-script-v0.2.md)、[旁白全稿](05-production/voiceover-v0.2.md)、[分镜初稿](05-production/storyboard-v0.2.md) 与 [配乐与许可](05-production/music-and-licensing-v0.2.md)，七章覆盖成果、创意、设计、开发、部署、传播与案例包、复用；不因 G01/G02/G04/G07 原始资料缺失而停工。
-- **新版验收预留位**：产品成果与核心功能展示优先采用今日实际验收的新版本，涉及最新界面处标 `[待补：V-NEW]`；DQ 通知验收后统一补截图与录屏，并更新 [版本矩阵](06-outputs/version-matrix.md)，不重编全部内容。
-- **资料供给为分布式**：ChatGPT（G01–G03）、Codex（G05/G07 技术）、润思 Agent（G04）、WorkBuddy（G06/G08/G09 自身盘点）、DQ（必要补充与决策验收）；按 [跨 Agent 交接模板](02-workflow/cross-agent-handoff.md) 提交。
-- **当前缺口**：按提供者与状态详见 [03-assets/gaps-and-requests.md](03-assets/gaps-and-requests.md)；未确认前 A08 与本地未提交预览不得写成已上线。
+- **V0.4.2 已核验并补齐成果素材**：生产发布回执与验收文档（E26–E27、A24）、13 张整改复验截图（A21）、从干净 `7f4c03b` 采集的 11 张实机截图（A22）与 3 段操作录屏（A23）；G05、G08 已解决，G07 部分覆盖。
+- **V0.2 视频/网页制作稿已完成**：[共用内容底稿](05-production/shared-script-v0.2.md)、[旁白全稿](05-production/voiceover-v0.2.md)、[分镜初稿](05-production/storyboard-v0.2.md)、[网页制作稿](05-production/web-draft-v0.2.md) 与 [配乐与许可](05-production/music-and-licensing-v0.2.md)；成果层以 V0.4.2 为主，历史层保留 60 秒宣传片与 A14 录屏并做新旧对比（S05）。
+- **版本边界**：`008be7b`（PR #23 / Issue #22）已合入分支尚未部署；#21、#13 余项、#14、#17、#18、#12 均为规划，不写成已上线。
+- **资料供给为分布式**：ChatGPT（G01–G03）、Codex（G07 技术）、润思 Agent（G04）、WorkBuddy（G06/G08/G09 自身盘点）、DQ（必要补充与决策验收）；按 [跨 Agent 交接模板](02-workflow/cross-agent-handoff.md) 提交。
+- **当前缺口**：G01–G04、G06（7 秒导览源文件）、G07（Coolify 控制台脱敏截图与真实运营反馈）、G10；详见 [03-assets/gaps-and-requests.md](03-assets/gaps-and-requests.md)。
 
 ## 相关链接
 

@@ -52,3 +52,10 @@
 - Coolify：GitHub 仓库 `xrundaLab/dq-toolkit`，构建上下文 `galaxy-mall/`，使用 `Dockerfile`；容器端口 3000，HTTPS 由前置代理终止；挂载独立可写 `/data`（UID 1000）；仅单实例；健康检查 `GET /health`。
 - 环境变量：`ADMIN_EMAIL`、`ADMIN_NAME`、`INITIAL_MEMBERS_B64`（仅空库读取）、`APP_ORIGIN`；真实成员表与口令留在部署环境，不提交仓库。
 - 备份：`node backup.js` 生成一致 SQLite 快照，清除会话及临时授权并校验完整性；当前未配置自动异地备份。
+
+## 六、V0.4.2 生产发布与验收摘录（E26–E28）
+
+- **发布事实**（PR #5「V0.4.2 生产发布」、`output/银河Mall V0.4.2 生产发布回执.md`）：2026-12-23 20:19:22（北京时间）Coolify 完成滚动切换，锁定 [`7f4c03b`](https://github.com/xrundaLab/dq-toolkit/commit/7f4c03b2a574207cb7f6ab340c9cfc1aa18f78b7)，自动部署保持关闭；复用 `/data` 持久卷，切换前生成 SQLite 与媒体配套备份并做隔离容器恢复验证；`/health` 返回 `ok=true`、`ready=true`；发布前 7 项自动化通过，线上版本、公开资源、既有会话、12 个项目、钱包、历史广告订单与 Skill ZIP 冒烟通过。
+- **能力增量**（`galaxy-mall/CHANGELOG.md` V0.4.2、`galaxy-mall/README.md`）：宣传资料最多 5 网页 / 3 MP4 / 9 图片、项目封面三处同步；大屏与集市屏 5 币、商报 10 币 / 24 小时，旺铺 15 币 / 48 小时暂停新购且存量按原成交价履约；商报报纸版式（新品、三榜、应用机会、免费推荐语与头版广告）；Skill 支持素材、商报与广告查询、预览 `reviewUrl`、精确单次委托与取消。
+- **整改与回归**（`output/银河Mall V0.4.2 最终整改复验.md`）：8 项整改（术语统一「项目」、项目封面、集市轮播去重与旺铺停购、统一报价、付款前预览、榜单与机会说明、Agent 核对单）；Node 24 定向测试 5 项通过；旧库升级、支付幂等、备份恢复与浏览器丢响应重试均验证。
+- **未部署边界**：`4d4f9ce` / `008be7b`（PR #23，Issue #22：集市页眉总资产、空大屏「欢迎入驻」）已合入分支，Issue #22 仍 open、由用户本地验证后上线；不得写成已上线。

@@ -1,6 +1,6 @@
 # 证据索引｜Evidence Index
 
-V0.1 建立 E01–E20 共 20 条一手可核验证据；V0.1.1 盘点 WorkBuddy 自身历史视频制作会话后新增 E21–E25。历史对话、实操录屏与部署截图另列一手待补（见 [对话摘录占位](conversation-excerpts.md) 与 [缺口清单](../03-assets/gaps-and-requests.md)）。
+V0.1 建立 E01–E20 共 20 条一手可核验证据；V0.1.1 盘点 WorkBuddy 自身历史视频制作会话后新增 E21–E25；V0.2.1 核验 V0.4.2 验收与生产发布后新增 E26–E29。历史对话与润思实操仍列一手待补（见 [对话摘录占位](conversation-excerpts.md) 与 [缺口清单](../03-assets/gaps-and-requests.md)）。
 
 | 编号 | 证据名称 | 类型 | 位置 / 链接 | 级别 | 对应版本或日期 | 支撑的事实 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -29,6 +29,10 @@ V0.1 建立 E01–E20 共 20 条一手可核验证据；V0.1.1 盘点 WorkBuddy 
 | E23 | 宣传片素材清单与许可 | 文档 / 素材 | `galaxy-mall-promo/ASSETS.md`、`audio_request.json`、`assets/sfx/CREDITS.md` | 一手可核验 | 同上 | 20 段真实录屏、12 句 Edge 晓晓旁白、MusicGen BGM（CC-BY-NC 4.0）、Pixabay 音效、Noto Sans SC OFL 1.1 |
 | E24 | 宣传片制作失败与修正记录 | 文档 / 日志 | `galaxy-mall-promo/README.md`「制作中遇到的问题与取舍」、`.hf-check.log`、`.hf-render.log` | 一手可核验 | 同上 | Skill 安装路径、字体本地化、MusicGen/torch oneDNN、旁白音色替换、Chrome 沙箱绕行 |
 | E25 | 宣传片逐帧复核与验收结果 | 文档 / 抽帧 | `galaxy-mall-promo/REVIEW.md`、`review-frames/`、`captures/review/` | 一手可核验 | 同上 | `lint` 0 error；-15.7 LUFS / -1.0 dBFS；16 QA 帧通过；修复后完整 `check` 因沙箱 broker 故障未复跑 |
+| E26 | V0.4.2 生产发布回执与 PR #5 发布段 | 文档 / PR | 本机 `output/银河Mall V0.4.2 生产发布回执.md`；https://github.com/xrundaLab/dq-toolkit/pull/5 | 一手可核验 | 2026-12-23 20:19:22（北京时间） | 生产锁定 `7f4c03b`、Coolify 滚动切换、`/data` 复用与切换前备份、7 项自动化与健康检查、版本/登录/项目/钱包/历史订单/Skill 冒烟均通过 |
+| E27 | V0.4.2 本地验收与最终整改复验 | 文档 / 截图 | 本机 `output/银河Mall V0.4.2 本地验收.md`、`银河Mall V0.4.2 最终整改复验.md`、`output/playwright/整改/*.png` | 一手可核验 | 2026-12-23 16:03 / 17:48 | #16 宣传资料、#13 广告首批、#11 商报；8 项整改、5 项定向测试；旧库升级、支付幂等、备份恢复；A08 与 A21 逐图对应关系 |
+| E28 | V0.4.2 提交链与分支后续改动 | Git 历史 | `7f4c03b`（Release V0.4.2）→ `4d4f9ce` / `008be7b`（PR #23，Issue #22） | 一手可核验 | 2026-12-23 20:14 ～ 20:34 | 生产锁定 `7f4c03b`；PR #23「集市总资产 / 空屏欢迎入驻」已合入分支但 Issue #22 仍 open、尚未部署，不得写成已上线 |
+| E29 | V0.4.2 干净版本实机采集与录屏 | 采集工程 | `/Users/dq/WorkBuddy/spaces/2026_12_23_15-58-14/v042-capture/`（`tools/seed.mjs`、`tools/capture.mjs`、`shots/`、`clips/`） | 一手可核验 | 2026-12-23 20:44 | 从 `7f4c03b` 导出干净源码 + 独立临时演示数据，经真实 HTTP API 与 Playwright 采集 A22 11 张截图、A23 3 段录屏；未触碰生产数据与产品代码 |
 
 ## 一手待补证据（登记占位，不编号入事实表）
 
@@ -39,4 +43,4 @@ V0.1 建立 E01–E20 共 20 条一手可核验证据；V0.1.1 盘点 WorkBuddy 
 | P-C03 | 分享策划对话摘录 | 待补充 | G03 / ChatGPT |
 | P-C04 | 润思双 Skill 协作制作网页实操记录 | 待补充 | G04 / 润思 Agent |
 | P-C05 | 60 秒宣传片制作原始提示词与真实反馈 | **已核实并摘录**（见 [对话摘录](conversation-excerpts.md)、[视频制作核验](workbuddy-video-production.md)） | H01 / WorkBuddy |
-| P-O01 | 部署/验收/运营操作截图与录屏 | 待补充 | G05、G07 / Codex、DQ |
+| P-O01 | 部署/验收/运营操作截图与录屏 | **已部分覆盖**（E26/E27 生产回执与验收文档、A21/A22/A23 复验及实机画面；Coolify 控制台脱敏截图仍待补） | G07 / Codex、DQ |

@@ -17,6 +17,18 @@
 - **对应衍生输出**：<视频/网页/PPT 名称与版本，若无写「无」>
 ```
 
+## V0.2.1（V0.4.2 新版成果与制作稿补齐）｜2026-12-23
+
+- **基线产品版本 / commit**：**当前线上 V0.4.2 / `7f4c03b`**（2026-12-23 20:19:22 Coolify 发布，E26）；历史素材 `6f09184`；分支后续 `008be7b`（PR #23 / Issue #22）尚未部署；文档分支 PR #20
+- **本版目标**：核验 V0.4.2 验收与发布事实，补采新版截图与录屏，将视频与网页制作稿成果层切换至新版，历史过程与 60 秒宣传片保持不动
+- **新增 / 更新**：
+  - `05-production/web-draft-v0.2.md`：同源八章网页制作稿，V0.4.2 成果层、A22/A21/A23 适配、润思双 Skill 分工与 `[待补：G04]` 占位
+  - `05-production/shared-script-v0.2.md`、`voiceover-v0.2.md`、`storyboard-v0.2.md`、`asset-requirement-matrix.md`：成果层由 `[待补：V-NEW]` 切换至 V0.4.2；S05 新旧对比分屏填实（左 `6f09184` / 右 `7f4c03b`）；N03/N04/N15/N17 与对应屏幕文字更新
+  - `01-story/timeline.md`、`README.md`、`decisions.md`：补录 V0.4.2 验收与发布、D10、F10–F11；`03-assets/asset-registry.md` 与 `gaps-and-requests.md` 登记 A21–A24 与缺口状态；`04-evidence/evidence-index.md` 新增 E26–E29；`06-outputs/version-matrix.md` 补录 V0.4.2 与 V0.2.1
+- **证据与素材变化**：E26–E29；A21–A24；A13/A14 历史素材保留
+- **待补充 / 已知缺口**：G01–G04、G06（7 秒导览源文件）、G07（Coolify 控制台脱敏截图与真实运营反馈）、G10；详见 [缺口清单](03-assets/gaps-and-requests.md)
+- **对应衍生输出**：V0.2 内部分享视频与同源案例网页制作稿（已完成，成品待渲染/实施）
+
 ## V0.2（内容制作稿）｜2026-12-23
 
 - **基线产品版本 / commit**：已核实基线线上 V0.4.1 / `1d93d4b`；**成果展示优先采用今日实际验收的新版本（`[待补：V-NEW]`）**；历史素材采集基线 `6f09184`；文档分支 `docs/galaxy-mall-case-study-v0.1`（PR #20）
