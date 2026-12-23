@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn,execFile} from 'node:child_process'
 import {once} from 'node:events'
+import {createInterface} from 'node:readline'
 import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {promisify} from 'node:util'
@@ -90,11 +91,14 @@ test('16 间铺、289 条路径和主要页面可生成',()=>{
 test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=>{
  const folder=mkdtempSync(join(tmpdir(),'galaxytest-')),port=20000+Math.floor(Math.random()*17000)
  const origin='http://127.0.0.1:'+port,admin='admin@example.test'
- const env={...process.env,DATA_DIR:folder,HOST:'127.0.0.1',TEAM_KEY:'',PORT:String(port),APP_ORIGIN:origin,ADMIN_EMAIL:admin}
+ const env={...process.env,DATA_DIR:folder,HOST:'127.0.0.1',TEAM_KEY:'obsolete-test-setting',PORT:String(port),APP_ORIGIN:origin,ADMIN_EMAIL:admin}
  let service
  async function boot(){
   service=spawn(process.execPath,['server.js'],{env,stdio:['ignore','pipe','inherit']})
-  await Promise.race([once(service.stdout,'data'),once(service,'exit').then(()=>{throw Error('服务未启动')})])
+  for await (const line of createInterface({input:service.stdout})){
+   if(line.startsWith('银河Mall · '))return
+  }
+  throw Error('服务未启动')
  }
  async function stop(){if(service?.exitCode===null&&service.signalCode===null){service.kill();await once(service,'exit')}}
  t.after(async()=>{await stop();rmSync(folder,{recursive:true,force:true})})
@@ -147,9 +151,37 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
  await D('action',{...pr,key:key(),op:'support',stage:0,v:5},403)
  const b=await buyer('state');assert.equal(b.self.coins,95)
  assert.equal(b.log.filter(x=>x.title==='支持作品').length,1)
+ const beforeEdit=(await owner('state')).projects[0]
+ await buyer('action',{...base,...pr,save:true,key:key()},403)
+ await owner('action',{...base,...pr,s:0,url:'https://example.org/new',save:true,desc:'资料修订',key:key()})
+ const afterEdit=(await owner('state')).projects[0]
+ assert.equal(afterEdit.version,beforeEdit.version)
+ assert.deepEqual(afterEdit.history,beforeEdit.history)
+ assert.deepEqual(afterEdit.reviews,beforeEdit.reviews)
+ assert.deepEqual(afterEdit.terms.member,beforeEdit.terms.member)
+ assert.equal(afterEdit.funds,beforeEdit.funds)
+ await owner('action',{...base,...pr,save:true,key:key()},409)
+ const ownerState=await owner('state'),shop=ownerState.people.find(u=>u.id===ownerState.pid).shop
+ await owner('action',{op:'profile',name:'新昵称',avatar:2,key:key()})
+ await owner('action',{op:'edit',name:shop.name,tag:shop.tag,mark:3,key:key()})
+ const updated=(await buyer('state')).people.find(u=>u.id===ownerState.pid)
+ assert.equal(updated.name,'新昵称')
+ assert.equal(updated.avatar,2)
+ assert.equal(updated.shop.mark,3)
+ await B('grant',{op:'ledger'},403)
+ const ledger=(await A('grant',{op:'ledger'})).token
+ const ops=client(ledger)
+ assert((await cli(ledger,'ledger')).entries.some(x=>x.title==='支持作品'))
+ await ops('state',undefined,403)
+ await ops('action',{op:'profile',key:key(),name:'不应写入',avatar:1},403)
+ assert((await buyer('state')).log.every(x=>[x.from,x.to].some(a=>['人','店','待结'].some(k=>a===k+':'+b.pid))))
  const grant=(await owner('grant',{op:'publish'})).token
  const file=join(folder,'test.json')
  const doc=await cli(grant,'draft','.')
+ const demo='https://kikisunny-galaxy.labs.xrunda.com/#live/home/0/0'
+ assert.equal((await cli(grant,'draft','--text','内部工具','--demo',demo)).项目阶段,'可体验')
+ assert.equal((await cli(grant,'draft','https://example.org/project')).项目阶段,'制作中')
+ assert.equal(doc.Demo地址,demo)
  writeFileSync(file,JSON.stringify({...doc,项目名称:'测试工具',目标用户:'同事',核心能力:['搜索'],一句话广告词:'找得到'}))
  assert((await cli(grant,'publish',file,'--key',key()))['尚未提交'])
  assert.equal((await cli(grant,'publish',file,'--key',key(),'--commit')).p,2)

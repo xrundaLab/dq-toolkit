@@ -8,7 +8,7 @@ import {game,start,newUser,week,day,check,str} from './game.js'
 const env=process.env,port=+(env.PORT||3000),host=env.HOST||'127.0.0.1',folder=env.DATA_DIR||'./data'
 const local=['127.0.0.1','localhost'].includes(host)
 const origin=env.APP_ORIGIN||'http://127.0.0.1:'+port
-if(!local&&(!origin.startsWith('https://')||!(env.TEAM_KEY?.length>=16)))throw Error('请配置 HTTPS APP_ORIGIN 及至少 16 位 TEAM_KEY')
+if(!local&&!origin.startsWith('https://'))throw Error('请配置 HTTPS APP_ORIGIN')
 if(new URL(origin).origin!==origin)throw Error('APP_ORIGIN 请勿带路径或尾斜线')
 process.umask(0o077)
 mkdirSync(folder,{recursive:true})
@@ -75,6 +75,12 @@ function send(res,data,code=200,type='application/json'){
  res.writeHead(code,{'Content-Type':type});res.end(type==='application/json'?encode(data):data)
 }
 const assets={'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/art.js':['art.js','text/javascript'],'/ui.css':['ui.css','text/css'],'/galaxy-mall.zip':['galaxy-mall.zip','application/zip']}
+for(const [kind,count] of [['avatars',6],['shops',4]]){
+ for(let i=0;i<count;i++){
+  const file='assets/'+kind+'/'+i+'.png'
+  assets['/'+file]=[file,'image/png']
+ }
+}
 for(let i=0;i<6;i++)assets['/'+i+'.webp']=[i+'.webp','image/webp']
 const limits=new Map()
 function rate(key,max){
@@ -93,7 +99,8 @@ function records(uid){
  const a='人:'+uid,b='店:'+uid,c='待结:'+uid
  return all('select * from ledger where src in (?,?,?) or dest in (?,?,?) order by id desc',a,b,c,a,b,c).map(x=>({...JSON.parse(x.details),order:x.ref,id:x.id}))
 }
-function scope(d,uid,g){
+function scope(d,uid,g,isAdmin){
+ if(g.op==='ledger'){check(isAdmin,'仅管理员可授权运营流水',403);return {op:'ledger'}}
  check(['read','publish','support','feedback'].includes(g.op),'无效委托')
  const p=d.projects.find(p=>p.id===g.p)
  if(g.op==='read')return {op:'read'}
@@ -128,14 +135,14 @@ async function handler(req,res){
   try{a=JSON.parse(Buffer.concat(chunks).toString())}catch{check(false,'JSON 格式错误')}
   check(a&&typeof a==='object'&&!Array.isArray(a))
  }
- if(path==='/api/config'&&get)return send(res,{gate:!!env.TEAM_KEY})
+ if(path==='/api/config'&&get)return send(res,{gate:false})
  if(path==='/api/login'&&!get&&!bearer){
   rate('logins',90)
   const email=str(a.email,160).toLowerCase(),pw=str(a.password,180)
   rate('login:'+email,12)
   const acct=one('select * from account where email=? and enabled=1',email)
   const valid=acct?.secret?equal(await secret(pw,acct.secret.split(':')[0]),acct.secret):equal(pw,email)
-  check(acct&&valid&&(!env.TEAM_KEY||equal(String(a.team||''),env.TEAM_KEY)),'账号、密码或团队口令有误',401)
+  check(acct&&valid,'账号或密码有误',401)
   check(one('select id from account where id=? and enabled=1 and secret is ?',acct.id,acct.secret),'账号已变更',401)
   cookie(res,issue(acct.id));return send(res,{reset:!acct.secret})
  }
@@ -143,6 +150,15 @@ async function handler(req,res){
  const t=lookup(hash)
  check(t&&!!t.grantData===!!bearer,'请重新登录',401)
  const uid=t.uid,isAdmin=!bearer&&t.email===admin,g=bearer?JSON.parse(t.grantData):null
+ if(g?.op==='ledger'){
+  check(t.email===admin&&get&&path==='/api/ledger','仅可读取运营流水',403)
+  const q=new URL(req.url,origin).searchParams
+  const before=Number(q.get('before')??Number.MAX_SAFE_INTEGER)
+  check(Number.isSafeInteger(before)&&before>0,'无效流水游标')
+  const rows=all('select * from ledger where id < ? order by id desc limit 101',before)
+  const entries=rows.slice(0,100).map(x=>({...JSON.parse(x.details),order:x.ref,id:x.id}))
+  return send(res,{entries,next:rows.length>100?entries.at(-1).id:null})
+ }
  if(!bearer&&!get&&path==='/api/logout'){run('delete from token where hash=?',hash);cookie(res,'');return send(res,{})}
  if(!bearer&&!get&&path==='/api/password'){
   rate('change:'+uid,8)
@@ -173,7 +189,7 @@ async function handler(req,res){
   check(!get,'没有此接口',404)
   if(!bearer&&path==='/api/grant'){
    rate('grants:'+uid,20)
-   const grant=scope(d,uid,a);return {token:issue(uid,grant),grant}
+   const grant=scope(d,uid,a,isAdmin);return {token:issue(uid,grant),grant}
   }
   if(!bearer&&path==='/api/revoke'){
    run('delete from token where uid=? and rowid=? and grantData is not null',uid,+a.id);return {}

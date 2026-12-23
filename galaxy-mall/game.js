@@ -128,13 +128,28 @@ export function game(d,uid,now,log,agent=false){
   }
   return out
  }
+ function markReady(obj,fields){
+   if(fields.s===0){
+    if(['制作中','待验收'].includes(obj.phase)){obj.phase='待验收';obj.votes=[]}
+    if(!obj.ready){me.xp+=30;obj.ready=true}
+    if(!me.ready){me.ready=true;bank(me,3000,'首件可体验补贴',obj)}
+   }
+ }
  function write(op,a,ref){
   const p=project(+a.p),boss=p&&p.owner===uid
   const record={by:uid,time:now,agent,rev:p?.rev}
+  if(op==='profile'){
+   const avatar=Number(a.avatar)
+   check(Number.isInteger(avatar)&&avatar>=0&&avatar<6,'请选择头像')
+   me.name=str(a.name,18);me.avatar=avatar
+   return {profile:uid}
+  }
   if(op==='rent'||op==='edit'){
    let pos=op==='edit'?me.shop?.pos:Number(a.pos)
    check(prices[pos]&&(op==='edit'||(!me.shop&&!d.people.some(x=>x.shop?.pos===pos))),'铺位已占用或无效，请刷新地图',409)
-   me.shop={pos,name:str(a.name,12),tag:str(a.tag,42)}
+   const mark=a.mark==null?me.shop?.mark:Number(a.mark)
+   check(mark==null||Number.isInteger(mark)&&mark>=0&&mark<4,'请选择店铺标识')
+   me.shop={pos,name:str(a.name,12),tag:str(a.tag,42),mark}
    if(op==='rent'){me.xp+=20;bank(me,5000,'开店补贴')}
    return {shop:pos}
   }
@@ -152,6 +167,18 @@ export function game(d,uid,now,log,agent=false){
    let obj=p
    if(a.p!=null){
     check(boss,'仅主创可更新',403);check(!d.projects.some(q=>q!==p&&q.owner===uid&&q.name===fields.name),'店内已有同名作品');check(a.rev===p.rev,'版本已变化，请先刷新',409)
+    if(a.editRev!=null)check(a.editRev===(p.editRev??0),'资料已变更，请刷新',409)
+    if(a.save===true){
+     check(!agent,'请在网页保存资料',403)
+     check(fields.version===p.version,'保存资料需沿用当前版本')
+     check((a.editRev??0)===(p.editRev??0),'资料已变更，请刷新',409)
+     check((fields.s===2)===(p.s===2)&&(!['募集中','待验收','已交付','已终止'].includes(p.phase)||fields.s===p.s),'不能用资料编辑变更众筹流程')
+     if(p.s===2)check(fields.target===p.target&&fields.promise===p.promise,'众筹内容不可修改')
+     if(fields.url!==p.url) p.visits=[]
+     Object.assign(p,fields);p.editRev=(p.editRev??0)+1
+     markReady(p,fields)
+     return {p:p.id,version:p.version,rev:p.rev}
+    }
     check(!p.history.some(h=>h.version===fields.version),'请使用新的版本号')
     check(p.phase!=='募集中'&&p.phase!=='已终止'&&fields.s!==2,'众筹期间不能改约或重复发起')
     if(p.phase==='待验收'||p.phase==='已交付')check(fields.s===0,'请保留交付链接')
@@ -162,11 +189,7 @@ export function game(d,uid,now,log,agent=false){
     d.projects.push(obj)
    }
    Object.assign(obj,fields);obj.rev++;obj.visits=[];obj.history.unshift({...fields,agent,time:now})
-   if(fields.s===0){
-    if(['制作中','待验收'].includes(obj.phase)){obj.phase='待验收';obj.votes=[]}
-    if(!obj.ready){me.xp+=30;obj.ready=true}
-    if(!me.ready){me.ready=true;bank(me,3000,'首件可体验补贴',obj)}
-   }
+   markReady(obj,fields)
    return {p:obj.id,version:fields.version,rev:obj.rev}
   }
   check(p,'没有这个项目',404)
@@ -257,7 +280,7 @@ export function game(d,uid,now,log,agent=false){
   return {p:p.id,rev:p.rev}
  }
  function view(){
-  const people=d.people.map(u=>({id:u.id,name:u.name,shop:u.shop,face:u.face,wear:u.wear,xp:u.xp,cash:u.cash/100}))
+  const people=d.people.map(u=>({id:u.id,name:u.name,shop:u.shop,face:u.face,avatar:u.avatar,wear:u.wear,xp:u.xp,cash:u.cash/100}))
   const projects=d.projects.map(p=>({...p,terms:terms(p),leads:agent?[]:p.leads.filter(x=>x.by===uid||p.owner===uid)}))
   return {people,projects,orders:d.orders,rev:d.rev,pid:uid,week:w,next:monday(w+1),fund:d.fund/100,rules,ruleVersion,issued:d.issued,invest:d.invest.filter(x=>x.by===uid),pending:d.pending.filter(x=>x.id===uid),self:{coins:amount(me)/100,owns:me.owns,tasks:me.tasks,refunds:me.refunds}}
  }

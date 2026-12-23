@@ -1,23 +1,24 @@
 import {createHash} from 'node:crypto'
 import {mkdirSync,readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs'
+const bundled=process.env.GALAXY_BUNDLED_ASSETS!=='0'
 const folder=(process.env.DATA_DIR||'./data')+'/static'
-const pins=[["0.webp", "b5bb294c9e470b297295ab2a34aefa33c80e893277a78087aacbfe4adf05d36a", 502434], ["1.webp", "f2db1d47d828dac6c84cc6e93a4041c82dfbba7b5de13d0cb88a0024167dd6ea", 564948], ["2.webp", "16fdddff29c788466bc3e2f2a0630883d58b4160cef0a53e4819f8cc78ea9c82", 669496], ["3.webp", "8a81df02ca31a282ca5222041fb429344f5f8b87d451bd4c02c96741205a10d6", 652238], ["4.webp", "7f35374862c5e71250b4e75c7fc89d38488ee8bbf50e01fb98c04881ed9de5da", 635686], ["5.webp", "ca5b90a846f7aa7308c1d4a7cc97a1ac36d7ad5e2b1125ada2d6194663b985e0", 913878], ["app.js", "d00053668e5415759d1c35065e7142ce4f49eedd02b8857a753d1051b6d47d5a", 64667], ["art.js", "629a6c73611d1e9a5d24a0bc5056bf9eb9c72e14d33c8844511dfa7cbd5267d8", 20237], ["galaxy-mall.zip", "b3ace80b2e76b974497a2b8a2421b53e3c77185e65d730f2227b1c505b2ae888", 6116], ["index.html", "609465a6638121e03b54d428819e4944596838cdc232a56e4f638f78026fd65a", 420], ["ui.css", "ef67c8b1add98c45d1c89a55c2e8cfbcc5d2327d8a96c9a383c0c95ff38eeff3", 43793]]
+const pins=[["0.webp", "b5bb294c9e470b297295ab2a34aefa33c80e893277a78087aacbfe4adf05d36a", 502434], ["1.webp", "f2db1d47d828dac6c84cc6e93a4041c82dfbba7b5de13d0cb88a0024167dd6ea", 564948], ["2.webp", "16fdddff29c788466bc3e2f2a0630883d58b4160cef0a53e4819f8cc78ea9c82", 669496], ["3.webp", "8a81df02ca31a282ca5222041fb429344f5f8b87d451bd4c02c96741205a10d6", 652238], ["4.webp", "7f35374862c5e71250b4e75c7fc89d38488ee8bbf50e01fb98c04881ed9de5da", 635686], ["5.webp", "ca5b90a846f7aa7308c1d4a7cc97a1ac36d7ad5e2b1125ada2d6194663b985e0", 913878], ["app.js", "a881b88c0c2ba264c0c5863dc1cd988d7f465e67d32d6b9902207ea9ee9c33e1", 67282], ["art.js", "629a6c73611d1e9a5d24a0bc5056bf9eb9c72e14d33c8844511dfa7cbd5267d8", 20237], ["galaxy-mall.zip", "c65b1c72acd08784a84c1dfff6d3517b94621044680aeff11d81e3106b66a0c9", 6517], ["index.html", "609465a6638121e03b54d428819e4944596838cdc232a56e4f638f78026fd65a", 420], ["ui.css", "3266927246f7e7f0e026bf13debac4c5d44bf9c862431996ce75bf3803bb2a0a", 44972], ["assets/avatars/0.png", "80b4b084791f0f0f982d6be351f026d7d59884a2ca2deda623c70418c4b115d6", 49823], ["assets/avatars/1.png", "7e2c36365513611c71b1a513924e5a32a4eaaf45f95aed85a0c8f79272206464", 54972], ["assets/avatars/2.png", "0b42c1f54f72d5cf3acff35e38b36236079af5aa208a8bd72c838254717efb63", 58491], ["assets/avatars/3.png", "3779acf0dd65630aa3c8df4ddd2b8567b6f99d8439410f0985e734103c0a6840", 59668], ["assets/avatars/4.png", "801861870423858de35227e16065c6ab23ec1503507e837d938a7d6beb9070d3", 59977], ["assets/avatars/5.png", "72b6d03a94f6b5860a0b9992d78c9c1df7f1892d58b2dacacedde72b68e822c0", 70846], ["assets/shops/0.png", "8a24551a3673e1a606261b24223c68b7c0988de8e8c178b131f24066b0ecd171", 50143], ["assets/shops/1.png", "2747e540e58fa8aa5f550542793948474ff9d6d7131b0be4c66e1820c2bcd466", 46174], ["assets/shops/2.png", "bd0e1f953906d64c9bf3cf86caff0ef1895896e859d719d6d9751ec34adaab9d", 46164], ["assets/shops/3.png", "8db8e6a26ed6b9c78bbcef74640282ff71b3f29f4862769d8e02d153d6c57e5a", 48734]]
 const hash=b=>createHash('sha256').update(b).digest('hex')
-mkdirSync(folder,{recursive:true})
+if(!bundled)mkdirSync(folder,{recursive:true})
 const locationOf=i=>folder+'/'+pins[i][1]
-const missing=new Set(pins.map((p,i)=>i).filter(i=>!existsSync(locationOf(i))||hash(readFileSync(locationOf(i)))!==pins[i][1]))
+const missing=new Set(pins.map((p,i)=>i).filter(i=>!bundled&&(!existsSync(locationOf(i))||hash(readFileSync(locationOf(i)))!==pins[i][1])))
 console.log('Verified static files:',pins.length-missing.size,'of',pins.length)
 export function fileAsset(name){
  const i=pins.findIndex(p=>p[0]===name)
- return i<0?new URL('web/'+name,import.meta.url):locationOf(i)
+ return bundled||i<0?new URL('web/'+name,import.meta.url):locationOf(i)
 }
-const client=async ()=>{
+const client=async count=>{
  const out=document.querySelector('output'),box=document.querySelector('textarea'),btn=document.querySelector('button')
  btn.onclick=async()=>{
   btn.disabled=true
   try{
    const parts=box.value.trim().split('.')
-   if(parts.length!==11)throw Error('文件数不匹配')
+   if(parts.length!==count)throw Error('文件数不匹配')
    for(let i=0;i<parts.length;i++){
     out.textContent='校验 '+(i+1)+' / '+parts.length
     const r=await fetch('/init-static/'+i,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:Uint8Array.from(atob(parts[i]),c=>c.charCodeAt(0))})
@@ -29,7 +30,7 @@ const client=async ()=>{
 }
 export async function init(req,res,path,send,origin){
  const respond=(s,c=200,m='text/plain; charset=utf-8')=>send(res,s,c,m)
- if(req.method==='GET'&&path==='/init-static.js')return respond('('+client.toString()+')()',200,'text/javascript; charset=utf-8')
+ if(req.method==='GET'&&path==='/init-static.js')return respond('('+client.toString()+')('+pins.length+')',200,'text/javascript; charset=utf-8')
  if(req.method==='GET'&&path==='/')return respond('<!doctype html><meta charset=utf-8><title>银河Mall · 开街准备</title><style>body{max-width:650px;margin:10vh auto;color:#36275b;font-family:sans-serif;background:#fff9ef}textarea{width:95%;padding:8px;height:150px;overflow-wrap:anywhere} button{display:block;margin:16px 0;background:#6748ce;color:white;padding:10px;border-radius:8px}</style><h1>银河Mall · 开街准备</h1><p>仅接收此版本预先登记的静态资源。完整校验后关闭此页。</p><label>静态资源包<textarea spellcheck=false></textarea></label><button>校验并载入资源</button><output>尚有 '+missing.size+' 个文件</output><script defer src=/init-static.js></script>',200,'text/html; charset=utf-8')
  const m=path.match(/^\/init-static\/(\d+)$/)
  if(!m||req.headers.origin!==origin||req.method!=='POST'||req.headers['content-type']!=='application/octet-stream')return respond('Preparing',503)

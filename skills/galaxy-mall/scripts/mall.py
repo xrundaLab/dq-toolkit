@@ -34,6 +34,40 @@ def draft(root):
             "Demo地址":"", "仓库地址":"", "开发工具":[], "使用模型":[], "开发耗时分钟":None, "更新说明":""}
 
 
+def draft_input(source=None, info=None, demo=None):
+    def web_url(value):
+        url = parse.urlsplit(value)
+        return url.scheme in ('http', 'https') and url.hostname and not url.username and not url.password
+
+    if source and not web_url(source):
+        doc = draft(source)
+        readme = Path(source) / 'README.md'
+        content = readme.read_text(encoding='utf-8-sig') if readme.is_file() and not readme.is_symlink() and readme.stat().st_size <= 512000 else ''
+    else:
+        doc = draft_empty()
+        content = info or ''
+        title = next((line.strip().lstrip('#').strip() for line in content.splitlines() if line.strip()), '')
+        doc['项目名称'] = (title or (parse.urlsplit(source).hostname if source else '') or '待命名项目')[:26]
+        if source:
+            doc['项目资料链接'] = source
+        if info:
+            doc['核心能力'] = [info.strip()[:240]]
+    labeled = re.search(r'(?im)^\s*(?:[-*]\s*)?(?:Demo(?:\s*地址)?|体验地址)\s*[:：]\s*<?(https?://[^\s<>]+)', content)
+    url = demo or (labeled.group(1).rstrip('。，；') if labeled else '')
+    if url:
+        if not web_url(url):
+            raise ValueError('Demo 地址必须是有效的 HTTP 或 HTTPS 链接')
+        doc.update({'Demo地址': url, '项目阶段': '可体验'})
+    return doc
+
+
+def draft_empty():
+    return {'格式版本': '1.0', '项目编号': None, '项目名称': '', '当前版本': '0.1',
+            '项目分类': '效率工具', '项目阶段': '制作中', '目标用户': '',
+            '核心能力': [], '一句话广告词': '', 'Demo地址': '', '仓库地址': '',
+            '开发工具': [], '使用模型': [], '更新说明': ''}
+
+
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         raise ValueError("拒绝转发凭证，请检查服务地址")
@@ -72,7 +106,12 @@ def package(doc):
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="op",required=True)
-    sub.add_parser("draft").add_argument("folder")
+    draft_parser = sub.add_parser("draft")
+    draft_parser.add_argument("source", nargs="?")
+    draft_parser.add_argument("--text")
+    draft_parser.add_argument("--demo")
+    ledger = sub.add_parser("ledger")
+    ledger.add_argument("--before", type=int)
     sub.add_parser("rules")
     sub.add_parser("list").add_argument("query",nargs="?",default="")
     sub.add_parser("show").add_argument("id",type=int)
@@ -91,7 +130,11 @@ def main():
             cmd.add_argument("--machine",action="store_true")
     a = parser.parse_args()
     if a.op=="draft":
-        return show(draft(a.folder))
+        if not (a.source or a.text or a.demo):
+            parser.error("请提供项目目录、链接或 --text 介绍")
+        return show(draft_input(a.source, a.text, a.demo))
+    if a.op == "ledger":
+        return show(api("ledger" + ("?before=" + str(a.before) if a.before is not None else "")))
     if a.op=="rules":
         return show(api("rules"))
     state = api("state")

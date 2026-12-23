@@ -6,7 +6,7 @@ function pix(n,size=26){
  const a=sprites[n].split('\n')
  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+a[0].length+' '+a.length+'" shape-rendering="crispEdges" aria-hidden="true">'+Object.keys(colors).map(k=>'<path fill="'+colors[k]+'" d="'+a.map((row,y)=>[...row].map((v,x)=>v===k?'M'+x+' '+y+'h1v1h-1z':'').join('')).join('')+'"/>').join('')+'</svg>'
 }
-const coin=(v='',w=21)=>pix(6,w)+v,btn=(act,label,cls='secondary',ar='',attr='')=>'<button type="button" class="'+cls+'" data-act="'+act+'" '+(ar?'aria-label="'+esc(ar)+'" ':'')+attr+'>'+label+'</button>',badge=(l,k=1)=>'<span class="badge b'+k+'">'+esc(l)+'</span>',sp='<span class="spacer"></span>',row=(s,c='')=>'<div class="row '+c+'">'+s+'</div>',hint=s=>'<div class="hint">'+s+'</div>',panel=(t,s,c='')=>'<section class="panel '+c+'">'+(t?'<h2>'+t+'</h2>':'')+s+'</section>',field=(l,n,v='',ph='',ex='')=>'<label>'+l+'<input name="'+n+'" value="'+esc(v)+'" placeholder="'+esc(ph)+'" '+ex+'></label>',area=(l,n,v='',ph='',ex='')=>'<label>'+l+'<textarea rows="3" name="'+n+'" placeholder="'+esc(ph)+'" '+ex+'>'+esc(v)+'</textarea></label>',select=(l,n,o,v)=>'<label>'+l+'<select name="'+n+'">'+o.map(([x,t])=>'<option value="'+esc(x)+'" '+(x==v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>',submit=(l,c='purple')=>'<button class="'+c+'" type="submit">'+l+'</button>',form=(act,s)=>'<form data-form="'+act+'">'+s+'<div class="error" role="alert"></div></form>',title=(i,t,extra='')=>'<div class="headline"><h1>'+icon(i,27)+t+'</h1>'+sp+extra+'</div>',empty=(t,b='')=>'<div class="empty">'+pix(9,50)+'<h3>'+t+'</h3>'+b+'</div>'
+const coin=(v='',w=21)=>pix(6,w)+(typeof v==='number'?Math.round(v):v),btn=(act,label,cls='secondary',ar='',attr='')=>'<button type="button" class="'+cls+'" data-act="'+act+'" '+(ar?'aria-label="'+esc(ar)+'" ':'')+attr+'>'+label+'</button>',badge=(l,k=1)=>'<span class="badge b'+k+'">'+esc(l)+'</span>',sp='<span class="spacer"></span>',row=(s,c='')=>'<div class="row '+c+'">'+s+'</div>',hint=s=>'<div class="hint">'+s+'</div>',panel=(t,s,c='')=>'<section class="panel '+c+'">'+(t?'<h2>'+t+'</h2>':'')+s+'</section>',field=(l,n,v='',ph='',ex='')=>'<label>'+l+'<input name="'+n+'" value="'+esc(v)+'" placeholder="'+esc(ph)+'" '+ex+'></label>',area=(l,n,v='',ph='',ex='')=>'<label>'+l+'<textarea rows="3" name="'+n+'" placeholder="'+esc(ph)+'" '+ex+'>'+esc(v)+'</textarea></label>',select=(l,n,o,v)=>'<label>'+l+'<select name="'+n+'">'+o.map(([x,t])=>'<option value="'+esc(x)+'" '+(x==v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>',submit=(l,c='purple')=>'<button class="'+c+'" type="submit">'+l+'</button>',form=(act,s)=>'<form data-form="'+act+'">'+s+'<div class="error" role="alert"></div></form>',title=(i,t,extra='')=>'<div class="headline"><h1>'+icon(i,27)+t+'</h1>'+sp+extra+'</div>',empty=(t,b='')=>'<div class="empty">'+pix(9,50)+'<h3>'+t+'</h3>'+b+'</div>'
 const streets=['星光大道','月亮街','糖果街','森林小径'],rents=[3,0,5,3,2,3,0,2,0,2,3,2,1,2,1,0],npc={1:['银河银行','bank',6,'行长 · 金宝'],6:['银河报社','news',2,'主编 · 小月'],8:['银河广告公司','ad',3,'经理 · 桃子'],15:['银河装修城','decor',4,'设计师 · 芽芽']}
 const stages=['可体验','制作中','灵感众筹'],cats=['效率工具','创意设计','内容创作','趣味游戏'],themes=['#ffe2ec','#ddd5ff','#bff4eb','#fff0b6','#d6eaff','#ffd9cd','#ffdc82','#eddfff','#d9f6ff','#faf0d5'],decos=[['窗台盆栽',10,'Flower2'],['星星灯串',20,'Sparkles'],['霓虹招牌',30,'Store']],ads=[['银河广告屏',20,24],['广场旺铺',50,48]]
 const addr=n=>streets[Math.floor(n/4)]+' '+String(n%4+1).padStart(2,'0')+' 号',local='galaxy_live_',read=k=>{try{return JSON.parse(localStorage.getItem(local+k))}catch{return null}},set=(k,v)=>{try{localStorage.setItem(local+k,JSON.stringify(v))}catch{volatile=true}}
@@ -40,9 +40,20 @@ function go(k,id=0,t=0){
  page=k;pid=+id;tab=+t;box.close();render();scrollTo(0,0);if(!restoring)syncPath(false);$('#app h1')?.focus({preventScroll:true})
 }
 const update=t=>{save();box.close();render();if(t)toast(t)}
+const assetIcon=(kind,i,w)=>'<img class="residentAsset" src="/assets/'+kind+'/'+i+'.png" width="'+w+'" height="'+w+'" alt="">'
+const avatar=(u,w)=>Number.isInteger(u.avatar)?assetIcon('avatars',u.avatar,w):pix(u.face,w)
+const avatarNames=['小电脑','宇航员','猫店长','机器人','程序员','设计师']
+const markNames=['工具工坊','创意工作室','内容书屋','游戏机厅']
+function imageChoices(label,name,kind,names,selected){
+ return '<fieldset class="imageChoices"><legend>'+esc(label)+'</legend><div class="imageChoiceGrid">'+
+  names.map((caption,i)=>'<label class="imageChoice"><input type="radio" name="'+name+'" value="'+i+'"'+(selected===i?' checked':'')+'><span>'+
+   assetIcon(kind,i,52)+'<span>'+esc(caption)+'</span></span></label>').join('')+'</div></fieldset>'
+}
+const pendingCents=()=>db.pending.reduce((sum,item)=>sum+item.n,0)
+const totalAssets=()=>Math.round((Math.round(me.coins*100)+Math.round(me.cash*100)+pendingCents())/100)
 function header(){
  let navs=[['home','Store','商业街'],['market','ShoppingBag','项目集市'],['my','House','我的店铺'],['news','Newspaper','银河商报'],['agent','Bot','助手']]
- return '<header><div class="wrap bar">'+btn('home',pix(7,43)+'银河Mall','logo','银河Mall 首页')+'<nav aria-label="主菜单">'+navs.map(([a,i,t])=>btn(a,icon(i,19)+t, (page===a||a==='my'&&['plots','shop','publish','ad','decor'].includes(page))?'selected':'')).join('')+'</nav>'+row(btn('bank',coin(me.coins,23)+'<span>银河币</span>','wallet','银河银行 · 可用 '+me.coins+' 银河币')+btn('profile',pix(me.face,29),'avatar',me.name+' · 居民证与登录'),'account')+'</div></header>'
+ return '<header><div class="wrap bar">'+btn('home',pix(7,43)+'银河Mall','logo','银河Mall 首页')+'<nav aria-label="主菜单">'+navs.map(([a,i,t])=>btn(a,icon(i,19)+t, (page===a||a==='my'&&['plots','shop','publish','ad','decor'].includes(page))?'selected':'')).join('')+'</nav>'+row(btn('bank',coin(me.coins,23)+'<span>银河币</span>','wallet','银河银行 · 可用 '+Math.round(me.coins)+' 银河币')+btn('profile',avatar(me,29),'avatar',me.name+' · 居民证与登录'),'account')+'</div></header>'
 }
 const art=[[3,0],[1,0],[2,0],[2,1]],posArt=[[3,0,0],[3,0,1],[3,0,2],[0,2],[1,0,0],[1,0,1],[3,1,1],[1,0,2],[2,0,0],[2,0,1],[2,0,2],[0,0],[3,1,2],[2,1,0],[2,1,1],[2,1,2]]
 function pic(k,idx,cl=''){
@@ -106,9 +117,9 @@ function world(){
  return '<main id="world" class="'+(night?'midnight':'')+'" aria-label="银河商业街互动地图"><h1 class="sr">银河商业街</h1><div class="mapstage" id="terrain">'+
  '<div class="sceneryMap"></div><div class="sparkles" aria-hidden="true">'+Array.from({length:19},(_,i)=>'<i class="shine" style="'+nodeStyle(30+i*88,i%2?((i*251)%125):((i*17)%50+870))+';animation-delay:-'+i*.37+'s"></i>').join('')+'</div>'+
  streets.map((s,i)=>'<section aria-label="'+s+'" class="district" id="hood'+i+'">'+streetSign(i)+[0,1,2,3].map(j=>facade(i*4+j)).join('')+'</section>').join('')+
- '<button data-act="plaza" id="fountain" aria-label="回到中央广场" title="回到中央广场"></button><div id="route" aria-hidden="true"></div>'+
+ '<button data-act="plaza" id="fountain" aria-label="回到中央广场" title="回到中央广场"><span class="plazaLabel">中央广场</span></button><div id="route" aria-hidden="true"></div>'+
  '<div id="walker" style="'+nodeStyle(...stand)+'"><div class="mePin"></div><div class="boots">'+toon()+'</div></div></div>'+
- '<div class="hudTop"><div class="idbar">'+btn('profile',pix(me.face,33),'idface','我的居民证 · '+me.name)+'<div><strong>'+esc(me.name)+'</strong><small>Lv.'+level(me)+' · '+(mode==='demo'?'演示街':'银河居民')+'</small></div>'+btn('bank',coin(me.coins,22),'cashBtn','银河银行 · 可用 '+me.coins+' 银河币')+'</div>'+
+ '<div class="hudTop"><div class="idbar">'+btn('profile',avatar(me,33),'idface','我的居民证 · '+me.name)+'<div><strong>'+esc(me.name)+'</strong><small>Lv.'+level(me)+' · '+(mode==='demo'?'演示街':'银河居民')+'</small></div>'+btn('bank','<span>总资产</span>'+coin(totalAssets(),22),'cashBtn','银河银行 · 总资产 '+totalAssets()+' 银河币')+'</div>'+
  '<div class="mapOps">'+btn('light',icon(night?'Sun':'Moon',20),'toolbtn',night?'切换日景':'切换夜景')+btn('sound',icon(sound?'Volume2':'VolumeX',20),'toolbtn',sound?'关闭音效':'开启音效')+btn('gamemenu',icon('LayoutGrid',20)+'<span>菜单</span>','toolbtn menuGame','银河菜单')+'</div></div>'+
  '<div class="hudTask">'+taskChip()+'</div>'+
  '<div id="mapBottom"><div class="keyhint"><kbd>↑ ↓ ← →</kbd> 走动　<kbd>E</kbd> 进店</div><div id="interact"></div>'+row(btn('maphelp',icon('CircleHelp',20),'toolbtn','操作说明')+btn('mapzoom',icon('Map',19)+'<span id="zoomName">街区</span>','toolbtn widebtn','全景与街区切换'),'zoomtools')+'</div>'+
@@ -131,7 +142,7 @@ function showMapInfo(n=at){
  let tag=n===16?'中央广场':(addr(n)+' · '+(empty?shopKinds[n]:shopLabel(n)))
  output.innerHTML=n===16?btn('streets',icon('MapPin',18)+'中央广场'+icon('ChevronDown',16),'interbtn','中央广场 · 选择街道'):btn('door:'+n,'<span>'+esc(tag)+'</span><b>'+target+'</b>','interbtn',targetName(n)+' · '+target)
  $('#mapLive').textContent=tag;$('#streetWord').textContent=focusStreet<0?'选择街道':streets[focusStreet]
- $('#zoomName').textContent=focusStreet<0?'拉近':'全景'
+ $('#zoomName').textContent=focusStreet<0?'拉近街区':'返回全景'
  $$('.facade').forEach((b,i)=>{b.classList.toggle('near',n===i);b.setAttribute('aria-current',n===i?'location':'false')})
 }
 function camera(instant=false){
@@ -155,7 +166,6 @@ function camera(instant=false){
 }
 function startMap(){
  let w=$('#world');if(!w)return
- if(focusStreet<0&&narrow()&&!detailsMode){if(at===16){at=11;stand=nodes[11];placePlayer(stand,1)}focusStreet=at>>2}
  camera(true)
 }
 function routeTo(from,to){
@@ -375,12 +385,12 @@ function rent(n){if(me.shop)return modal('已拥有一家店铺','<p>每人限�
  modal(pix(9,28)+shopKinds[n]+' · 在这里开店',row('<div class="thumb">'+pic(posArt[n],1)+'</div><div><h3>'+addr(n)+'</h3>'+hint('每周 '+rents[n]+' 币 · 首周免租 · 固定铺位')+'</div>')+form('rent:'+n,field('店铺名','name',me.name.slice(0,7)+'的奇物铺','','required maxlength="12"')+field('招牌语','tag','让好点子在这里发光。','','required maxlength="42"')+hint('确认后 50 币存入经营账户。周租从经营账户扣除，余额不足时减免。')+submit('确认开店，领取 50 币')))}
 function shop(u){
  const own=u===me,q=u.shop,arr=mine(u).concat(db.projects.filter(p=>p.team.some(t=>t.id===u.id&&t.ok)))
- return '<section class="inside '+(u.wear.includes(2)?'glow':'')+'" aria-label="店铺内景"><div class="room"></div>'+btn('home',icon('ArrowLeft',15)+'出店','exitshop')+''+[0,1,2].map((i)=>btn(i===0?'bio:'+u.id:i===1?arr.length?'project:'+arr[0].id:own?'publish':'shelf':own?'bank:0:1':'honor:'+u.id,'<span>'+(i===0?'店长 · '+esc(u.name):i===1?arr.length?'招牌 · '+esc(arr[0].name):own?'上架第一件作品':'商品货架':own?'收银机':'荣誉墙')+'</span>','door d'+i)).join('')+decorView(u.wear)+'</section><main class="wrap">'+title('Store',esc(q.name),own?btn('decor',icon('WandSparkles')+'装修','secondary')+btn('ad',icon('Megaphone')+'推广','secondary')+btn('publish',icon('Plus')+'上架','purple'):btn('bio:'+u.id,'查看店长','secondary'))+
- row(badge(addr(q.pos))+badge('周租 '+rents[q.pos]+' 币',3)+hint(esc(q.tag))+(own?btn('edit','编辑店铺','link'):'')+sp+btn('honor:'+u.id,icon('Trophy',18)+'店内荣誉','link'),'wraprow')+'<h2 id="shelf" class="mt">商品货架 '+badge(arr.length+' 件')+'</h2>'+showCards(arr,own?'shop':'other')+(own?panel('经营手账',row(btn('bank:0:1',coin(me.cash)+' 经营账户')+btn('agent',icon('Bot')+'委托助手')+btn('news:0:1','查看话术库'),'wraprow')+hint('店铺收入和支出可在收银机查询。')):'')+'</main>'
+ return '<section class="inside '+(u.wear.includes(2)?'glow':'')+'" aria-label="店铺内景"><div class="room"></div>'+btn('home',icon('ArrowLeft',15)+'出店','exitshop')+''+[0,1,2].map((i)=>btn(i===0?'bio:'+u.id:i===1?arr.length?'project:'+arr[0].id:own?'publish':'shelf':own?'bank:0:1':'honor:'+u.id,'<span>'+(i===0?'店长 · '+esc(u.name):i===1?arr.length?'招牌 · '+esc(arr[0].name):own?'上架第一件作品':'商品货架':own?'收银机':'荣誉墙')+'</span>','door d'+i)).join('')+decorView(u.wear)+'</section><main class="wrap">'+title('Store',esc(q.name)+(own?'<span class="shopAssets">经营资产 '+coin(me.cash,18)+'</span>':''),own?btn('decor',icon('WandSparkles')+'装修','secondary')+btn('ad',icon('Megaphone')+'推广','secondary')+btn('publish',icon('Plus')+'上架','purple'):btn('bio:'+u.id,'查看店长','secondary'))+
+ row((Number.isInteger(q.mark)?assetIcon('shops',q.mark,36):'')+badge('店主 · '+esc(u.name))+badge(addr(q.pos))+badge('周租 '+rents[q.pos]+' 币',3)+hint(esc(q.tag))+(own?btn('edit','编辑店铺','link'):'')+sp+btn('honor:'+u.id,icon('Trophy',18)+'店内荣誉','link'),'wraprow')+'<h2 id="shelf" class="mt">商品货架 '+badge(arr.length+' 件')+'</h2>'+showCards(arr,own?'shop':'other')+(own?panel('经营手账',row(btn('bank','查看经营流水')+btn('agent',icon('Bot')+'委托助手')+btn('news:0:1','查看话术库'),'wraprow')+hint('店铺收入和支出可在收银机查询。')):'')+'</main>'
 }
 function card(p){
  let u=U(p.owner)
- return '<article class="card" aria-label="'+esc(u.shop.name+' · '+p.name)+'">'+row(tile(p.f)+'<div class="grow">'+btn('project:'+p.id,esc(p.name),'plain')+btn('shop:'+u.id,esc(u.shop.name),'hint seller')+'</div>'+badge(stages[p.s],p.s===0?2:p.s===1?1:3))+'<p>'+esc(p.tag)+'</p>'+row('<span class="stat">'+icon('Eye',17)+p.visits.length+'</span><span class="stat">'+coin(p.funds,18)+'</span>'+sp+btn('project:'+p.id,p.s===2?'参与众筹':'查看项目','primary','查看项目 · '+u.shop.name+' · '+p.name),'foot')+'</article>'
+ return '<article class="card" aria-label="'+esc(u.shop.name+' · '+p.name)+'">'+row(tile(p.f)+'<div class="grow">'+btn('project:'+p.id,esc(p.name),'plain')+btn('shop:'+u.id,(Number.isInteger(u.shop.mark)?assetIcon('shops',u.shop.mark,20):'')+esc(u.shop.name),'hint seller')+(page==='market'&&p.owner===me.id?badge('我的作品',2):'')+'</div>'+badge(stages[p.s],p.s===0?2:p.s===1?1:3))+'<p>'+esc(p.tag)+'</p>'+row('<span class="stat">'+icon('Eye',17)+p.visits.length+'</span><span class="stat">'+coin(p.funds,18)+'</span>'+sp+btn('project:'+p.id,p.s===2?'参与众筹':'查看项目','primary','查看项目 · '+u.shop.name+' · '+p.name),'foot')+'</article>'
 }
 const tile=(f,w=38)=>'<div class="icon" style="background:'+themes[f]+'">'+pix(f,w)+'</div>'
 function showCards(a,where=''){return a.length?'<div class="grid">'+a.map(card).join('')+'</div>':empty(where==='other'?'店长正在备货':where==='shop'?'货架还空着':db.projects.length?'没找到符合条件的作品':'第一件作品，等你上架',where==='other'?'':db.projects.length&&where!=='shop'?btn('clear','清除筛选'):btn('publish',icon('Plus')+'上架作品','purple')+(mode==='fresh'?btn('switch','体验多人互动','link'):''))}
@@ -402,7 +412,7 @@ function publish(){
  '<div class="split">'+panel('商品资料',form('publish',row(field('项目名称','name',p.name,'如：会议行动清单','required maxlength=26')+field('版本','version',p.version||'1.0','','required maxlength=16'),'pair')+field('一句话广告词','tag',p.tag,'一句话让同事想试试','required maxlength=80')+row(select('分类','c',cats.map((x,i)=>[i,x]),p.c)+select('项目阶段','s',stages.map((x,i)=>[i,x]),p.s),'pair')+
  '<div id="special"></div>'+field('适合谁','aud',p.aud,'项目负责人、编辑…','required maxlength=60')+area('项目能力与说明','desc',p.desc,'输入什么，得到什么？','required maxlength=2500')+
  field('更新说明','change',p.change,'这个版本改进了什么？','maxlength=360')+'<details><summary>开发信息与资料（选填）</summary>'+field('仓库链接','repo',p.repo,'https://','type=url')+field('开发工具','tools',p.tools)+field('使用模型','model',p.model)+field('开发耗时（分钟）','duration',p.duration,'','type=number min=0')+'</details>'+
- row(submit('预览并'+(old?'更新':'上架'))+btn('my','返回店铺'),'wraprow')))+
+ row(submit(old?'预览保存资料':'预览上架')+(old?'<button type="submit" name="intent" value="version" class="secondary">预览发布新版本</button>':'')+btn('my','返回店铺'),'wraprow')))+
  '<aside>'+panel('选择商品图标','<div class="icons">'+[0,1,2,3,4,5,7,8].map(n=>btn('chooseicon:'+n,pix(n,38),'face '+((p.f??1)===n?'active':''),'图标 '+(n+1))).join('')+'</div>')+panel('上架小贴士','<p>可以用上架助手生成 JSON，导入后核对资料，也可以直接手填。</p>'+hint('当前版本独立于 GitHub。不要填入密钥、真实客户资料或私有凭证。')+btn('agent',icon('Bot')+'查看委托','link mt'))+'</aside></div>'
 }
 function special(){const f=$('form[data-form="publish"]');if(!f)return
@@ -433,32 +443,32 @@ function cost(){return preview.filter(i=>!me.owns.includes(i)).reduce((s,i)=>s+d
 function resetCamera(){stopWalk();at=startNode();stand=nodes[at];lastStreet=at<16?at>>2:2;focusStreet=-1;detailsMode=false}
 
 const para=s=>'<div class="copy">'+esc(s)+'</div>'
-const money=v=>(v/100).toFixed(2)
+const money=v=>Math.round(v/100)
 const time=n=>new Date(n).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
 const refLink=(url,label)=>'<a class="linkout" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+'</a>'
-const actionName={support:'支持',feedback:'反馈',read:'只读',publish:'发布/更新'}
+const actionName={support:'支持',feedback:'反馈',read:'只读',publish:'发布/更新',ledger:'只读运营流水'}
 const stagesLead=['沟通中','内部试用','客户试点','已采用','暂缓']
 const nothing=()=>hint('暂时没有记录。')
 const confirmBox=(name,body,key,label='确认')=>modal(name,body+row(btn(key,label,'purple')+btn('close','取消'),'mt'))
 const username=id=>esc(U(id)?.name||'居民')+' #'+id
-function loginPage(reset=false,gate=false){
+function loginPage(reset=false){
  page='login';db=null;me={id:0};box.close();document.body.classList.remove('exploring')
  app.innerHTML='<main class="entry"><section class="ticket"><h1>'+pix(7,48)+'银河Mall</h1>'+
  hint(reset?'第一次入街，先设置自己的密码。':'银河商业街　·　团队成员入口')+
  (reset?passwordForm(true)+btn('logout','返回登录','link'):form('login',field('邮箱','email','','团队分配的邮箱','type=email autocomplete=username required')+
  field('密码','password','','首次登录请使用完整邮箱','type=password autocomplete=current-password required')+
- (gate?field('团队口令','team','','由管理员另行提供','type=password autocomplete=off required'):'')+submit('进入商业街　→','gold')))+'</section></main>'
+ submit('进入商业街　→','gold')))+'</section></main>'
 }
 const passwordForm=first=>form('password',(first?'':field('原密码','old','','','type=password required autocomplete=current-password'))+
  field('新密码','password','','至少 10 位','type=password autocomplete=new-password minlength=10 required')+
  field('再输一次','again','','','type=password autocomplete=new-password required')+submit('保存密码并进入商业街'))
 function profile(u){
- modal(pix(u.face,40)+username(u.id),row(badge('Lv.'+level(u)) +badge(u.xp+' XP',3)+badge(mine(u).length+' 件主创作品',2))+
+ modal(avatar(u,40)+username(u.id),row(badge('Lv.'+level(u)) +badge(u.xp+' XP',3)+badge(mine(u).length+' 件主创作品',2))+
  (u.shop?para(u.shop.tag)+row(btn('shop:'+u.id,esc(u.shop.name),'purple')+btn('honor:'+u.id,'店内荣誉')):'')+
- (me===u?'<hr>'+row((db.admin?btn('admin','管理账号','primary'):'')+btn('password','修改密码')+btn('logout','退出登录','link'),'wraprow'):''))
+ (me===u?'<hr>'+row((db.admin?btn('admin','管理账号','primary'):'')+btn('editprofile','编辑昵称与头像')+btn('password','修改密码')+btn('logout','退出登录','link'),'wraprow'):''))
 }
 function admin(){
- modal('团队成员管理',form('users',area('批量导入邮箱和昵称','csv','','每行一位，例如 user@example.org,新店长','required')+'<label>或选择 CSV 文件<input id="userscsv" type="file" accept=".csv,text/csv"></label>'+hint('已存在的邮箱不会重置密码。请单独分发团队口令。')+submit('创建新账号'))+'<hr>'+
+ modal('团队成员管理',form('users',area('批量导入邮箱和昵称','csv','','每行一位，例如 user@example.org,新店长','required')+'<label>或选择 CSV 文件<input id="userscsv" type="file" accept=".csv,text/csv"></label>'+hint('已存在的邮箱不会重置密码。请提醒新成员用完整小写邮箱首次登录并改密。')+submit('创建新账号'))+'<hr>'+
  db.accounts.map(a=>row('<div class="grow">'+username(a.id)+hint(esc(a.email))+'</div>'+badge(a.active?'已激活':'待改密')+(a.id===me.id?'':btn('toggle:'+a.id,a.enabled?'停用':'启用')),'record')).join('')+
  (db.debts?.length?para('基金待拨付 '+db.debts.length+' 项'):''))
 }
@@ -488,16 +498,23 @@ function support(p,v){
  if(t.reason)return modal('支持条件',para(t.reason)+(p.s===0&&!t.member?btn('tab:1','查看反馈','purple'):btn('rules','查看规则')))
  v=v||t.options[0]
  confirmBox('支持「'+esc(p.name)+'」',row(t.options.map(n=>btn('choose:'+n,n+' 币',v===n?'gold':'secondary')).join(''),'wraprow')+
- para('余额 '+me.coins+' → '+((me.coins*100-v*100)/100)+' 币。获得 '+(v/5*t.weight)+' 份，'+(t.begin?time(t.begin):'众筹验收后的下周一')+' 生效。')+hint(rule),'pay:'+v,'确认支持 '+v+' 币')
+ para('余额 '+Math.round(me.coins)+' → '+Math.round(me.coins-v)+' 币。获得 '+(v/5*t.weight)+' 份，'+(t.begin?time(t.begin):'众筹验收后的下周一')+' 生效。')+hint(rule),'pay:'+v,'确认支持 '+v+' 币')
 }
+let ledgerType=''
 function bank(){
+ const typeNames={人:'消费',店:'经营',待结:'待结算'}
+ const own=Object.fromEntries(Object.entries(typeNames).map(([k,v])=>[k+':'+me.id,v]))
+ const lines=db.log.flatMap(x=>[
+  ...(own[x.from]?[{...x,type:own[x.from],party:x.to,sign:'−'}]:[]),
+  ...(own[x.to]?[{...x,type:own[x.to],party:x.from,sign:'+'}]:[])
+ ]).filter(x=>!ledgerType||x.type===ledgerType)
  const names=s=>{let [k,id]=s.split(':');return ({人:'消费',店:'经营',待结:'待结',经费:'经费',托管:'托管',分账:'分账'})[k]?(['人','店','待结'].includes(k)?username(+id):'项目 #'+id)+' · '+({人:'消费',店:'经营',待结:'待结'}[k]||k):esc(s)}
- const due=db.pending.reduce((s,x)=>s+x.n,0)
+ const due=pendingCents()
  return npcTop(1,'银河银行','北京时间周一结算 · 虚拟币不可提现')+
- '<div class="lead">'+row('消费 '+coin(me.coins)+sp+'经营 '+coin(me.cash)+sp+'待结 '+money(due),'wraprow')+
- hint('下次结算 '+time(db.next)+' · 全街扶持基金余额 '+db.fund)+me.refunds.map(r=>hint('含临时退款 '+money(r.cents)+' 币，'+time(r.until)+' 过期')).join('')+'</div>'+
+ '<div class="lead">'+row('总资产 '+coin(totalAssets())+sp+'消费 '+coin(me.coins)+sp+'经营 '+coin(me.cash)+sp+'待结 '+money(due),'wraprow')+
+ hint('下次结算 '+time(db.next)+' · 全街扶持基金余额 '+Math.round(db.fund))+me.refunds.map(r=>hint('含临时退款 '+money(r.cents)+' 币，'+time(r.until)+' 过期')).join('')+'</div>'+
  tabs(['双向账本','我的份额','每周奖励'])+
- (tab===0?panel('账户流水',db.log.map(x=>row('<div class="grow"><b>'+esc(x.title)+(x.p?' · #'+x.p:'')+'</b>'+hint(names(x.from)+' → '+names(x.to))+hint(time(x.time)+' · '+esc(x.order)+(x.agent?' · 助手代办':''))+'</div>'+coin(money(x.cents)),'record')).join('')||nothing()):
+ (tab===0?panel('账户流水',select('余额类型','ledgerType',[['','全部'],...Object.values(typeNames).map(k=>[k,k])],ledgerType)+(lines.map(x=>row('<div class="grow"><b>'+esc(x.title)+(x.p?' · #'+x.p:'')+'</b>'+hint(x.type+' · 对方 '+names(x.party))+hint(time(x.time)+' · '+esc(x.order)+(x.agent?' · 助手代办':''))+'</div>'+coin(x.sign+money(x.cents)),'record')).join('')||nothing())):
  tab===1?panel('支持记录',db.invest.slice().reverse().map(x=>row(btn('project:'+x.p,esc(P(x.p).name),'link')+sp+x.shares+' 份 · 已分 '+money(x.earned)+badge(x.cancelled?'已退 '+money(x.refunded):x.begin==null?'待验收':db.week<x.begin?'下周生效':db.week>=x.begin+4||x.earned>=2*x.cents?'已结束':'剩 '+(x.begin+4-db.week)+' 周'),'record')).join('')||nothing()):
  panel('本周进度',para(db.rules.周任务)+['feedback','pitch','support'].map((k,i)=>row(['反馈','写推广语','支持'][i]+sp+badge((me.tasks[k]?.length||0)+' / '+[3,2,3][i]),'record')).join('')))
 }
@@ -519,7 +536,7 @@ function advertising(){
  return npcTop(8,'银河广告公司','在项目集市展示 · 同类按下单顺序排期')+
  (items.length?panel('投放广告',form('ad',select('推广项目','p',items.map(p=>[p.id,p.name+' #'+p.id]))+
  select('资源位','type',ads.map(([name,v,h],i)=>[i,name+' · '+v+' 币 / '+h+' 小时']))+
- select('付款账户','account',[[0,'经营账户 · '+me.cash+' 币'],[1,'众筹项目经费']])+area('推广语','copy',items[0].tag,'','required maxlength=80')+submit('预览订单'))):empty('先上架一件作品',btn('publish','去上架')))+
+ select('付款账户','account',[[0,'经营账户 · '+Math.round(me.cash)+' 币'],[1,'众筹项目经费']])+area('推广语','copy',items[0].tag,'','required maxlength=80')+submit('预览订单'))):empty('先上架一件作品',btn('publish','去上架')))+
  panel('我的订单',db.orders.filter(x=>x.owner===me.id).map(o=>row('<div class="grow">'+esc(P(o.p).name)+' · '+ads[o.type][0]+' '+money(o.n)+hint(time(o.start)+' 至 '+time(o.end))+'</div>'+(o.start>Date.now()?btn('cancel:'+o.id,'取消排队并退款'):badge(o.end>Date.now()?'展示中':'已结束')),'record')).join('')||nothing())
 }
 function agent(){
@@ -530,7 +547,7 @@ function agent(){
  '<hr>'+hint('可以这样说')+para('把这个项目整理成银河 Mall 上架包，给我三句面向不同同事的推广语。')+hint('服务地址')+para(location.origin))+
  panel('我的委托',db.grants.map(g=>row('<div class="grow">'+actionName[g.grantData.op]+(g.grantData.p?' #'+g.grantData.p:'')+(g.grantData.v?' · '+g.grantData.v+' 币':'')+hint('截止 '+time(g.expires)+(g.used?' · 已执行 '+esc(g.used):''))+'</div>'+btn('revoke:'+g.id,'撤销'),'record')).join('')||nothing())+'</div>'+
  '<aside>'+panel('签发临时凭证',hint('有效 30 分钟，可查阅街区。写入仅限选定操作一次。请只交给可信助手。')+form('grant',
- select('允许操作','op',Object.entries(actionName),'read')+
+ select('允许操作','op',Object.entries(actionName).filter(([k])=>k!=='ledger'||db.admin),'read')+
  select('目标项目','p',[[0,'新建 / 只读'],...items])+
  select('仅支持时扣款','v',[5,10,20,30].map(v=>[v,v+' 币']))+submit('检查授权范围')))+
  panel('委托边界',para(db.rules.委托))+'</aside></div>'
@@ -553,11 +570,11 @@ function render(){
  if(page==='publish')special()
  document.title=($('h1')?.textContent||'银河商业街')+' · 银河Mall'
 }
-let locked=false,gate=false,retry=null
+let locked=false,retry=null
 async function api(path,a){
  const res=await fetch('/api/'+path,a?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)}:{})
  const out=await res.json()
- if(res.status===401&&path!=='login')loginPage(false,gate)
+ if(res.status===401&&path!=='login')loginPage(false)
  if(!res.ok)throw Error(out.error||'请求失败')
  return out
 }
@@ -570,7 +587,6 @@ async function sync(){
  load(d);return true
 }
 async function boot(){
- gate=(await api('config')).gate
  if(!(await sync()))return
  resetCamera()
  let deep=location.hash.match(/^#live\/(project|shop)\/(\d+)/)
@@ -618,7 +634,8 @@ async function act(str){
  case 'light':night=!night;set('night',night);render();break
  case 'sound':sound=!sound;render();toast(sound?'音效已开启':'音效已关闭');break
  case 'chooseicon':draft.f=x;$$('.face').forEach(b=>b.classList.toggle('active',b.dataset.act===str));break
- case 'edit':modal('编辑店铺',form('edit',field('店铺名','name',me.shop.name,'','required maxlength=12')+field('招牌语','tag',me.shop.tag,'','required maxlength=42')+submit('保存修改')));break
+ case 'edit':modal('编辑店铺',form('edit',field('店铺名','name',me.shop.name,'','required maxlength=12')+field('招牌语','tag',me.shop.tag,'','required maxlength=42')+imageChoices('店铺标识','mark','shops',markNames,me.shop.mark??0)+submit('保存修改')));break
+ case 'editprofile':modal('编辑昵称与头像',form('profile',field('昵称','name',me.name,'','required maxlength=18')+imageChoices('个人头像','avatar','avatars',avatarNames,me.avatar??0)+submit('保存个人资料')));break
  case 'profile':profile(me);break
  case 'bio':profile(U(x));break
  case 'password':modal('修改密码',passwordForm(false));break
@@ -674,14 +691,17 @@ async function submitForm(f,a){
   const pos=+(a.pos??j)
   return transact({...a,op:'rent',pos},()=>{at=pos;stand=nodes[pos];lastStreet=pos>>2;focusStreet=lastStreet;set(locKey(),at);go('my')},'开张大吉！')
  }
- case 'edit':return transact({op,...a})
+ case 'profile':case 'edit':return transact({op,...a})
  case 'feedback':case 'pitch':case 'lead':case 'invite':case 'progress':return onProject(op,op==='progress'?{...a,id:+j}:a)
  case 'publish':{
-  pending={...a,op,f:draft.f??1,p:draft.id??null,rev:draft.rev}
-  const prev=P(draft.id)
+  const prev=P(draft.id),save=!!prev&&a.intent!=='version'
+  if(save)a.version=prev.version
+  if(prev&&!save&&a.version===prev.version)throw Error('发布新版请填写新的版本号')
+  delete a.intent
+  pending={...a,op,f:draft.f??1,p:draft.id??null,rev:draft.rev,editRev:draft.editRev??0,save}
   confirmBox('核对上架资料',badge(stages[+a.s])+para(a.name+' · '+a.version)+para(a.tag)+para(a.aud+' · '+a.desc)+para(a.url||a.promise||'')+
    (prev?hint('更新 #'+prev.id+' · '+esc(prev.version)+' → '+esc(a.version)+'，保留反馈与分成'):'')+
-   (a.s==='2'?para(db.rules.众筹):''),'publishok',prev?'确认更新':'确认上架')
+   (a.s==='2'?para(db.rules.众筹):''),'publishok',save?'确认保存资料':prev?'确认发布新版':'确认上架')
   return
  }
  case 'json':{
@@ -696,10 +716,10 @@ async function submitForm(f,a){
   confirmBox('核对推广订单',para(p.name+' · '+ads[type][0]+'，展示 '+ads[type][2]+' 小时')+para(a.copy)+hint((pending.useBudget?'项目经费':'经营账户')+'支出 '+ads[type][1]+' 币，按服务端排期生效。'),'placead','确认付款');return
  }
  case 'grant':{
-  const p=a.op==='read'?null:P(a.p)
+  const p=['read','ledger'].includes(a.op)?null:P(a.p)
   if(['support','feedback'].includes(a.op)&&!p)throw Error('请选择项目')
   pending={op:a.op,p:p?.id??null,rev:p?.rev,v:+a.v}
-  confirmBox('确认委托',para(actionName[a.op]+' · '+(p?'#'+p.id+' '+p.name+' / '+p.version:a.op==='read'?'只读查询':'新建项目')+(a.op==='support'?' · 扣除 '+a.v+' 币':''))+hint('此凭证可读取街区资料。签发后 30 分钟内有效。'),'issue','签发凭证');return
+  confirmBox('确认委托',para(actionName[a.op]+' · '+(p?'#'+p.id+' '+p.name+' / '+p.version:['read','ledger'].includes(a.op)?'只读查询':'新建项目')+(a.op==='support'?' · 扣除 '+a.v+' 币':''))+hint('此凭证可读取街区资料。签发后 30 分钟内有效。'),'issue','签发凭证');return
  }
  }
 }
@@ -709,13 +729,14 @@ async function safe(fn){
  try{await fn()}catch(e){fail(e.message)}finally{locked=false}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)safe(()=>act(b.dataset.act))})
-document.addEventListener('submit',e=>{e.preventDefault();safe(()=>submitForm(e.target,Object.fromEntries(new FormData(e.target))))})
+document.addEventListener('submit',e=>{e.preventDefault();safe(()=>submitForm(e.target,Object.fromEntries(new FormData(e.target,e.submitter))))})
 document.addEventListener('input',e=>{
  if(e.target.id==='search'){query=e.target.value;$('#results').innerHTML=result()}
  if(e.target.name==='rules')for(const el of $$('.ruleitem'))el.hidden=!el.textContent.includes(e.target.value.trim())
 })
 document.addEventListener('change',async e=>{
  const t=e.target
+ if(t.name==='ledgerType'){ledgerType=t.value;render();$('select[name=ledgerType]')?.focus()}
  if(t.name==='stagefilter'){filter=+t.value;$('#results').innerHTML=result()}
  if(t.name==='s')special()
  if(t.id==='userscsv'&&t.files[0])$('#box textarea').value=await t.files[0].text()
