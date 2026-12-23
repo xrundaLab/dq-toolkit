@@ -14,6 +14,7 @@
 | D06 | 生产部署从 GitHub 构建、锁定已验收提交、关闭自动部署 | 已实现 | Coolify 构建 `galaxy-mall/` 的 `Dockerfile`，容器 3000 端口，`/health` 就绪检查；切换前独立备份，保留旧镜像与数据目录可回滚 | E05、E09 |
 | D07 | 案例包与产品、视频、网页独立管理版本，文档变更不干扰并行开发 | 已确认（本版执行） | 独立文档分支、PR 指向产品开发分支而非 `main`、不合并不部署 | E19、[CHANGELOG](../CHANGELOG.md) |
 | D08 | 宣传页与案例包坚持真实性门禁：不把规划/Mock 包装成已上线 | 已确认（设计原则） | `xruns-project-showcase` 与案例包均要求关键卖点关联证据，缺失证据则弱化或标「规划」 | E02、E19 |
+| D09 | 60 秒宣传片以真实界面录屏 + 本地临时演示数据制作，并常驻数据来源与银河币无现金价值声明 | 已实现（V0.4 宣传片） | 占位 Demo 页录屏不剪入成片；「本地演示街区数据」声明条常驻 3.7–53.8 s，作为对「不要装饰性角标」的有意例外——诚实性披露优先；不说「能赚钱/变现」 | E21、E22、E24、E25 |
 
 ## 已核实的失败与修正
 
@@ -23,6 +24,11 @@
 | F02 | 第一轮本地验收反馈指出资产位置与银河币显示需调整 | 在 `1d93d4b` 中调整资产位置及银河币整数显示，随后完成生产发布 | 已核实 | E09 |
 | F03 | 初始视觉素材来自整体视觉稿裁切，头像/店标带浅色底、非真正透明 PNG；广告屏坐标为估算值 | 按 `素材清单.md` 声明为本地原型占位；预处理透明广告外框，将 16:9 安全区校正为 `x=192, y=216, w=640, h=360`，并要求第二轮在街道缩放布局中复核 | 已核实（设计侧修正，最终生产素材仍待确认） | E12 |
 | F04 | 启动脚本曾包含固定账号信息 | 归档时从启动脚本移除固定账号信息，真实成员表与口令留在部署环境 | 已核实 | E09 |
+| F05 | `npx skills add heygen-com/hyperframes` 不支持 WorkBuddy 目标，且新增技能需重启才能用 `/hyperframes` | 装到 `~/.agents/skills/` 后镜像到 `~/.workbuddy/skills/`，本次直接读取技能文件调用 `scripts/plugin-cli.mjs`；`localize-fonts` 非 CLI 命令，改为手动下载 Noto Sans SC 并 `@font-face` 声明 | 已核实 | E24 |
+| F06 | media-use 音频引擎 detached spawn 导致模型进程被杀；`torch 2.16` 下 EnCodec LSTM 报 `could not create a primitive` | 改为 `tools/make_bgm.py` 前台一次跑完；脚本开头关闭 oneDNN 解决 | 已核实 | E23、E24 |
+| F07 | 首轮 `hyperframes check` 报 2 处 `text_occluded` 与 2 处 `line_unread` | 场景宿主加 `z-index:1`、字幕宿主加 `z-index:2`；标注卡停留延长至 2.60 s，收尾声明精简为「银河币为游戏内积分，无现金价值」并提前出现 3.2 s；16 个 QA 帧确认修复 | 已核实（修复后完整 check 因沙箱 broker 故障未复跑） | E25 |
+| F08 | 第一版 Kokoro `zf_xiaobei` 普通话发音有问题；本机 Chrome 报 `sandbox initialization failed` | 整体换微软 Edge `zh-CN-XiaoxiaoNeural`（晓晓）并同步音频时长与字幕时间窗；渲染加 `HYPERFRAMES_CHROME_SANDBOX=0`（本机环境问题，非工程问题） | 已核实 | E23、E24 |
+| F09 | 录屏中的占位 Demo 页并非真实已上线工具 | 保留 `s06b-demo-tab.mp4` 作改版备用，但**不剪入成片**，避免误导 | 已核实 | E23、E24 |
 
 > 原始对话中的失败尝试、提示词迭代与人工否定意见**待补充**；本表不补写未经证实的「失败故事」。
 

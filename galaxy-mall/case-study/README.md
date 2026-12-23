@@ -1,7 +1,7 @@
 # 银河 Mall 产品实践案例包｜Case Study Kit
 
-> **案例包版本：V0.1（骨架与事实底稿）** · 建立日期：2026-12-23 · 基线：[Issue #19](https://github.com/xrundaLab/dq-toolkit/issues/19)
-> 对应产品基线：线上 V0.4.1（提交 [`1d93d4b`](https://github.com/xrundaLab/dq-toolkit/commit/1d93d4bcab12a7dbf8f23ae680763419d050e676)，2026-12-23 09:33:25 北京时间 Coolify 部署完成）；文档分支基于 `codex/add-galaxy-mall` 的 [`94fa4d3`](https://github.com/xrundaLab/dq-toolkit/commit/94fa4d33008386b1183048e77499de006ef93ea4)。
+> **案例包版本：V0.1.1（分布式资料供给 + 视频制作盘点 + V0.2 策划待审）** · 建立日期：2026-12-23 · 基线：[Issue #19](https://github.com/xrundaLab/dq-toolkit/issues/19)
+> 对应产品基线：线上 V0.4.1（提交 [`1d93d4b`](https://github.com/xrundaLab/dq-toolkit/commit/1d93d4bcab12a7dbf8f23ae680763419d050e676)，2026-12-23 09:33:25 北京时间 Coolify 部署完成）；60 秒宣传片采集基线 `6f09184`；文档分支基于 `codex/add-galaxy-mall` 的 [`94fa4d3`](https://github.com/xrundaLab/dq-toolkit/commit/94fa4d33008386b1183048e77499de006ef93ea4)，[PR #20](https://github.com/xrundaLab/dq-toolkit/pull/20) 状态 CLEAN（未合并、未部署）。
 
 ## 它是什么
 
@@ -11,8 +11,9 @@
 
 | 读者 | 先读 | 能得到什么 |
 | --- | --- | --- |
-| 同事 / 管理者 | [01-story](01-story/README.md) → [02-workflow](02-workflow/README.md) → [03-assets/gaps-and-requests.md](03-assets/gaps-and-requests.md) | 为什么做、做了什么、人怎么和 Agent 分工、哪些素材还缺 |
+| 同事 / 管理者（DQ 审核入口） | [01-story](01-story/README.md) → [05-production/outline-v0.2.md](05-production/outline-v0.2.md) → [05-production/asset-requirement-matrix.md](05-production/asset-requirement-matrix.md) → [03-assets/gaps-and-requests.md](03-assets/gaps-and-requests.md) | 为什么做、做了什么、V0.2 内容与关键事实审核清单、分布式资料分工与缺口 |
 | 视频 / 网页 / PPT Agent | 本页 → [04-evidence/evidence-index.md](04-evidence/evidence-index.md) → [03-assets/asset-registry.md](03-assets/asset-registry.md) → [05-production](05-production/README.md) → [06-outputs/version-matrix.md](06-outputs/version-matrix.md) | 已核实事实、证据锚点、素材来源、版本对应关系、验收口径 |
+| 各资料供给 Agent | [02-workflow/cross-agent-handoff.md](02-workflow/cross-agent-handoff.md) → [03-assets/gaps-and-requests.md](03-assets/gaps-and-requests.md) | 统一交接单、分工、获取方式与必要性 |
 | 复刻实践者 | [02-workflow/replication-guide.md](02-workflow/replication-guide.md) | 输入、步骤、约束、输出与验收方式 |
 
 ## 目录结构
@@ -56,9 +57,12 @@ galaxy-mall/case-study/
 3. 案例包版本、产品版本、视频/网页版本独立管理；每次输出必须登记产品版本或 commit、案例版本、日期与链接（见 [版本矩阵](06-outputs/version-matrix.md)）。
 4. 历史对话、录屏、真实业务数据库与成员信息由维护者在受控环境提供；本仓库只保留脱敏摘录与文件索引。
 
-## 当前缺口（V0.1）
+## 当前状态与审核门（V0.1.1）
 
-V0.1 完成了可核验的骨架与事实底稿，但以下关键材料尚未取得，需维护者补充后才能进入 V0.2 正式制作：ChatGPT 历史对话（《设计游戏化商店原型》《识别视频Skill》及分享策划对话）、关键操作截图与录屏、宣传视频源文件、Skill 使用与润思双 Skill 协作记录、真实部署与验收过程记录。完整清单见 [03-assets/gaps-and-requests.md](03-assets/gaps-and-requests.md)。
+- **已补录**：WorkBuddy 历史会话中已完成的 60 秒产品宣传片及完整 HyperFrames 工程（A13–A19、E21–E25），采集自 `6f09184`（V0.4.1 部署前），与 V0.2 内部分享视频独立管理。
+- **资料供给改为分布式**：ChatGPT（G01–G03）、Codex（G05/G07 技术）、润思 Agent（G04）、WorkBuddy（G06/G08/G09 自身盘点）、DQ（必要补充与决策验收）；按 [跨 Agent 交接模板](02-workflow/cross-agent-handoff.md) 提交。
+- **V0.2 不阻塞原则**：L1 必须具备的事实与素材已具备；L2 可用真实文字摘录、流程图或旁白替代原始截图/录屏；L3 留待后续版本。正式视频制作前，[内容大纲](05-production/outline-v0.2.md) 与 [逐章节素材需求表](05-production/asset-requirement-matrix.md) 提交 DQ 审核。
+- **当前缺口**：按提供者与状态详见 [03-assets/gaps-and-requests.md](03-assets/gaps-and-requests.md)；未确认前 A08 与 V0.4.2 本地预览不得写成已上线。
 
 ## 相关链接
 

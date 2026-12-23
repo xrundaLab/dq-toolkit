@@ -1,6 +1,6 @@
 # 证据索引｜Evidence Index
 
-V0.1 建立 E01–E20 共 20 条一手可核验证据；历史对话、实操录屏与部署截图另列一手待补（见 [对话摘录占位](conversation-excerpts.md) 与 [缺口清单](../03-assets/gaps-and-requests.md)）。
+V0.1 建立 E01–E20 共 20 条一手可核验证据；V0.1.1 盘点 WorkBuddy 自身历史视频制作会话后新增 E21–E25。历史对话、实操录屏与部署截图另列一手待补（见 [对话摘录占位](conversation-excerpts.md) 与 [缺口清单](../03-assets/gaps-and-requests.md)）。
 
 | 编号 | 证据名称 | 类型 | 位置 / 链接 | 级别 | 对应版本或日期 | 支撑的事实 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -24,13 +24,19 @@ V0.1 建立 E01–E20 共 20 条一手可核验证据；历史对话、实操录
 | E18 | Issue #17 银河影院 + Issue #18 星际买手 | Issue | https://github.com/xrundaLab/dq-toolkit/issues/17 · /18 | 一手可核验 | 2026-12-23 | 内容流与好物发现/引进/转化规划 |
 | E19 | Issue #19 案例包建设任务（建设基线） | Issue | https://github.com/xrundaLab/dq-toolkit/issues/19 | 一手可核验 | 2026-12-23 15:54 | 目录、内容/版本原则、任务清单、验收与协作分工 |
 | E20 | 线上体验地址与页面首图 | 线上服务 | https://kikisunny-galaxy.labs.xrunda.com/#live/home/0/0 ；`galaxy-mall/README.md` 首图 `web/5.webp` | 一手可核验 | V0.4.1（2026-12-23） | 团队内测入口与像素商业街主视觉 |
+| E21 | WorkBuddy 60 秒宣传片制作会话记录与原始提示词 | 会话日志 | `/Users/dq/.workbuddy/projects/Users-dq-WorkBuddy-2026-12-22-17-21-34/300d6461-c915-4904-9011-dd7ab0edecc2.jsonl` | 一手可核验 | 2026-12-22 17:21 ～ 12-23 09:32 | 视频制作原始任务提示词、真实交互、交付说明与诚实性要求 |
+| E22 | 60 秒宣传片成片与规格实测 | 成片 / ffprobe | `/Users/dq/WorkBuddy/2026-12-22-17-21-34/galaxy-mall-promo/out/galaxy-mall-promo.mp4`；`README.md`、`SPEC.md`、`STORYBOARD.md` | 一手可核验 | 采集自 `codex/add-galaxy-mall` @ `6f09184` | 60.000 s、1920×1080、30 fps、H.264+AAC 48 kHz 立体声；五幕 18 镜头 |
+| E23 | 宣传片素材清单与许可 | 文档 / 素材 | `galaxy-mall-promo/ASSETS.md`、`audio_request.json`、`assets/sfx/CREDITS.md` | 一手可核验 | 同上 | 20 段真实录屏、12 句 Edge 晓晓旁白、MusicGen BGM（CC-BY-NC 4.0）、Pixabay 音效、Noto Sans SC OFL 1.1 |
+| E24 | 宣传片制作失败与修正记录 | 文档 / 日志 | `galaxy-mall-promo/README.md`「制作中遇到的问题与取舍」、`.hf-check.log`、`.hf-render.log` | 一手可核验 | 同上 | Skill 安装路径、字体本地化、MusicGen/torch oneDNN、旁白音色替换、Chrome 沙箱绕行 |
+| E25 | 宣传片逐帧复核与验收结果 | 文档 / 抽帧 | `galaxy-mall-promo/REVIEW.md`、`review-frames/`、`captures/review/` | 一手可核验 | 同上 | `lint` 0 error；-15.7 LUFS / -1.0 dBFS；16 QA 帧通过；修复后完整 `check` 因沙箱 broker 故障未复跑 |
 
 ## 一手待补证据（登记占位，不编号入事实表）
 
-| 占位 | 内容 | 状态 | 对应缺口 |
+| 占位 | 内容 | 状态 | 对应缺口 / 提供者 |
 | --- | --- | --- | --- |
-| P-C01 | 《设计游戏化商店原型》对话摘录 | 待补充 | G01 |
-| P-C02 | 《识别视频Skill》对话摘录 | 待补充 | G02 |
-| P-C03 | 分享策划对话摘录 | 待补充 | G03 |
-| P-C04 | 润思双 Skill 协作制作网页实操记录 | 待补充 | G04 |
-| P-O01 | 部署/验收/运营操作截图与录屏 | 待补充 | G05、G07、G08 |
+| P-C01 | 《设计游戏化商店原型》对话摘录 | 待补充 | G01 / ChatGPT |
+| P-C02 | 《识别视频Skill》对话摘录 | 待补充 | G02 / ChatGPT |
+| P-C03 | 分享策划对话摘录 | 待补充 | G03 / ChatGPT |
+| P-C04 | 润思双 Skill 协作制作网页实操记录 | 待补充 | G04 / 润思 Agent |
+| P-C05 | 60 秒宣传片制作原始提示词与真实反馈 | **已核实并摘录**（见 [对话摘录](conversation-excerpts.md)、[视频制作核验](workbuddy-video-production.md)） | H01 / WorkBuddy |
+| P-O01 | 部署/验收/运营操作截图与录屏 | 待补充 | G05、G07 / Codex、DQ |

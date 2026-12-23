@@ -29,6 +29,15 @@
 | 2026-12-23 09:33:25 | Coolify 完成 V0.4.1 生产部署，锁定 `1d93d4b`，关闭自动部署；复用原 `/data` 挂载，切换前保存独立 SQLite 备份；`/health` 返回 ok 与 ready；线上地址 `https://kikisunny-galaxy.labs.xrunda.com/` | 已核实 | E09 |
 | 2026-12-23（本地） | 形成 Skill 上架草稿 `银河Mall_上架预览.json` 与 `银河Mall_第一轮上架验收.json`（阶段由「制作中」改为「可体验」，补齐 Demo 地址、推广语与验收说明） | 已核实（本地文件；是否对应某次真实上架**待核实**） | A09、E09 |
 
+## 阶段 2.5：60 秒产品宣传片制作（V0.1.1 补录，已核实）
+
+| 日期 | 事件 | 状态 | 证据 |
+| --- | --- | --- | --- |
+| 2026-12-22 17:21 ～ 12-23 09:32 | DQ 委托 WorkBuddy 使用 HeyGen HyperFrames 制作 60 秒产品宣传片《银河 Mall｜让每一个好工具，都有自己的商业街》。采集源码为 `codex/add-galaxy-mall` @ `6f09184`，独立临时演示数据（9 居民 / 8 店 / 10 作品），不修改产品代码与真实业务数据 | 已核实 | E21、E22 |
+| 2026-12-23 09:32 | 交付 `galaxy-mall-promo/out/galaxy-mall-promo.mp4`（60.000 s / 1920×1080 / 30 fps / 40.7 MB）及完整 HyperFrames 工程、SPEC/STORYBOARD/ASSETS/REVIEW 文档、20 段真实录屏、12 句旁白；16 个 QA 帧目视通过，`lint` 0 error，响度 -15.7 LUFS。期间完成 Kokoro → 微软晓晓音色替换与字幕遮挡修复；修复后完整 `check` 因本地沙箱 broker 故障未复跑 | 已核实 | E22–E25、A13–A19 |
+
+> 此片为 **V0.4 内测版 60 秒产品宣传片**，采集自 `6f09184`（早于 V0.4.1 部署提交 `1d93d4b`），与 Issue #19 规划的 V0.2 内部分享视频（8–12 分钟）是两部不同作品。
+
 ## 阶段 3：路线扩展与案例包立项（已核实 / 已确认规划）
 
 | 日期 | 事件 | 状态 | 证据 |
@@ -42,7 +51,8 @@
 
 | 日期 | 事件 | 状态 | 证据 |
 | --- | --- | --- | --- |
-| 2026-12-23 | 从 `codex/add-galaxy-mall` 建立独立文档分支，按 Issue #19 搭建 `galaxy-mall/case-study/` 骨架、事实母稿、时间线、工具与协作清单、素材与证据索引、版本矩阵模板 | 已核实（本次建设） | E19、[CHANGELOG](../CHANGELOG.md) |
+| 2026-12-23 | 从 `codex/add-galaxy-mall` 建立独立文档分支，按 Issue #19 搭建 `galaxy-mall/case-study/` 骨架、事实母稿、时间线、工具与协作清单、素材与证据索引、版本矩阵模板；PR #20 与产品开发分支兼容（CLEAN） | 已核实（本次建设） | E19、[CHANGELOG](../CHANGELOG.md) |
+| 2026-12-23 16:14 | 按 DQ 后续建设指令调整为分布式资料供给，建立跨 Agent 交接模板；盘点 WorkBuddy 历史视频会话并补录 60 秒宣传片（E21–E25、A13–A19）；完善 V0.2 共用大纲与逐章节素材需求表，提交 DQ 审核 | 已核实（V0.1.1） | [CHANGELOG](../CHANGELOG.md)、[交接模板](../02-workflow/cross-agent-handoff.md) |
 
 ## 待补录的历史节点
 

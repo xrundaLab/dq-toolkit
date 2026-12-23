@@ -5,6 +5,7 @@
 - [工具与 Skill 清单](tools-and-skills.md)：核验后的实际名称、用途、版本与状态
 - [人与 Agent 协作方式](human-agent-collaboration.md)：角色分工、授权流程、证据与回执
 - [复刻指南（草案）](replication-guide.md)：输入、步骤、约束、输出与验收方式
+- [跨 Agent 资料交接模板](cross-agent-handoff.md)：分布式资料供给的统一交接单与当前台账 H01–H05
 
 ## 协作全景（已核实部分，E05 / E10 / E19）
 

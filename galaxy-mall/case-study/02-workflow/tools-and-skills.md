@@ -34,7 +34,9 @@ Issue #19 要求核验「润思两个 Skill 协作制作网页的步骤」。**�
 | Docker / `Dockerfile` / `compose.yaml` | 容器 3000 端口 | 仓库源码构建；`Dockerfile.live` 为线上恢复包参考 | 已核实（E05、E06） |
 | Coolify | 团队内部部署平台 | 从 GitHub 构建并部署已验收提交 `1d93d4b`；关闭自动部署；`/health` 就绪检查 | 已核实（E09） |
 | GitHub Pages | `.github/workflows/pages.yml` | 构建发布 xRunS Design 规范站 `https://xrundalab.github.io/dq-toolkit/`（仅 `runs-design/**` 触发） | 已核实（E03） |
-| Playwright / 浏览器自动化 | 本地 `output/playwright/` 截图 | V0.4.2 本地预览验收截图采集（10 张） | 已核实（本地文件 A08；采集脚本待补） |
+| Playwright / 浏览器自动化 | `1.66.1`（宣传片录屏）；本地 `output/playwright/` 截图 | 60 秒宣传片 20 段真实录屏（A14）；V0.4.2 本地预览验收截图 10 张（A08） | 已核实（A08、A14、E23） |
+| HyperFrames | `0.10.60`（HeyGen 开源） | 60 秒宣传片工程与渲染（`npx hyperframes@0.10.60 check / snapshot / render`）；本机需 `HYPERFRAMES_CHROME_SANDBOX=0` | 已核实（E22、E24） |
+| edge-tts / MusicGen / GSAP | `edge-tts` 7.4.2 晓晓；`facebook/musicgen-small`；GSAP 3.15.0 | 宣传片 12 句旁白、60 s 配乐（CC-BY-NC 4.0，非商业）、本地化动画库 | 已核实（E23、A17–A18） |
 | ChatGPT 历史对话 | 未取得 | 早期原型设计与视频 Skill 识别过程 | **待补充**（由维护者提供） |
 | 视频制作 Agent / 录屏工具 | 未取得 | 内部分享视频与迭代视频制作 | **待补充** |
 

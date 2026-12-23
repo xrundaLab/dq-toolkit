@@ -37,10 +37,25 @@
 | `09-gazette-mobile.png` | 307,462 B | 银河商报移动端 |
 | `10-map-cinema-close.png` | 2,498,569 B | 地图影院近景 |
 
-## 二、登记待补占位
+## 二、WorkBuddy 历史视频工程盘点（H01，2026-12-23 新增）
+
+根路径：`/Users/dq/WorkBuddy/2026-12-22-17-21-34/galaxy-mall-promo/`；采集源码 `galaxy-mall-src` @ `codex/add-galaxy-mall` **`6f09184`**（V0.4.1 部署前）。详见 [WorkBuddy 视频制作历史核验](../04-evidence/workbuddy-video-production.md)。
 
 | 编号 | 名称 | 类型 | 来源 / 路径 | 对应版本 | 尺寸 / 大小 | 许可与敏感级别 | 状态 | 适用输出 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A10 | 内部分享视频（8–12 分钟） | 视频 | 待定受控存储 | 待定 | 待定 | 内部 | 待补充（V0.2） | 输出成果 |
+| A13 | 60 秒产品宣传片成片《银河 Mall｜让每一个好工具，都有自己的商业街》 | 成片 MP4 | `galaxy-mall-promo/out/galaxy-mall-promo.mp4` | `6f09184`（V0.4 内测版，非 V0.4.1） | 1920×1080 / 30 fps / 60.000 s / H.264+AAC / 42,707,369 B | 内部（团队内测宣传）；配乐 CC-BY-NC 4.0 仅限非商业，**不提交 Git** | **已核实**（E22，ffprobe 实测） | 视频片段复用 / 网页嵌入预览 / PPT |
+| A14 | 20 段真实产品操作录屏 `assets/footage/s01…s16.mp4` | 录屏 MP4 | `galaxy-mall-promo/assets/footage/` | 同上；临时演示数据（9 居民 / 8 店 / 10 作品） | 单段 0.15–8.6 MB；含地图漫游、开店、上架、反馈、支持、推广采纳、银行、榜单、合伙、广告、助手、装修、任务 | 内部；演示数据非真实业务，**不提交 Git**；`s06b-demo-tab.mp4` 为占位页且未剪入成片 | **已核实**（E23） | 视频 / 网页（须标注版本与演示数据） |
+| A15 | 宣传片工程文档（README / SPEC / STORYBOARD / ASSETS / REVIEW / audio_request / 根合成与分幕 HTML） | 文档 / 源码 | `galaxy-mall-promo/*.md`、`index.html`、`compositions/`、`tools/` | 同上 | 约 60 KB + 工具脚本 72 KB | 内部；可入仓摘录，工程本体不提交 Git | **已核实**（E22、E24、E25） | 事实母稿 / 视频脚本 / 网页策划 |
+| A16 | 23 张审阅截图 + 缩略图 + 16 个 QA 帧 | 截图 | `galaxy-mall-promo/captures/review/`、`captures/thumbs/`、`review-frames/` | 同上 | `review` 23 张 PNG 约 30 MB；`thumbs` 23 张 JPG；`review-frames` 16 张 JPG 约 1.8 MB | 内部；演示数据，**不提交 Git** | **已核实**（E25） | 分镜对照 / 网页静态图（择要脱敏） |
+| A17 | 12 句旁白 WAV 与 60 s 配乐 / 音效 | 音频 | `galaxy-mall-promo/assets/voice/`、`bgm/`、`sfx/` | 同上 | 旁白 12 句；`track.wav` 11.5 MB；`sfx/riser.mp3` 321 KB 等 | 旁白为 Edge 合成语音；配乐 MusicGen **CC-BY-NC 4.0**；音效 Pixabay Content License；**不提交 Git** | **已核实**（E23） | 视频复用（配乐商用需替换） |
+| A18 | 地图原图副本、Noto Sans SC 字体与 GSAP 本地库 | 视觉 / 字体 / 库 | `galaxy-mall-promo/assets/map/`、`fonts/`、`vendor/` | 同上 | `street-map.webp` 同 A04；`NotoSansSC-VF.ttf` 17.7 MB；`gsap.min.js` 72,927 B | 字体 OFL 1.1；地图同产品；**不提交 Git** | **已核实**（E23） | 视频渲染（网页可只用 A04） |
+| A19 | `.hf-check.log`、`.hf-render.log` 与 8 项制作脚本 | 日志 / 脚本 | `galaxy-mall-promo/.hf-*.log`、`tools/*.py|mjs` | 同上 | 渲染日志 46.6 KB；检查日志 2.3 KB | 内部；无凭证 | **已核实**（E24） | 实践指南（失败与修正章节） |
+| A20 | 7 秒导览视频原始 MP4（本地预览媒体中可见） | 视频 | 本机 `output/galaxy-mall-preview-data/media/` 4 个无扩展名文件之一 | 对应 A07/A08 本地预览 | 待导出 | 内部；源文件与授权待确认，**禁止入仓** | 待补充（G06） | 网页 / 视频（确认后登记） |
+
+## 三、登记待补占位
+
+| 编号 | 名称 | 类型 | 来源 / 路径 | 对应版本 | 尺寸 / 大小 | 许可与敏感级别 | 状态 | 适用输出 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A10 | 内部分享视频（8–12 分钟） | 视频 | 待定受控存储 | 待定 | 待定 | 内部 | 待补充（V0.2，大纲待 DQ 审核） | 输出成果 |
 | A11 | 版本迭代视频与增量素材 | 视频 | 待定受控存储 | 待定 | 待定 | 内部 | 待补充（V1.0 起） | 输出成果 |
-| A12 | 操作录屏与关键历史截图 | 录屏 / 截图 | 待维护者提供 | 待核实 | 待定 | 内部 / 需确认授权 | 待补充 | 视频 / 网页 / PPT |
+| A12 | 关键历史截图与新增操作录屏 | 录屏 / 截图 | 待 DQ / ChatGPT / 润思 Agent 按交接模板提供 | 待核实 | 待定 | 内部 / 需确认授权 | 待补充（A13/A14 已部分覆盖） | 视频 / 网页 / PPT |
