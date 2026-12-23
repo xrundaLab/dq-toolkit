@@ -64,7 +64,7 @@ const pendingCents=()=>db.pending.reduce((sum,item)=>sum+item.n,0)
 const totalAssets=()=>Math.round((Math.round(me.coins*100)+Math.round(me.cash*100)+pendingCents())/100)
 function header(){
  let navs=[['home','Store','商业街'],['market','ShoppingBag','项目集市'],['my','House','我的店铺'],['news','Newspaper','银河商报'],['ad','Radio','广告公司'],['agent','Bot','助手']]
- return '<header><div class="wrap bar">'+btn('home',pix(7,43)+'银河Mall','logo','银河Mall 首页')+'<nav aria-label="主菜单">'+navs.map(([a,i,t])=>btn(a,icon(i,19)+t, (page===a||a==='my'&&['plots','shop','publish','decor'].includes(page))?'selected':'')).join('')+'</nav>'+row(btn('bank',coin(me.coins,23)+'<span>银河币</span>','wallet','银河银行 · 可用 '+Math.round(me.coins)+' 银河币')+btn('profile',avatar(me,29),'avatar',me.name+' · 居民证与登录'),'account')+'</div></header>'
+ return '<header><div class="wrap bar">'+btn('home',pix(7,43)+'银河Mall','logo','银河Mall 首页')+'<nav aria-label="主菜单">'+navs.map(([a,i,t])=>btn(a,icon(i,19)+t, (page===a||a==='my'&&['plots','shop','publish','decor'].includes(page))?'selected':'')).join('')+'</nav>'+row(btn('bank',coin(totalAssets(),23)+'<span>总资产</span>','wallet','银河银行 · 总资产 '+totalAssets()+' 银河币')+btn('profile',avatar(me,29),'avatar',me.name+' · 居民证与登录'),'account')+'</div></header>'
 }
 const art=[[3,0],[1,0],[2,0],[2,1]],posArt=[[3,0,0],[3,0,1],[3,0,2],[0,2],[1,0,0],[1,0,1],[3,1,1],[1,0,2],[2,0,0],[2,0,1],[2,0,2],[0,0],[3,1,2],[2,1,0],[2,1,1],[2,1,2]]
 function pic(k,idx,cl=''){
@@ -144,7 +144,7 @@ function world(){
 function mapLandmarks(){
  const o=currentAd(2)[0]
  return '<div class="map-billboard" style="'+nodeStyle(...landmarks[2])+'">'+
-  '<img src="/assets/billboard-frame.png" alt="">'+round.adArt(o,o?P(o.p):null,'map-screen')+
+  '<img src="/assets/billboard-frame.png" alt="">'+(o?round.adArt(o,P(o.p),'map-screen'):'<div class="ad-art map-screen"><span class="creative-copy"><strong>欢迎入驻</strong></span></div>')+
   btn('spot:2','商业街大屏','landmark-sign','商业街大屏 · 拉近地图')+
   (landmark===2?btn('screen','查看大屏','map-place-action'):'')+'</div>'+
   '<div class="map-cinema" style="'+nodeStyle(...landmarks[17])+'">'+btn('spot:17',icon('Camera',18)+' 银河影院','landmark-sign','未来银河影院点位 · 拉近地图')+
