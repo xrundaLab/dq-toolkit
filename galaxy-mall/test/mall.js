@@ -92,7 +92,7 @@ test('16 间铺、289 条路径和主要页面可生成',()=>{
  play(1).write('publish',base)
  const elem={classList:{toggle(){},remove(){}},close(){},showModal(){}}
  const ctx={window:{addEventListener(){}},document:{querySelector:()=>elem,querySelectorAll:()=>[],addEventListener(){},body:elem},location:{origin:'http://localhost'},setInterval(){},localStorage:{getItem(){}},assert,view:{...play(1).view(),grants:[],log:[],promotions:{placements}}}
- const source=readFileSync('web/art.js','utf8')+';\n'+readFileSync('web/round-two.js','utf8')+';\n'+readFileSync('web/app.js','utf8').split('\nboot().catch')[0]
+ const source=readFileSync('web/art.js','utf8')+';\n'+readFileSync('web/round-two.js','utf8')+';\n'+readFileSync('web/cinema-ui.js','utf8')+';\n'+readFileSync('web/app.js','utf8').split('\nboot().catch')[0]
  vm.runInNewContext(source+`
  load(view)
  assert.equal((world().match(/id="house/g)||[]).length,16)

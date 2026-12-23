@@ -123,7 +123,10 @@ def local_file(path):
 def exact_action(args, state):
     grant = state["grant"]
     command = {"media-upload":"upload", "media-remove":"mediaDelete", "showcase":"showcase",
-               "ad-place":"ad", "ad-cancel":"cancel", "publish-confirmed":"publish"}[args.op]
+               "ad-place":"ad", "ad-cancel":"cancel", "publish-confirmed":"publish",
+               "cinema-save":"cinemaSave", "cinema-withdraw":"cinemaWithdraw",
+               "cinema-like":"cinemaLike", "cinema-promote":"cinemaPromote",
+               "cinema-cancel":"cinemaCancel"}[args.op]
     payload = grant.get("exact")
     if grant.get("op") != command or not payload:
         raise ValueError("需要网页对应操作生成的单次精确委托")
@@ -142,6 +145,8 @@ def exact_action(args, state):
     result = api("action", {**payload, "key":args.key})
     if result.get("route"):
         result["url"] = os.environ["GALAXY_URL"].rstrip("/") + "/" + result["route"]
+    if result.get("url", "").startswith("#live/"):
+        result["url"] = os.environ["GALAXY_URL"].rstrip("/") + "/" + result["url"]
     return show(result)
 
 
@@ -158,9 +163,22 @@ def main():
     sub.add_parser("media-list")
     sub.add_parser("ads")
     sub.add_parser("news")
+    sub.add_parser("cinema").add_argument("query", nargs="?", default="")
+    sub.add_parser("cinema-show").add_argument("id")
+    sub.add_parser("cinema-orders")
+    cd = sub.add_parser("cinema-draft")
+    cd.add_argument("--type", choices=["video", "article", "web"], required=True)
+    cd.add_argument("--title", required=True)
+    cd.add_argument("--summary", default="")
+    cd.add_argument("--file-id")
+    cd.add_argument("--project", type=int)
+    cd.add_argument("--body", default="")
+    cd.add_argument("--url", default="")
+    sub.add_parser("cinema-preview").add_argument("file")
     preview = sub.add_parser("ad-preview")
     preview.add_argument("file", help="投放参数 JSON")
-    for op in ("media-upload","media-remove","showcase","ad-place","ad-cancel","publish-confirmed"):
+    for op in ("media-upload","media-remove","showcase","ad-place","ad-cancel","publish-confirmed",
+               "cinema-save","cinema-withdraw","cinema-like","cinema-promote","cinema-cancel"):
         cmd = sub.add_parser(op)
         cmd.add_argument("--key", required=True)
         cmd.add_argument("--commit", action="store_true")
@@ -182,6 +200,29 @@ def main():
             cmd.add_argument("text")
             cmd.add_argument("--machine",action="store_true")
     a = parser.parse_args()
+    if a.op == "cinema-draft":
+        doc = dict(op="cinemaSave", type=a.type, title=a.title, summary=a.summary,
+                   project=a.project, status="draft")
+        if a.type == "article":
+            doc.update(body=a.body, images=[])
+        elif a.type == "video":
+            doc["file"] = a.file_id
+        else:
+            doc.update(file=a.file_id, url=a.url)
+        return show(doc)
+    if a.op in ("cinema", "cinema-show"):
+        rows = api("cinema")["items"]
+        if a.op == "cinema-show":
+            item = next((c for c in rows if c["id"] == a.id), None)
+            if not item:
+                raise ValueError("内容不存在或无权查看")
+            return show(item)
+        return show([c for c in rows if a.query.lower() in
+                     (c["title"] + " " + c.get("summary", "")).lower()])
+    if a.op == "cinema-orders":
+        return show(api("cinema")["orders"])
+    if a.op == "cinema-preview":
+        return show(api("cinema/preview", json.loads(Path(a.file).read_text(encoding="utf-8-sig"))))
     if a.op=="draft":
         if not (a.source or a.text or a.demo):
             parser.error("请提供项目目录、链接或 --text 介绍")
@@ -195,7 +236,8 @@ def main():
     if a.op == "ad-preview":
         return show(api("ads/preview", json.loads(Path(a.file).read_text(encoding="utf-8-sig"))))
     state = api("state")
-    if a.op in ("media-upload","media-remove","showcase","ad-place","ad-cancel","publish-confirmed"):
+    if a.op in ("media-upload","media-remove","showcase","ad-place","ad-cancel","publish-confirmed",
+                "cinema-save","cinema-withdraw","cinema-like","cinema-promote","cinema-cancel"):
         return exact_action(a, state)
     people = {u["id"]:u for u in state["people"]}
     def item(p):

@@ -9,7 +9,7 @@ function limit(name,fallback){
  check(Number.isInteger(n)&&n>0&&n<=fallback,'无效媒体限额 '+name)
  return n*mb
 }
-export const mediaLimits={image:limit('GALAXY_IMAGE_MB',5),video:limit('GALAXY_VIDEO_MB',50),library:512*mb,count:48}
+export const mediaLimits={image:limit('GALAXY_IMAGE_MB',5),video:limit('GALAXY_VIDEO_MB',50),html:limit('GALAXY_HTML_MB',2),library:512*mb,count:48}
 export function mediaDirectory(folder){
  const dir=folder+'/media'
  mkdirSync(dir,{recursive:true})
@@ -91,6 +91,23 @@ export function mediaType(b){
  if(isWebp(b))return 'image/webp'
  if(b.length>=32&&b.toString('ascii',4,8)==='ftyp'&&isVideo(b))return 'video/mp4'
  return null
+}
+export function htmlType(b){
+ try{
+  const s=new TextDecoder('utf-8',{fatal:true}).decode(b)
+  return !s.includes('\0')&&/^\s*(?:<!doctype\s+html[^>]*>|<html[\s>])/i.test(s)?'text/html; charset=utf-8':null
+ }catch{return null}
+}
+export function videoDuration(b){
+ try{
+  const moov=boxes(b,0,b.length).find(x=>x.type==='moov')
+  const mvhd=moov&&boxes(b,moov.start,moov.end).find(x=>x.type==='mvhd')
+  if(!mvhd)return null
+  const p=mvhd.start,version=b[p],scale=b.readUInt32BE(p+(version===1?20:12))
+  const ticks=version===1?Number(b.readBigUInt64BE(p+24)):b.readUInt32BE(p+16)
+  const n=ticks/scale
+  return Number.isFinite(n)&&n>0&&n<=86400?Math.max(1,Math.round(n)):null
+ }catch{return null}
 }
 export async function streamMedia(req,res,file,item){
  let size

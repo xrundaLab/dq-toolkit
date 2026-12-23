@@ -28,6 +28,13 @@ description: 用于银河Mall、银河商业街的项目整理与经营。读取
 - `feedback 项目ID "复现步骤及结果" --key 请求号` 仅代交用户明确提供的亲测结果。自主评测追加 --machine 并标明依据。不能冒充亲测。
 - 请求号使用随机 UUID。成功后返回项目链接、版本或交易回执、实际金额及份额。推广语只给草稿，不对外发布。
 
+## 银河影院
+
+- `cinema [关键词]`、`cinema-show 内容ID` 查询可见内容；`cinema-draft --type video|article|web --title 标题` 生成本地草稿参数。可填写 `--file-id`、`--project`、`--body`、`--url`。发布前核对来源、素材权限、内容和目标。
+- 从网页「助手 → 委托上传影院素材」选择本地 MP4、图片或 HTML，核对摘要并签发凭证；在本机设置凭证后执行 `media-upload 文件 --key UUID`，先预览，再加 `--commit`。也可使用有权访问的项目素材 ID。
+- 在影院发布页选择素材并核对内容，使用「生成发布委托」签发精确授权。执行 `cinema-save --key UUID`，核对预览后加 `--commit`。编辑和重新发布需要对应版本的授权。下架、点赞和取消点赞分别使用 `cinema-withdraw`、`cinema-like` 的精确委托。
+- `cinema-preview 参数.json` 核对本人视频的推广价格及经营余额；网页核对并签发后使用 `cinema-promote` 或 `cinema-cancel`。所有写操作先预览，确认后加 `--commit`；重试沿用原请求号。返回内容 ID、链接和状态。管理员处理仅在网页进行。
+
 - 管理员签发「只读运营流水」凭证后可运行 \`ledger\`。使用响应中的 next 继续 \`ledger --before 游标\`。凭证作用域仅为全平台流水读取。
 
 ## V0.4.2 宣传资料、广告与商报

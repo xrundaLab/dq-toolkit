@@ -134,7 +134,7 @@ function roundTwo(ui){
    row('<strong>'+coin(slot.price)+' 币</strong><span> / '+slot.hours+' 小时</span>','slot-price')+
    '<small>'+(slot.orderable===false?'暂停购买':slot.queueEnd>Date.now()?'最早 '+time(slot.next):'当前可投')+'</small>'+
    row(btn('slotpreview:'+slot.id,'看现场','link')+(items.length&&slot.orderable!==false?btn('bookslot:'+slot.id,'选择版位',i<2?'purple':'secondary'):''),'wraprow')+'</div></article>'
-  const orders=db.orders.filter(x=>x.owner===me.id)
+  const orders=db.orders.filter(x=>x.owner===me.id&&x.type!==4)
   return title('Radio','银河广告公司',badge('经营余额 '+Math.round(me.cash)+' 币',3))+
    '<div class="ad-intro">'+pix(3,46)+'<div><p>付款前核对素材、跳转目标与档期。同类版位按下单顺序展示。</p></div></div>'+
    (!items.length?hint('上架项目后即可下单。'):'')+

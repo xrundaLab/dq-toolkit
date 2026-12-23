@@ -1,7 +1,11 @@
 'use strict'
 const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q)),box=$('#box'),app=$('#app')
 const esc=t=>String(t??'').replace(/[<>"'&]/g,x=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[x]))
-const icon=(n,w=18)=>'<svg width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+glyphs[n]+'</svg>'
+const extraGlyphs={Globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18"/>',
+ Pause:'<path d="M8 5v14M16 5v14"/>',SkipForward:'<path d="m5 5 11 7-11 7zM19 5v14"/>',
+ Repeat:'<path d="M17 2l4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4m14-1v3a2 2 0 0 1-2 2H3"/>',
+ Maximize:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>'}
+const icon=(n,w=18)=>'<svg width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(glyphs[n]||extraGlyphs[n]||'')+'</svg>'
 function pix(n,size=26){
  const a=sprites[n].split('\n')
  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+a[0].length+' '+a.length+'" shape-rendering="crispEdges" aria-hidden="true">'+Object.keys(colors).map(k=>'<path fill="'+colors[k]+'" d="'+a.map((row,y)=>[...row].map((v,x)=>v===k?'M'+x+' '+y+'h1v1h-1z':'').join('')).join('')+'"/>').join('')+'</svg>'
@@ -25,15 +29,20 @@ function state(){
  return {page,pid,street,shift,cell,tab,mode,user:me.id,scroll:scrollY}
 }
 function syncPath(replace){
- let s=state(), hash='#'+mode+'/'+page+(page==='home'?'/'+street+'/'+shift:['shop','project'].includes(page)?'/'+pid:'')+(tab?'?tab='+tab:'')
+ let s=state(), hash=page==='cinemaDetail'?'#live/cinema/'+pid:page==='cinemaMine'?'#live/cinema-mine':page==='cinemaEdit'?'#live/cinema-edit'+(pid?'/'+pid:''):'#'+mode+'/'+page+(page==='home'?'/'+street+'/'+shift:['shop','project'].includes(page)?'/'+pid:'')+(tab?'?tab='+tab:'')
  try{history[replace?'replaceState':'pushState'](s,'',hash)}catch{}
 }
 function openPath(s){
  if(!s||s.user!==me.id||s.mode!==mode||s.page==='publish'||s.page==='shop'&&!U(s.pid)?.shop||s.page==='project'&&!P(s.pid))return false
- if(!['home','my','shop','plots','project','market','bank','news','agent','ad','decor','screen'].includes(s.page))return false
+ if(!['home','my','shop','plots','project','market','bank','news','agent','ad','decor','screen','cinema','cinemaDetail','cinemaMine','cinemaEdit'].includes(s.page))return false
  restoring=true;street=s.street;shift=s.shift;cell=s.cell;if(s.page==='decor')preview=[...me.wear];go(s.page,s.pid,s.tab);scrollTo(0,s.scroll||0);restoring=false;return true
 }
 function livePath(hash){
+ const cinema=hash.match(/^#live\/cinema(?:\/([a-f0-9-]{36}))?$/)
+ if(cinema)return [cinema[1]?'cinemaDetail':'cinema',cinema[1]||0,0]
+ if(hash==='#live/cinema-mine')return ['cinemaMine',0,0]
+ const edit=hash.match(/^#live\/cinema-edit(?:\/([a-f0-9-]{36}))?$/)
+ if(edit)return ['cinemaEdit',edit[1]||0,0]
  if(hash.startsWith('#live/ad?draft='))return ['ad',0,0]
  const m=hash.match(/^#live\/(project|shop|screen|news|market|ad)(?:\/(\d+))?(?:\?tab=(\d+))?$/)
  if(m&&(m[1]==='project'?P(m[2]):m[1]==='shop'?U(m[2])?.shop:true))return [m[1],+(m[2]||0),+(m[3]||0)]
@@ -46,9 +55,10 @@ window.addEventListener('popstate',e=>{
  }
 })
 function go(k,id=0,t=0){
+ if(page==='cinema'&&k!=='cinema')cinemaUI.leave()
  if(page==='home'&&moving)stopWalk();if(k==='my'){if(!me.shop)return findLot();k='shop';id=me.id}if(k==='plots')k='home'
  if(k==='project'&&page!=='project'){prev=page;prevId=pid}
- page=k;pid=+id;tab=+t;box.close();render();scrollTo(0,0);if(!restoring)syncPath(false);$('#app h1')?.focus({preventScroll:true})
+ page=k;pid=k.startsWith('cinema')?id:+id;tab=+t;box.close();render();scrollTo(0,0);if(!restoring)syncPath(false);$('#app h1')?.focus({preventScroll:true})
 }
 const update=t=>{save();box.close();render();if(t)toast(t)}
 const assetIcon=(kind,i,w)=>'<img class="residentAsset" src="/assets/'+kind+'/'+i+'.png" width="'+w+'" height="'+w+'" alt="">'
@@ -63,7 +73,7 @@ function imageChoices(label,name,kind,names,selected){
 const pendingCents=()=>db.pending.reduce((sum,item)=>sum+item.n,0)
 const totalAssets=()=>Math.round((Math.round(me.coins*100)+Math.round(me.cash*100)+pendingCents())/100)
 function header(){
- let navs=[['home','Store','商业街'],['market','ShoppingBag','项目集市'],['my','House','我的店铺'],['news','Newspaper','银河商报'],['ad','Radio','广告公司'],['agent','Bot','助手']]
+ let navs=[['home','Store','商业街'],['market','ShoppingBag','项目集市'],['cinema','Camera','银河影院'],['my','House','我的店铺'],['news','Newspaper','银河商报'],['ad','Radio','广告公司'],['agent','Bot','助手']]
  return '<header><div class="wrap bar">'+btn('home',pix(7,43)+'银河Mall','logo','银河Mall 首页')+'<nav aria-label="主菜单">'+navs.map(([a,i,t])=>btn(a,icon(i,19)+t, (page===a||a==='my'&&['plots','shop','publish','decor'].includes(page))?'selected':'')).join('')+'</nav>'+row(btn('bank',coin(totalAssets(),23)+'<span>总资产</span>','wallet','银河银行 · 总资产 '+totalAssets()+' 银河币')+btn('profile',avatar(me,29),'avatar',me.name+' · 居民证与登录'),'account')+'</div></header>'
 }
 const art=[[3,0],[1,0],[2,0],[2,1]],posArt=[[3,0,0],[3,0,1],[3,0,2],[0,2],[1,0,0],[1,0,1],[3,1,1],[1,0,2],[2,0,0],[2,0,1],[2,0,2],[0,0],[3,1,2],[2,1,0],[2,1,1],[2,1,2]]
@@ -147,8 +157,8 @@ function mapLandmarks(){
   '<img src="/assets/billboard-frame.png" alt="">'+(o?round.adArt(o,P(o.p),'map-screen'):'<div class="ad-art map-screen"><span class="creative-copy"><strong>欢迎入驻</strong></span></div>')+
   btn('spot:2','商业街大屏','landmark-sign','商业街大屏 · 拉近地图')+
   (landmark===2?btn('screen','查看大屏','map-place-action'):'')+'</div>'+
-  '<div class="map-cinema" style="'+nodeStyle(...landmarks[17])+'">'+btn('spot:17',icon('Camera',18)+' 银河影院','landmark-sign','未来银河影院点位 · 拉近地图')+
-  (landmark===17?'<span class="map-place-action">未来点位</span>':'')+'</div>'
+  '<div class="map-cinema" style="'+nodeStyle(...landmarks[17])+'">'+btn('spot:17','<img src="/assets/cinema-building.svg" alt="">','cinema-landmark','银河影院建筑 · 拉近地图')+btn('spot:17',icon('Camera',18)+' 银河影院','landmark-sign','银河影院 · 拉近地图')+
+  (landmark===17?btn('cinema','进入影院','map-place-action'):'')+'</div>'
 }
 function zoomSpot(id){
  if(!landmarks[id])return
@@ -156,7 +166,7 @@ function zoomSpot(id){
  box.close();stopWalk();landmark=id;focusStreet=-1;detailsMode=true;render();camera()
 }
 function featureMenu(){
- const items=[['my','Store','我的店铺'],['market','ShoppingBag','项目集市'],['ad','Radio','银河广告公司'],['news','Newspaper','银河商报'],['agent','Bot','银河助手'],['bank','Landmark','银行账本'],['quests','Flag','新手任务'],['rules','BookOpen','玩法指南'],['profile','UserRound','我的居民证']]
+ const items=[['my','Store','我的店铺'],['market','ShoppingBag','项目集市'],['cinema','Camera','银河影院'],['ad','Radio','银河广告公司'],['news','Newspaper','银河商报'],['agent','Bot','银河助手'],['bank','Landmark','银行账本'],['quests','Flag','新手任务'],['rules','BookOpen','玩法指南'],['profile','UserRound','我的居民证']]
  modal(pix(7,35)+'银河Mall', '<div class="mapmenu">'+items.map(([a,i,t])=>btn(a,icon(i,22)+t,'mapoption')).join('')+'</div><hr>'+row(btn('refresh','刷新街区')+sp+btn('maphelp','操作说明','link'))+hint('银河商业街 · 团队内测版'))
 }
 function mapHelp(){
@@ -525,7 +535,7 @@ const para=s=>'<div class="copy">'+esc(s)+'</div>'
 const money=v=>Math.round(v/100)
 const time=n=>new Date(n).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
 const refLink=(url,label)=>'<a class="linkout" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+'</a>'
-const actionName={showcase:'维护宣传资料',upload:'上传素材',mediaDelete:'删除素材',ad:'广告投放',cancel:'取消广告',support:'支持',feedback:'反馈',read:'只读',publish:'发布/更新',ledger:'只读运营流水'}
+const actionName={showcase:'维护宣传资料',upload:'上传素材',mediaDelete:'删除素材',ad:'广告投放',cancel:'取消广告',support:'支持',feedback:'反馈',read:'只读',publish:'发布/更新',ledger:'只读运营流水',cinemaSave:'保存影院内容',cinemaWithdraw:'下架影院内容',cinemaLike:'影院点赞',cinemaPromote:'影院推广',cinemaCancel:'取消影院推广'}
 const stagesLead=['沟通中','内部试用','客户试点','已采用','暂缓']
 const nothing=()=>hint('暂时没有记录。')
 const confirmBox=(name,body,key,label='确认')=>modal(name,body+row(btn(key,label,'purple')+btn('close','取消'),'mt'))
@@ -596,7 +606,7 @@ function proj(p){
  badge(p.phase==='募集中'?'募集至 '+time(p.deadline):p.phase==='已终止'?'已按剩余金额退款':p.phase==='已交付'?'已验收':(Date.now()>p.delivery?'已逾期 · ':'')+'交付期限 '+time(p.delivery)),'wraprow')+
  (p.phase==='待验收'?btn('verify','确认交付 · '+p.votes.length+'/2'):'')+(mine&&!['已交付','已终止'].includes(p.phase)?btn('stop','终止并退余款','link'):'')+hint('达标和交付各释放一半推广费。两名众筹出资人试用反馈后可验收。')):''
  return '<section class="lead">'+row(tile(p.f,48)+'<div class="grow"><h1>'+esc(p.name)+'</h1>'+btn('shop:'+u.id,esc(u.shop.name),'link')+' #'+n+' · '+esc(p.version)+'</div>'+badge(stages[p.s])+btn('export:'+n,'导出资料')+(mine?btn('showcase','宣传资料')+btn('publish:'+n,'更新版本'):''),
- 'wraprow')+'<p>'+esc(p.tag)+'</p>'+row((p.s===0?btn('demo:'+n,'免费体验 Demo ↗','purple'):'')+btn('support:'+n,p.s===2?'参与众筹':'支持项目','gold')+btn('tab:2','帮忙吆喝')+btn('tab:3','推荐机会'),'wraprow')+'</section>'+crowd+tabs(['项目资料','反馈 '+p.reviews.length,'推广语 '+p.pitches.length,'应用机会'])+body
+ 'wraprow')+'<p>'+esc(p.tag)+'</p>'+row((p.s===0?btn('demo:'+n,'免费体验 Demo ↗','purple'):'')+btn('support:'+n,p.s===2?'参与众筹':'支持项目','gold')+btn('tab:2','帮忙吆喝')+btn('tab:3','推荐机会'),'wraprow')+'</section>'+crowd+tabs(['项目资料','反馈 '+p.reviews.length,'推广语 '+p.pitches.length,'应用机会'])+body+(tab===0?cinemaUI.projectLinks(p):'')
 }
 function support(p,v){
  const t=p.terms
@@ -630,13 +640,14 @@ function news(){
    badge(x.aud,2)+(x.chosen?badge('已采纳',3):'')+para(x.text)+hint(username(x.by))+'</div>','record')).join('')+
    para(db.rules.预告)+'</details>'
 }
-function advertising(){return round.advertising(db,me,mine(),P)}
+function advertising(){return cinemaUI.advert()+round.advertising(db,me,mine(),P)}
 function screen(){const o=currentAd(2)[0];return round.screen(o,o?P(o.p):null)}
 function agent(){
  const items=db.projects.map(p=>[p.id,'#'+p.id+' · '+p.name+' / '+U(p.owner).shop.name])
  return title('Bot','银河助手',btn('rules','读规则'))+
  '<div class="split"><div>'+panel('带上项目来开店',para('在本地让助手阅读获准的项目目录，整理成上架 JSON。资料保留在本地，导入后可以继续编辑。')+
  row('<a href="/galaxy-mall.zip" download class="linkout">下载配套 Skill ↓</a>'+btn('import','导入 JSON','purple')+btn('template','下载示例','link'),'wraprow')+
+ '<hr>'+row(btn('cinema-upload','委托上传影院素材','link')+btn('cinema-mine','管理影院内容','link'))+
  '<hr>'+hint('可以这样说')+para('把这个项目整理成银河 Mall 上架包，给我三句面向不同同事的推广语。')+hint('服务地址')+para(location.origin))+
  panel('我的委托',db.grants.map(g=>row('<div class="grow">'+actionName[g.grantData.op]+(g.grantData.p?' #'+g.grantData.p:'')+(g.grantData.v?' · '+g.grantData.v+' 币':'')+hint('截止 '+time(g.expires)+(g.used?' · 已执行 '+esc(g.used):''))+'</div>'+btn('revoke:'+g.id,'撤销'),'record')).join('')||nothing())+'</div>'+
  '<aside>'+panel('签发临时凭证',hint('有效 30 分钟，可查阅街区。写入仅限选定操作一次。请只交给可信助手。')+form('grant',
@@ -653,17 +664,20 @@ const currentAdSignature=orders=>orders.filter(o=>o.start<=Date.now()&&o.end>Dat
 let renderedAds=''
 function render(){
  if(page==='login')return
+ if(page==='cinema')cinemaUI.leave()
  renderedAds=currentAdSignature(db.orders)
- const pages={market,project:()=>proj(P(pid)),shop:()=>shop(U(pid)),publish,bank,news,decor,screen,ad:advertising,agent}
+ const pages={market,project:()=>proj(P(pid)),shop:()=>shop(U(pid)),publish,bank,news,decor,screen,ad:advertising,agent,
+  cinema:cinemaUI.home,cinemaDetail:cinemaUI.detail,cinemaMine:cinemaUI.mine,cinemaEdit:cinemaUI.editor}
  document.body.classList.toggle('exploring',page==='home')
  if(page==='home'){
   app.innerHTML=world();startMap();document.title='银河商业街 · 银河Mall';return
  }
  const content=pages[page]()
- app.innerHTML=header()+questLine()+(page==='shop'?content:'<main class="wrap">'+content+'</main>')+
- '<footer class="wrap">'+row(btn('quests','新手任务','link')+btn('rules',icon('BookOpen',16)+'银河规则手册','link')+btn('refresh','刷新','link')+sp+'银河Mall · 内测 '+db.ruleVersion+btn('profile',username(me.id),'link'),'wraprow')+'</footer>'
+ app.innerHTML=header()+(page.startsWith('cinema')?'':questLine())+(page==='shop'?content:'<main class="wrap">'+content+'</main>')+
+ '<footer class="wrap">'+row(btn('quests','新手任务','link')+btn('rules',icon('BookOpen',16)+'银河规则手册','link')+btn('refresh','刷新','link')+sp+'银河Mall · 内测 '+(db.version||db.ruleVersion)+btn('profile',username(me.id),'link'),'wraprow')+'</footer>'
  if($('h1'))$('h1').tabIndex=-1
  if(page==='publish')special()
+ if(page.startsWith('cinema'))cinemaUI.mount()
  if(page==='news'&&$('#pitch-quote')){
   const entry=db.news.pitches[pitchIndex%db.news.pitches.length]
   $('#pitch-quote').innerHTML=round.pitchQuote(entry,P,U)
@@ -722,10 +736,11 @@ async function act(str,source){
  const [a,j,k]=str.split(':'),x=+j||0,y=+k||0,p=P(pid)
  if(a==='logout'){await api('logout',{});location.replace('/');return}
  if(page==='login')return
+ if(a.startsWith('cinema-'))return cinemaUI.act(a,j,source)
  if(a==='mainquest'){me.visiting=false;me.finishRead=false;save();update();return questBook()}
  if(a==='achieved'){me.finishRead=true;save();update('徽章已收好');return}
  if(worldAct(a,x))return
- if(['home','my','shop','plots','project','market','bank','news','agent','ad','decor','screen'].includes(a)){
+ if(['home','my','shop','plots','project','market','bank','news','agent','ad','decor','screen','cinema'].includes(a)){
   if(a==='decor')preview=[...me.wear]
   if(a==='market'&&page!=='market'){query='';cat=filter=-1}
   return go(a,x,y)
@@ -888,6 +903,7 @@ async function previewAd(payload){
 }
 async function submitForm(f,a){
  const [op,j]=f.dataset.form.split(':')
+ if(op.startsWith('cinema'))return cinemaUI.submit(op,a)
  switch(op){
  case 'mediaupload':return uploadFile(a)
  case 'showcase':{
@@ -983,4 +999,8 @@ setInterval(()=>{
  if(carousel&&!carousel.contains(document.activeElement)&&!carousel.matches(':hover'))moveMarketAd(1)
 },1000)
 setInterval(()=>{if(page==='news'&&!pitchPaused&&!document.hidden&&!$('#pitch-quote')?.contains(document.activeElement))nextPitch()},8500)
+setInterval(async()=>{
+ if(page!=='cinema'||locked||document.hidden||box.open)return
+ try{const d=await api('state');if(page==='cinema'&&!locked&&!d.reset&&d.rev!==db.rev){load(d);cinemaUI.refreshData()}}catch{}
+},15000)
 boot().catch(e=>{if(e.message!=='请重新登录')app.innerHTML='<main class="entry"><section class="ticket">'+para(e.message)+refLink('/','重新进入')+'</section></main>'})

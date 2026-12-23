@@ -4,7 +4,8 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
 import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
-import {mediaDirectory,mediaLimits,mediaType,streamMedia} from './media.js'
+import {mediaDirectory,mediaLimits,mediaType,htmlType,videoDuration,streamMedia} from './media.js'
+import {cinemaStore,cinemaNaturalSlots} from './cinema.js'
 import {showcaseLimits,showcaseUses,validateShowcase} from './showcase.js'
 import {placements,placement,orderState} from './placements.js'
 import {game,start,newUser,week,day,check,str} from './game.js'
@@ -30,10 +31,13 @@ db.exec(`
  CREATE INDEX IF NOT EXISTS byDest ON ledger(dest);
 `)
 const run=(sql,...a)=>db.prepare(sql).run(...a),one=(sql,...a)=>db.prepare(sql).get(...a),all=(sql,...a)=>db.prepare(sql).all(...a)
+if(!all('pragma table_info(media)').some(c=>c.name==='duration'))db.exec('alter table media add column duration REAL')
 const encode=JSON.stringify,random=()=>randomBytes(32).toString('hex'),digest=s=>createHash('sha256').update(s).digest('hex')
 const ownMedia=(uid,id)=>typeof id==='string'?one('select * from media where uid=? and id=?',uid,id):null
-const mediaList=uid=>all('select id,kind,mime,bytes,title,created from media where uid=? order by created desc',uid)
-const mediaUses=(d,id)=>d.projects.some(p=>showcaseUses(p,id))||
+const cinema=cinemaStore(db,id=>typeof id==='string'?one('select * from media where id=?',id):null,showcaseUses,
+ entry=>run('insert into ledger(ref,src,dest,details) values(?,?,?,?)',entry.ref||'',entry.from,entry.to,JSON.stringify(entry)))
+const mediaList=uid=>all('select id,kind,mime,bytes,title,created,duration from media where uid=? order by created desc',uid)
+const mediaUses=(d,id)=>cinema.referenced(id)||d.projects.some(p=>showcaseUses(p,id))||
  d.orders.some(o=>o.creative?.id===id||o.creative?.poster===id)
 const canStream=(d,uid,item,now)=>item.uid===uid||d.projects.some(p=>showcaseUses(p,item.id))||
  d.orders.some(o=>(o.owner===uid||orderState(o,now)==='active')&&(o.creative?.id===item.id||o.creative?.poster===item.id))
@@ -99,6 +103,7 @@ for(const [kind,count] of [['avatars',6],['shops',4]]){
 }
 for(let i=0;i<6;i++)assets['/'+i+'.webp']=[i+'.webp','image/webp']
 for(const [path,type] of [['round-two.js','text/javascript'],['round-two.css','text/css'],['assets/billboard-frame.png','image/png']])assets['/'+path]=[path,type]
+for(const [path,type] of [['cinema-ui.js','text/javascript'],['cinema.css','text/css'],...['scene','building','article','web'].map(n=>['assets/cinema-'+n+'.svg','image/svg+xml'])])assets['/'+path]=[path,type]
 const limits=new Map()
 function rate(key,max){
  let l=limits.get(key)||{n:0,end:0}
@@ -122,9 +127,14 @@ function scope(d,uid,g,isAdmin,x){
   const find=id=>ownMedia(uid,id)
   check(a.op===g.op,'授权操作不一致')
   if(a.op==='upload'){
-   check(/^[a-f0-9]{64}$/.test(a.sha)&&Object.hasOwn(mediaLimits,a.kind)&&['image','video'].includes(a.kind)&&
+    check(/^[a-f0-9]{64}$/.test(a.sha)&&Object.hasOwn(mediaLimits,a.kind)&&['image','video','html'].includes(a.kind)&&
     Number.isSafeInteger(a.bytes)&&a.bytes>0&&a.bytes<=mediaLimits[a.kind],'无效文件声明')
    str(a.title,60)
+  }else if(['cinemaSave','cinemaWithdraw','cinemaLike','cinemaView','cinemaPromote','cinemaCancel'].includes(a.op)){
+   if(a.id&&['cinemaSave','cinemaWithdraw'].includes(a.op)){
+    const c=cinema.get(a.id);check(c?.owner===uid&&c.status!=='blocked','仅可管理本人内容',403)
+   }
+   if(a.op==='cinemaPromote')cinema.quote(a,uid,d,Date.now(),true)
   }else if(a.op==='mediaDelete'){
    check(find(a.id)&&!mediaUses(d,a.id),'素材仍被引用或不可用',409)
   }else if(a.op==='cancel'){
@@ -156,7 +166,7 @@ let uploads=0
 async function upload(req,res,uid,g,hash){
  const q=new URL(req.url,origin).searchParams
  const kind=q.get('kind'),key=q.get('key'),title=str(q.get('title'),60)
- check(['image','video'].includes(kind)&&validKey(key),'请填写有效的媒体类型、标题和请求号')
+ check(['image','video','html'].includes(kind)&&validKey(key),'请填写有效的媒体类型、标题和请求号')
  const bytes=Number(req.headers['content-length'])
  check(Number.isSafeInteger(bytes)&&bytes>0&&bytes<=mediaLimits[kind],'文件大小超限或缺少长度',413)
  check(!g||g.op==='upload'&&g.exact?.bytes===bytes&&g.exact?.kind===kind&&g.exact?.title===title,'委托超出范围',403)
@@ -173,8 +183,8 @@ async function upload(req,res,uid,g,hash){
   }
   check(size===bytes,'文件长度不匹配')
   const a={op:'upload',title,kind,bytes,sha:digest(buffer)}
-  const mime=mediaType(buffer)
-  check(mime?.startsWith(kind+'/'),'仅支持 PNG、JPEG、WebP 图片或含视频轨的 MP4',415)
+  const mime=kind==='html'?htmlType(buffer):mediaType(buffer)
+  check(kind==='html'?mime: mime?.startsWith(kind+'/'),'仅支持 UTF-8 HTML、PNG、JPEG、WebP 图片或含视频轨的 MP4',415)
   const result=tx(()=>{
    const t=lookup(hash)
    check(t&&t.secret,'登录或委托已过期',401)
@@ -190,8 +200,9 @@ async function upload(req,res,uid,g,hash){
    const id=random(),created=Date.now()
    file=mediaDir+'/'+id
    writeFileSync(file,buffer,{flag:'wx',mode:0o600,flush:true})
-   run('insert into media values(?,?,?,?,?,?,?)',id,uid,kind,mime,bytes,title,created)
-   const item={id,kind,mime,bytes,title,created,agent:!!g,key}
+   const duration=kind==='video'?videoDuration(buffer):null
+   run('insert into media(id,uid,kind,mime,bytes,title,created,duration) values(?,?,?,?,?,?,?,?)',id,uid,kind,mime,bytes,title,created,duration)
+   const item={id,kind,mime,bytes,title,created,duration,agent:!!g,key}
    run('insert into receipt values(?,?,?,?)',uid,key,h,encode(item))
    return item
   })
@@ -206,7 +217,7 @@ async function handler(req,res){
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('Referrer-Policy','no-referrer')
- res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+ res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
  const path=req.url.split('?')[0],get=req.method==='GET'
  if(get&&path==='/health')return send(res,{ok:!!one('select id from world'),ready:!pending()})
  if(pending())return init(req,res,path,send,origin)
@@ -271,7 +282,8 @@ async function handler(req,res){
  if(get&&path.startsWith('/media/')){
   const id=path.slice(7)
   const item=/^[a-f0-9]{64}$/.test(id)?one('select * from media where id=?',id):null
-  check(item&&canStream(JSON.parse(one('select json from world').json),uid,item,Date.now()),'素材不可访问',404)
+  check(item&&(canStream(JSON.parse(one('select json from world').json),uid,item,Date.now())||cinema.canStream(uid,id,isAdmin)),'素材不可访问',404)
+  if(item.kind==='html')res.setHeader('Content-Security-Policy',"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
   return streamMedia(req,res,mediaDir+'/'+id,item)
  }
  tick()
@@ -288,9 +300,17 @@ async function handler(req,res){
   }
   if(get&&path==='/api/ads'){
    check(!g||['read','ad','cancel'].includes(g.op),'委托未包含广告查询',403)
-   return {...promotions,orders:d.orders.filter(o=>o.owner===uid).map(o=>({...o,status:orderState(o,now),route:placement(o.type)?.route}))}
+   return {...promotions,orders:d.orders.filter(o=>o.owner===uid).map(o=>({...o,status:orderState(o,now),route:o.type===4?'#live/cinema/'+o.cid:placement(o.type)?.route}))}
   }
   if(get&&path==='/api/news')return x.news(!g||g.op==='read')
+  if(get&&path==='/api/cinema'){
+   check(!g||g.op==='read'||g.op?.startsWith('cinema'),'委托未包含影院查询',403)
+   return {items:cinema.view(uid,isAdmin),orders:d.orders.filter(o=>o.type===4&&o.owner===uid)}
+  }
+  if(!get&&path==='/api/cinema/preview'){
+   check(!g||g.op==='read'||g.op==='cinemaPromote','委托未包含推广预览',403)
+   return cinema.quote(a,uid,d,now)
+  }
   if(!get&&path==='/api/ads/preview'){
    check(!g||g.op==='read'||g.op==='ad','委托未包含广告预览',403)
    const quote=x.adQuote(a)
@@ -299,7 +319,7 @@ async function handler(req,res){
    return {...quote,at:now,reviewUrl:origin+'/#live/ad?'+params}
   }
   if(get&&path==='/api/state'){
-   const v={...x.view(),promotions}
+  const v={...x.view(),promotions,version:JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version,cinemaConfig:{naturalSlots:cinemaNaturalSlots},cinema:cinema.view(uid,isAdmin)}
    if(bearer)return {...v,grant:g,used:!!t.used,expires:t.expires}
    const grants=all('select rowid as id,grantData,expires,used from token where uid=? and grantData is not null',uid).map(r=>({...r,grantData:JSON.parse(r.grantData)}))
    return {...v,log:records(uid),grants,admin:isAdmin,accounts:isAdmin?all('select id,email,enabled,secret is not null as active from account'):[],debts:isAdmin?d.debts:undefined}
@@ -335,7 +355,10 @@ async function handler(req,res){
   }
   rate('actions:'+uid,100)
   let out
-  if(a.op==='mediaDelete'){
+  if(['cinemaSave','cinemaWithdraw','cinemaModerate','cinemaLike','cinemaView','cinemaPromote','cinemaCancel'].includes(a.op)){
+   out=['cinemaPromote','cinemaCancel'].includes(a.op)?cinema.promote(a,uid,d,now,key,!!g):cinema.write(a,uid,isAdmin,!!g,d,now)
+   d.cinemaRev=(d.cinemaRev||0)+1
+  }else if(a.op==='mediaDelete'){
    check(ownMedia(uid,a.id),'素材不存在或无权操作',403)
    check(!mediaUses(d,a.id),'该素材仍被项目或广告订单引用，请先移除引用',409)
    run('delete from media where id=? and uid=?',a.id,uid)
