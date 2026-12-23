@@ -20,6 +20,13 @@
 
 **选型规格**：100–110 BPM、温暖克制的氛围电子 / 轻钢琴铺底、无人声、可循环 11–12 分钟；垫在旁白下约 0.12–0.16 音量；成片响度目标 -16 LUFS 左右、真峰值 ≤ -1.0 dBFS（沿用 60 秒宣传片验收口径）。
 
+## 四、V0.1 初版实际选型（2026-12-23）
+
+- **实际采用**：原创程序化生成的氛围配乐 `original-underscore.wav`（100 BPM、Dmaj7–Bm7–Gmaj7–A6 循环、温暖铺底 + 轻拨弦 + 克制低频脉冲、无人声、690 s），由 `galaxy-mall-share-v0.1/tools/make_bgm.py` 固定随机种子生成。
+- **授权边界**：本片原创生成，无第三方曲库授权限制，可商用、可随成片再分发；替代 A17 的 CC-BY-NC 4.0 MusicGen 曲目。
+- **可沿用音效**：Pixabay Content License 的 whoosh / pop / riser / impact-bass-1 与 SIL OFL 1.1 的 Noto Sans SC 字体，许可口径不变。
+- **工程位置**：`/Users/dq/WorkBuddy/spaces/2026_12_23_15-58-14/galaxy-mall-share-v0.1/assets/bgm/original-underscore.wav`（大体积媒体不入 Git）。
+
 ## 三、入档要求
 
 - 选定曲目后，在 [素材登记清单](../03-assets/asset-registry.md) 新增条目：曲名、来源链接、作者、许可名称、下载日期、是否需署名、商业使用范围、本地路径。
