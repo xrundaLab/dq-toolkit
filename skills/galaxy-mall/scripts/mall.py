@@ -77,6 +77,8 @@ class NoRedirect(request.HTTPRedirectHandler):
 
 def api(path, data=None, binary=None):
     root = os.environ.get("GALAXY_URL","").rstrip("/")
+    if not root:
+        raise ValueError("要访问银河Mall，请先登录并确认服务地址；之后可在‘银河助手’页为这次工作流签发凭证。将服务地址和凭证通过本机安全配置提供给 Agent，不要把密码或凭证贴在聊天里。")
     url = parse.urlsplit(root)
     if not url.hostname or url.username or url.password or url.path or url.query or url.fragment or not (
         url.scheme == "https" or url.scheme == "http" and url.hostname in ("127.0.0.1","localhost")
@@ -84,11 +86,23 @@ def api(path, data=None, binary=None):
         raise ValueError("GALAXY_URL 应为助手页显示的根地址")
     token = os.environ.get("GALAXY_TOKEN","")
     if not re.fullmatch("[0-9a-f]{64}",token):
-        raise ValueError("请在本机设置 GALAXY_TOKEN")
+        raise ValueError("要继续访问或写入银河Mall，请先登录，在‘银河助手’页为这次工作流签发凭证，再通过本机安全配置设置 GALAXY_TOKEN。凭证不要贴在聊天里；没有授权前仍可继续分析已提供的资料。")
     req = request.Request(root+"/api/"+path, data=binary if binary is not None else json.dumps(data, ensure_ascii=False).encode() if data is not None else None,
                           headers={"Authorization":"Bearer "+token, "Content-Type":"application/octet-stream" if binary is not None else "application/json"})
-    with request.build_opener(NoRedirect()).open(req,timeout=120 if binary is not None else 15) as res:
-        return json.load(res)
+    try:
+        with request.build_opener(NoRedirect()).open(req,timeout=120 if binary is not None else 15) as res:
+            return json.load(res)
+    except error.HTTPError as exc:
+        try:
+            detail=json.load(exc).get("error","")
+        except Exception:
+            detail=""
+        if exc.code == 401:
+            raise ValueError("当前登录会话或 Agent 凭证无效、过期或已撤销。请用户登录银河Mall，在‘银河助手’页检查或重新签发工作流凭证，再通过本机安全配置提供；不要索要或转发密码/凭证。") from None
+        if exc.code == 403:
+            suffix=(" 服务端说明："+detail) if detail else ""
+            raise ValueError("当前凭证没有此操作权限，或对象超出授权范围。请检查‘银河助手’页的授权范围；需要增加权限时由用户登录后重新签发。"+suffix) from None
+        raise ValueError("银河Mall 请求失败（HTTP "+str(exc.code)+"). "+detail) from None
 
 
 def package(doc):
