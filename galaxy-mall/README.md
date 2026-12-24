@@ -122,7 +122,7 @@ flowchart TD
 | V0.4.1 | 基础体验与部署 | **已上线**：[#6](https://github.com/xrundaLab/dq-toolkit/issues/6)–[#10](https://github.com/xrundaLab/dq-toolkit/issues/10)，从 GitHub 构建部署；昵称头像、地图、项目资料与版本、简化登录、钱包与账本 |
 | V0.4.2 | 多媒体展示与推广 | **本地验收通过**：[项目多媒体 #16](https://github.com/xrundaLab/dq-toolkit/issues/16)、[广告投放 #13](https://github.com/xrundaLab/dq-toolkit/issues/13)的大屏、商报和集市广告屏、[银河商报 #11](https://github.com/xrundaLab/dq-toolkit/issues/11)。开屏、浮窗和霓虹后续分批，旺铺店铺级重构见 [#21](https://github.com/xrundaLab/dq-toolkit/issues/21)。 |
 | V0.5.0 | 银河影院 V0.1 | **已记录在当前分支**：独立视频/图文/网页内容、素材引用、Agent 命令、影院展映；详见 [CHANGELOG](CHANGELOG.md)、[#17](https://github.com/xrundaLab/dq-toolkit/issues/17) 与 [#14](https://github.com/xrundaLab/dq-toolkit/issues/14)。线上草稿审核闭环需以实际浏览器验收为准 |
-| V0.5 后续迭代 | Agent 连续工作流与反馈 | **需求/技术基线待审**：多权限一次授权、项目/影院线上草稿、统一素材库、文字+多图反馈、Skill 模块化、表单与预览。范围和验收见 [V0.5 文档](docs/v0.5/README.md)；未实施、未验收、未部署 |
+| V0.5 后续迭代 | Agent 连续工作流与反馈 | **需求/技术基线待审**：多权限一次授权、项目/影院线上草稿、统一素材库、文字+多图反馈、Skill 模块化、表单与预览。任务为 [#14](https://github.com/xrundaLab/dq-toolkit/issues/14)、[#16](https://github.com/xrundaLab/dq-toolkit/issues/16)、[#17](https://github.com/xrundaLab/dq-toolkit/issues/17)、[#24](https://github.com/xrundaLab/dq-toolkit/issues/24)、[#25](https://github.com/xrundaLab/dq-toolkit/issues/25)、[#26](https://github.com/xrundaLab/dq-toolkit/issues/26)；范围和验收见 [V0.5 文档](docs/v0.5/README.md)。未实施、未验收、未部署 |
 | 后续（待排期） | 星际买手 · 好物引进 | **计划**：[外部发现与引进转化 #18](https://github.com/xrundaLab/dq-toolkit/issues/18)。先在影院分享外部项目、产品、Skill 与使用发现；反馈积累后开放引进商品、支持意向、关联内部改造项目。 |
 | 远期 | 规模化内容与自主经营 | 收藏、评论；扩街与换铺、营销悬赏；按使用量考虑对象存储、独立内容平台；可控长期 Agent 授权、Agent 独立经营、MCP 与润思插件等探索 |
 
