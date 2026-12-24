@@ -1,0 +1,4 @@
+interface:
+  display_name: "银河Mall 助手"
+  short_description: "研究链接与文件，按业务规则创建项目或影院线上草稿"
+  default_prompt: "请用 $galaxy-mall 阅读我提供的链接和资料，判断适合的发布方式，准备素材并创建线上草稿，返回可编辑预览。"

@@ -1,0 +1,14 @@
+services:
+  galaxy:
+    build: .
+    restart: unless-stopped
+    environment:
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?设置管理员邮箱}
+      ADMIN_NAME: ${ADMIN_NAME:-店长}
+      APP_ORIGIN: ${APP_ORIGIN:?设置 HTTPS 完整域名}
+    volumes:
+      - galaxy_data:/data
+    expose:
+      - "3000"
+volumes:
+  galaxy_data:

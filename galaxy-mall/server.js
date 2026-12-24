@@ -1,0 +1,534 @@
+import {pending,init,fileAsset} from './assets-loader.js'
+import {createServer} from 'node:http'
+import {DatabaseSync} from 'node:sqlite'
+import {randomBytes,randomUUID,createHash,scrypt,timingSafeEqual} from 'node:crypto'
+import {promisify} from 'node:util'
+import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
+import {mediaDirectory,mediaLimits,mediaType,htmlType,videoDuration,streamMedia} from './media.js'
+import {cinemaStore,cinemaNaturalSlots} from './cinema.js'
+import {showcaseLimits,showcaseUses,validateShowcase} from './showcase.js'
+import {placements,placement,orderState} from './placements.js'
+import {game,start,newUser,week,day,check,str} from './game.js'
+import {normalizeGrant,allows,grantAction,permissionCatalog} from './permissions.js'
+const env=process.env,port=+(env.PORT||3000),host=env.HOST||'127.0.0.1',folder=env.DATA_DIR||'./data'
+const local=['127.0.0.1','localhost'].includes(host)
+const origin=env.APP_ORIGIN||'http://127.0.0.1:'+port
+if(!local&&!origin.startsWith('https://'))throw Error('请配置 HTTPS APP_ORIGIN')
+if(new URL(origin).origin!==origin)throw Error('APP_ORIGIN 请勿带路径或尾斜线')
+process.umask(0o077)
+mkdirSync(folder,{recursive:true})
+const mediaDir=mediaDirectory(folder)
+const db=new DatabaseSync(folder+'/mall.sqlite')
+db.exec(`
+ PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL;
+ CREATE TABLE IF NOT EXISTS account(id INTEGER PRIMARY KEY,email TEXT UNIQUE,secret TEXT,enabled INTEGER DEFAULT 1);
+ CREATE TABLE IF NOT EXISTS token(hash TEXT PRIMARY KEY,uid INTEGER,expires INTEGER,grantData TEXT,used TEXT);
+ CREATE TABLE IF NOT EXISTS auth_audit(id INTEGER PRIMARY KEY,uid INTEGER,grantId INTEGER,action TEXT,detail TEXT,at INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS grant_spend(hash TEXT PRIMARY KEY,coins INTEGER NOT NULL DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS project_draft(id TEXT PRIMARY KEY,owner INTEGER NOT NULL,status TEXT NOT NULL,rev INTEGER NOT NULL,body TEXT NOT NULL,projectId INTEGER,created INTEGER NOT NULL,updated INTEGER NOT NULL,source TEXT NOT NULL DEFAULT '本人');
+ CREATE INDEX IF NOT EXISTS projectDraftOwner ON project_draft(owner,updated);
+ CREATE TABLE IF NOT EXISTS project_draft_history(id INTEGER PRIMARY KEY,draftId TEXT NOT NULL,rev INTEGER NOT NULL,uid INTEGER NOT NULL,body TEXT NOT NULL,at INTEGER NOT NULL,UNIQUE(draftId,rev));
+ CREATE TABLE IF NOT EXISTS world(id INTEGER PRIMARY KEY, json TEXT);
+ CREATE TABLE IF NOT EXISTS receipt(uid INTEGER,k TEXT,hash TEXT,body TEXT,PRIMARY KEY(uid,k));
+ CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,uid INTEGER NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,bytes INTEGER NOT NULL,title TEXT NOT NULL,created INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS feedback_item(id TEXT PRIMARY KEY,uid INTEGER NOT NULL,category TEXT NOT NULL,text TEXT NOT NULL,page TEXT NOT NULL,objectType TEXT,objectId TEXT,status TEXT NOT NULL,publicNote TEXT NOT NULL DEFAULT '',internalNote TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL,updated INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS feedback_media(feedbackId TEXT NOT NULL,mediaId TEXT NOT NULL UNIQUE,PRIMARY KEY(feedbackId,mediaId));
+ CREATE INDEX IF NOT EXISTS feedbackOwner ON feedback_item(uid,created DESC);
+ CREATE INDEX IF NOT EXISTS mediaOwner ON media(uid);
+ CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY,ref TEXT,src TEXT,dest TEXT,details TEXT);
+ CREATE INDEX IF NOT EXISTS bySource ON ledger(src);
+ CREATE INDEX IF NOT EXISTS byDest ON ledger(dest);
+`)
+const run=(sql,...a)=>db.prepare(sql).run(...a),one=(sql,...a)=>db.prepare(sql).get(...a),all=(sql,...a)=>db.prepare(sql).all(...a)
+if(!all('pragma table_info(media)').some(c=>c.name==='duration'))db.exec('alter table media add column duration REAL')
+if(!all('pragma table_info(media)').some(c=>c.name==='purpose'))db.exec("alter table media add column purpose TEXT NOT NULL DEFAULT 'general'")
+if(!all('pragma table_info(project_draft)').some(c=>c.name==='source'))db.exec("alter table project_draft add column source TEXT NOT NULL DEFAULT '本人'")
+const encode=JSON.stringify,random=()=>randomBytes(32).toString('hex'),digest=s=>createHash('sha256').update(s).digest('hex')
+const ownMedia=(uid,id)=>typeof id==='string'?one('select * from media where uid=? and id=?',uid,id):null
+const cinema=cinemaStore(db,id=>typeof id==='string'?one('select * from media where id=?',id):null,showcaseUses,
+ entry=>run('insert into ledger(ref,src,dest,details) values(?,?,?,?)',entry.ref||'',entry.from,entry.to,JSON.stringify(entry)))
+ const mediaList=uid=>all("select id,kind,mime,bytes,title,created,duration from media where uid=? and purpose='general' order by created desc",uid)
+const mediaUses=(d,id)=>cinema.referenced(id)||!!one('select 1 from feedback_media where mediaId=?',id)||d.projects.some(p=>showcaseUses(p,id))||
+ d.orders.some(o=>o.creative?.id===id||o.creative?.poster===id)
+const canStream=(d,uid,item,now)=>item.uid===uid||d.projects.some(p=>showcaseUses(p,item.id))||
+ d.orders.some(o=>(o.owner===uid||orderState(o,now)==='active')&&(o.creative?.id===item.id||o.creative?.poster===item.id))
+const stable=value=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?
+ Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value
+const binding=a=>digest(encode(stable(Object.fromEntries(Object.entries(a).filter(([k])=>k!=='key')))))
+const validKey=key=>typeof key==='string'&&/^[a-zA-Z0-9_-]{12,90}$/.test(key)
+const secret=async(s,salt=random())=>salt+':'+(await promisify(scrypt)(s,salt,64)).toString('hex')
+const equal=(a,b)=>timingSafeEqual(Buffer.from(digest(a)),Buffer.from(digest(b)))
+run('insert or ignore into world values(1,?)',encode(start()))
+function tx(fn){
+ db.exec('BEGIN IMMEDIATE')
+ try{
+  const before=one('select json from world').json,d=JSON.parse(before),v=fn(d)
+  if(encode(d)!==before){d.rev++;run('update world set json=?',encode(d))}
+  db.exec('COMMIT');return v
+ }catch(e){db.exec('ROLLBACK');throw e}
+}
+function add(d,csv){
+ const added=[]
+ for(const line of str(csv,20000).split(/\r?\n/)){
+  if(!line.trim()||/^email,name\s*$/i.test(line))continue
+  const [email,name,...extra]=line.split(/[,，]/).map(s=>s.trim())
+  check(!extra.length&&/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email)&&email.length<=160,'每行请填写 邮箱,昵称')
+  const r=run('insert or ignore into account(email) values(?)',email.toLowerCase())
+  if(r.changes){
+   const u=newUser(Number(r.lastInsertRowid),str(name||email.split('@')[0],18),week(Date.now()))
+   d.people.push(u);added.push(u.name)
+  }
+ }
+ return added
+}
+const admin=(env.ADMIN_EMAIL||'').trim().toLowerCase()
+const initialList=env.INITIAL_MEMBERS_B64 ? Buffer.from(env.INITIAL_MEMBERS_B64,'base64').toString('utf8') : ''
+if(!one('select id from account limit 1')){
+ if(!admin)throw Error('首次运行请设置 ADMIN_EMAIL 或执行本地启动脚本')
+ const created=tx(d=>{
+  add(d,admin+','+(env.ADMIN_NAME||'店长'))
+  if(initialList)add(d,initialList)
+  return d.people.length
+ })
+ console.log('New team initialized, accounts:',created)
+}
+if(!one('select id from account where email=?',admin))throw Error('请核对 ADMIN_EMAIL 与已有数据库')
+console.log('Accounts on persistent volume:',one('select count(*) as n from account').n)
+const lookup=hash=>one('select t.*,a.email,a.secret,a.enabled from token t join account a on t.uid=a.id where hash=? and expires>? and enabled=1',hash,Date.now())
+function issue(uid,grant=null){
+ const key=random()
+ run('insert into token values(?,?,?,?,NULL)',digest(key),uid,Date.now()+(grant?1800000:7*day),grant?encode(grant):null)
+ return key
+}
+const secure=origin.startsWith('https:'),name=secure?'__Host-gm':'gm'
+function cookie(res,s){res.setHeader('Set-Cookie',name+'='+s+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+(s?604800:0)+(secure?'; Secure':''))}
+function send(res,data,code=200,type='application/json'){
+ res.writeHead(code,{'Content-Type':type});res.end(type==='application/json'?encode(data):data)
+}
+const assets={'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/art.js':['art.js','text/javascript'],'/ui.css':['ui.css','text/css'],'/galaxy-mall.zip':['galaxy-mall.zip','application/zip']}
+for(const [kind,count] of [['avatars',6],['shops',4]]){
+ for(let i=0;i<count;i++){
+  const file='assets/'+kind+'/'+i+'.png'
+  assets['/'+file]=[file,'image/png']
+ }
+}
+for(let i=0;i<6;i++)assets['/'+i+'.webp']=[i+'.webp','image/webp']
+for(const [path,type] of [['round-two.js','text/javascript'],['round-two.css','text/css'],['assets/billboard-frame.png','image/png']])assets['/'+path]=[path,type]
+for(const [path,type] of [['cinema-ui.js','text/javascript'],['cinema.css','text/css'],...['scene','building','article','web'].map(n=>['assets/cinema-'+n+'.svg','image/svg+xml'])])assets['/'+path]=[path,type]
+const limits=new Map()
+function rate(key,max){
+ let l=limits.get(key)||{n:0,end:0}
+ if(Date.now()>l.end)l={n:0,end:Date.now()+60000}
+ limits.set(key,l);check(++l.n<=max,'操作频繁，请稍后再试',429)
+}
+function tick(){
+ const now=Date.now(),ref='W-'+random().slice(0,14)
+ tx(d=>game(d,0,now,logger(ref)).settle())
+ run('delete from grant_spend where hash in (select hash from token where expires<=?)',now)
+ run('delete from token where expires<=?',now)
+ for(const [k,l] of limits)if(l.end<now)limits.delete(k)
+}
+function logger(ref){return entry=>run('insert into ledger(ref,src,dest,details) values(?,?,?,?)',ref,entry.from,entry.to,encode(entry))}
+function records(uid){
+ const a='人:'+uid,b='店:'+uid,c='待结:'+uid
+ return all('select * from ledger where src in (?,?,?) or dest in (?,?,?) order by id desc',a,b,c,a,b,c).map(x=>({...JSON.parse(x.details),order:x.ref,id:x.id}))
+}
+function scope(d,uid,g,isAdmin,x){
+ if(g.exact){
+  const a=g.exact,p=d.projects.find(p=>p.id===a.p)
+  const find=id=>ownMedia(uid,id)
+  check(a.op===g.op,'授权操作不一致')
+  if(a.op==='upload'){
+    check(/^[a-f0-9]{64}$/.test(a.sha)&&Object.hasOwn(mediaLimits,a.kind)&&['image','video','html'].includes(a.kind)&&
+    Number.isSafeInteger(a.bytes)&&a.bytes>0&&a.bytes<=mediaLimits[a.kind],'无效文件声明')
+   str(a.title,60)
+  }else if(['cinemaSave','cinemaWithdraw','cinemaLike','cinemaView','cinemaPromote','cinemaCancel'].includes(a.op)){
+   if(a.id&&['cinemaSave','cinemaWithdraw'].includes(a.op)){
+    const c=cinema.get(a.id);check(c?.owner===uid&&c.status!=='blocked','仅可管理本人内容',403)
+   }
+   if(a.op==='cinemaPromote')cinema.quote(a,uid,d,Date.now(),true)
+  }else if(a.op==='mediaDelete'){
+   check(find(a.id)&&!mediaUses(d,a.id),'素材仍被引用或不可用',409)
+  }else if(a.op==='cancel'){
+   check(p?.owner===uid&&p.rev===a.rev&&d.orders.some(o=>o.p===p.id&&o.id===a.id&&o.start>Date.now()),'仅可撤销本人待排期订单',403)
+  }else if(a.op==='ad'){
+   const quote=x.adQuote(a,true)
+   check(quote.available>=quote.n,'余额不足')
+  }else if(a.op==='showcase'||a.op==='publish'){
+   if(a.op==='showcase'||a.p!=null)
+    check(p?.owner===uid&&p.rev===a.rev&&(p.editRev??0)===a.editRev,'请刷新自己的项目',409)
+   else check(d.people.find(u=>u.id===uid)?.shop,'请先开店')
+   if(a.showcase!==undefined)validateShowcase(a.showcase,find)
+   check(a.op!=='publish'||!a.save,'保存多媒体资料请选择宣传资料委托')
+  }else check(false,'无效委托')
+  return {op:a.op,p:a.p??null,rev:a.rev,binding:binding(a),...(a.op==='ad'?{v:a.quote.n/100,type:a.type}:{}),exact:stable(a)}
+ }
+
+ if(g.op==='ledger'){check(isAdmin,'仅管理员可授权运营流水',403);return {op:'ledger'}}
+ check(['read','publish','support','feedback'].includes(g.op),'无效委托')
+ const p=d.projects.find(p=>p.id===g.p)
+ if(g.op==='read')return {op:'read'}
+ if(g.op==='publish'&&!g.p)return {op:g.op,p:null}
+ check(p&&p.rev===g.rev,'请刷新目标项目')
+ if(g.op==='publish')check(p.owner===uid,'只可更新主创项目')
+ if(g.op==='support')check(game(d,uid,Date.now()).terms(p).options.includes(g.v),'金额不符合项目规则')
+ return {op:g.op,p:p.id,rev:p.rev,stage:p.s,v:g.op==='support'?g.v:null}
+}
+let uploads=0
+async function upload(req,res,uid,g,hash){
+ const q=new URL(req.url,origin).searchParams,purpose=q.get('purpose')||'general'
+ const kind=q.get('kind'),key=q.get('key'),title=str(q.get('title'),60)
+ check(['image','video','html'].includes(kind)&&['general','feedback'].includes(purpose)&&validKey(key),'请填写有效的媒体类型、用途、标题和请求号')
+ check(purpose!=='feedback'||kind==='image','反馈附件仅支持图片')
+ const bytes=Number(req.headers['content-length'])
+ check(Number.isSafeInteger(bytes)&&bytes>0&&bytes<=mediaLimits[kind],'文件大小超限或缺少长度',413)
+ check(!g||(g.version===1?allows(g,'media','upload',{creating:true}):g.op==='upload'&&g.exact?.bytes===bytes&&g.exact?.kind===kind&&g.exact?.title===title),'委托超出范围',403)
+ rate('upload:'+uid,12)
+ check(uploads<3,'上传繁忙，请稍后重试',429)
+ uploads++
+ let file,committed=false
+ try{
+  const buffer=Buffer.alloc(bytes)
+  let size=0
+  for await(const part of req){
+   check(size+part.length<=bytes,'文件超过声明长度',413)
+   part.copy(buffer,size);size+=part.length
+  }
+  check(size===bytes,'文件长度不匹配')
+  const a={op:'upload',title,kind,...(purpose==='general'?{}:{purpose}),bytes,sha:digest(buffer)}
+  const mime=kind==='html'?htmlType(buffer):mediaType(buffer)
+  check(kind==='html'?mime: mime?.startsWith(kind+'/'),'仅支持 UTF-8 HTML、PNG、JPEG、WebP 图片或含视频轨的 MP4',415)
+  const result=tx(()=>{
+   const t=lookup(hash)
+   check(t&&t.secret,'登录或委托已过期',401)
+   const h=digest(binding(a)+(g?hash:'web'))
+   const prior=one('select * from receipt where uid=? and k=?',uid,key)
+   if(prior){check(prior.hash===h,'同一请求号不可变更参数',409);return JSON.parse(prior.body)}
+   if(g){
+    if(g.version!==1){check(!t.used&&g.binding===binding(a),'委托已使用或文件与授权不符',403);run('update token set used=? where hash=?',key,hash)}
+   }
+   const stats=one('select count(*) as n,coalesce(sum(bytes),0) as bytes from media where uid=?',uid)
+   check(stats.n<mediaLimits.count&&stats.bytes+bytes<=mediaLimits.library,'个人素材库已满，请清理未引用素材',409)
+   const id=random(),created=Date.now()
+   file=mediaDir+'/'+id
+   writeFileSync(file,buffer,{flag:'wx',mode:0o600,flush:true})
+   const duration=kind==='video'?videoDuration(buffer):null
+   run('insert into media(id,uid,kind,mime,bytes,title,created,duration,purpose) values(?,?,?,?,?,?,?,?,?)',id,uid,kind,mime,bytes,title,created,duration,purpose)
+   const item={id,kind,mime,bytes,title,created,duration,purpose,agent:!!g,key}
+   run('insert into receipt values(?,?,?,?)',uid,key,h,encode(item))
+   if(g?.version===1)run('insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),\'mediaUpload\',?,?)',uid,hash,JSON.stringify({key,media:id,bytes,kind}),created)
+   return item
+  })
+  committed=true
+  send(res,result)
+ }finally{
+  uploads--
+  if(file&&!committed){try{unlinkSync(file)}catch(e){if(e.code!=='ENOENT')console.error(e)}}
+ }
+}
+async function handler(req,res){
+ res.setHeader('Cache-Control','no-store')
+ res.setHeader('X-Content-Type-Options','nosniff')
+ res.setHeader('Referrer-Policy','no-referrer')
+ res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+ const path=req.url.split('?')[0],get=req.method==='GET'
+ if(get&&path==='/health')return send(res,{ok:!!one('select id from world'),ready:!pending()})
+ if(pending())return init(req,res,path,send,origin)
+ if(get&&Object.hasOwn(assets,path)){
+  const [file,type]=assets[path]
+  if(type.startsWith('image'))res.setHeader('Cache-Control','private,max-age=3600')
+  return send(res,readFileSync(fileAsset(file)),200,type)
+ }
+ const bearer=req.headers.authorization?.startsWith('Bearer ')
+ const raw=path==='/api/media/upload'&&!get
+ if(!get){
+  check(req.method==='POST'&&req.headers['content-type']?.split(';')[0]===(raw?'application/octet-stream':'application/json'),'请求格式错误',415)
+  if(!bearer)check(req.headers.origin===origin||local&&req.headers.origin==='http://localhost:'+port,'请求来源不一致，请核对 APP_ORIGIN',403)
+ }
+ let a={}
+ if(!get&&!raw){
+  const chunks=[];let n=0
+  for await(const part of req){n+=part.length;check(n<=65536,'请求过大',413);chunks.push(part)}
+  try{a=JSON.parse(Buffer.concat(chunks).toString())}catch{check(false,'JSON 格式错误')}
+  check(a&&typeof a==='object'&&!Array.isArray(a))
+ }
+ if(path==='/api/config'&&get)return send(res,{gate:false})
+ if(path==='/api/permissions'&&get)return send(res,permissionCatalog)
+ if(path==='/api/login'&&!get&&!bearer){
+  rate('logins',90)
+  const email=str(a.email,160).toLowerCase(),pw=str(a.password,180)
+  rate('login:'+email,12)
+  const acct=one('select * from account where email=? and enabled=1',email)
+  const valid=acct?.secret?equal(await secret(pw,acct.secret.split(':')[0]),acct.secret):equal(pw,email)
+  check(acct&&valid,'账号或密码有误',401)
+  check(one('select id from account where id=? and enabled=1 and secret is ?',acct.id,acct.secret),'账号已变更',401)
+  cookie(res,issue(acct.id));return send(res,{reset:!acct.secret})
+ }
+ const hash=digest(bearer?req.headers.authorization.slice(7):req.headers.cookie?.split('; ').find(k=>k.startsWith(name+'='))?.slice(name.length+1)||'')
+ const t=lookup(hash)
+ check(t&&!!t.grantData===!!bearer,'请重新登录',401)
+ const uid=t.uid,isAdmin=!bearer&&t.email===admin,g=bearer?JSON.parse(t.grantData):null
+ if(g?.op==='ledger'){
+  check(t.email===admin&&get&&path==='/api/ledger','仅可读取运营流水',403)
+  const q=new URL(req.url,origin).searchParams
+  const before=Number(q.get('before')??Number.MAX_SAFE_INTEGER)
+  check(Number.isSafeInteger(before)&&before>0,'无效流水游标')
+  const rows=all('select * from ledger where id < ? order by id desc limit 101',before)
+  const entries=rows.slice(0,100).map(x=>({...JSON.parse(x.details),order:x.ref,id:x.id}))
+  return send(res,{entries,next:rows.length>100?entries.at(-1).id:null})
+ }
+ if(!bearer&&!get&&path==='/api/logout'){run('delete from token where hash=?',hash);cookie(res,'');return send(res,{})}
+ if(!bearer&&!get&&path==='/api/password'){
+  rate('change:'+uid,8)
+  const pw=str(a.password,180)
+  check(pw.length>=10&&pw.toLowerCase()!==t.email&&pw===a.password,'新密码至少 10 位，不可等于邮箱或首尾含空格')
+  if(t.secret)check(equal(t.secret,await secret(str(a.old,180),t.secret.split(':')[0])),'原密码不正确')
+  const next=await secret(pw)
+  const token=tx(()=>{
+   check(lookup(hash)?.secret===t.secret,'登录已过期',401)
+   run('update account set secret=? where id=?',next,uid)
+   run('delete from token where uid=?',uid);return issue(uid)
+  })
+  cookie(res,token);return send(res,{})
+ }
+ if(!t.secret){if(get&&path==='/api/state')return send(res,{reset:true});check(false,'请先修改初始密码',403)}
+ if(raw)return upload(req,res,uid,g,hash)
+ if(get&&path==='/api/project-drafts'){
+  check(!g||g.version===1&&g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','create','edit'].includes(a)))||g.op==='read'||g.op==='publish','委托未包含项目草稿读取',403)
+  const rows=all('select id,owner,status,rev,body,projectId,created,updated,source from project_draft where owner=? order by updated desc',uid)
+  const items=rows.filter(row=>!g||g.version!==1||g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','edit','publish'].includes(a))&&(s.range==='own'||row.projectId!=null&&s.ids.includes(row.projectId))))
+  return send(res,{items:items.map(row=>({...row,body:JSON.parse(row.body),url:origin+'/#live/project-draft/'+row.id}))})
+ }
+ if(get&&path.startsWith('/api/project-drafts/')){
+  const id=path.slice('/api/project-drafts/'.length),row=one('select * from project_draft where id=? and owner=?',id,uid)
+  check(row,'草稿不存在或无权访问',404)
+  check(!g||g.version===1&&g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','edit','publish'].includes(a))&&(s.range==='own'||row.projectId!=null&&s.ids.includes(row.projectId)))||g.op==='read'||g.op==='publish','委托未包含项目草稿读取',403)
+  return send(res,{...row,body:JSON.parse(row.body),url:origin+'/#live/project-draft/'+row.id})
+ }
+ if(get&&path==='/api/drafts'){
+  const can=(module,...actions)=>!g||g.version===1&&g.scopes.some(s=>s.module===module&&actions.some(x=>s.actions.includes(x))&&s.range==='own')
+  check(!g||g.version===1,'此旧式凭证不能查询草稿箱',403)
+  const projects=can('projects','read','edit','create','publish')?all("select id,owner,status,rev,body,created,updated,source from project_draft where owner=? and status='draft'",uid).map(r=>({...r,type:'project',title:JSON.parse(r.body).name||'未命名项目草稿',cover:JSON.parse(r.body).showcase?.cover||null,editUrl:origin+'/#live/project-draft/'+r.id,previewUrl:origin+'/#live/project-draft/'+r.id})):[]
+  const cinemaRows=can('cinema','read','edit','create','publish')?all("select id,body,owner from cinema where owner=?",uid).map(r=>JSON.parse(r.body)).filter(c=>c.status==='draft').map(c=>({...c,type:'cinema',title:c.title||'未命名影院草稿',editUrl:origin+'/#live/cinema-edit/'+c.id,previewUrl:origin+'/#live/cinema/'+c.id,source:one('select agent from cinema_audit where content=? order by at asc limit 1',c.id)?.agent?'Agent':'本人'})):[]
+  const items=[...projects,...cinemaRows].sort((a,b)=>(b.updated||0)-(a.updated||0))
+  return send(res,{items})
+ }
+ if(path==='/api/drafts/delete'&&!get){
+  check(!g||g.version===1,'此旧式凭证不能删除草稿',403)
+  check(['project','cinema'].includes(a.type)&&typeof a.id==='string'&&validKey(a.key),'无效草稿删除请求')
+  if(g)check(a.type==='project'?allows(g,'projects','edit',{id:a.id,owner:uid}):allows(g,'cinema','edit',{id:a.id,owner:uid}),'委托未包含草稿编辑权限',403)
+  const id=a.id
+  if(a.type==='project'){
+   const row=one("select id from project_draft where id=? and owner=? and status='draft'",id,uid);check(row,'草稿不存在或不可删除',404)
+   run('delete from project_draft_history where draftId=?',id);run('delete from project_draft where id=? and owner=?',id,uid)
+  }else{
+   const row=one("select body from cinema where id=? and owner=?",id,uid),body=row&&JSON.parse(row.body);check(body?.status==='draft','草稿不存在或不可删除',404)
+   run('delete from cinema_audit where content=?',id);run('delete from cinema_like where id=?',id);run('delete from cinema_view where id=?',id);run('delete from cinema where id=? and owner=?',id,uid)
+  }
+  return send(res,{id,type:a.type,deleted:true,mediaPreserved:true})
+ }
+ if(get&&path==='/api/feedback'){
+  check(!g||g.version===1&&g.scopes.some(s=>s.module==='feedback'&&s.actions.includes('read')),'委托未包含反馈查询',403)
+  const rows=all(isAdmin?'select * from feedback_item order by created desc':'select * from feedback_item where uid=? order by created desc',...(isAdmin?[]:[uid]))
+  return send(res,{items:rows.map(item=>({...item,internalNote:isAdmin?item.internalNote:undefined,attachments:all('select m.id,m.kind,m.title,m.mime,m.bytes,m.created from feedback_media f join media m on m.id=f.mediaId where f.feedbackId=?',item.id)}))})
+ }
+ if(path==='/api/feedback'&&!get){
+  check(a&&typeof a==='object','无效反馈')
+  if(g)check(g.version===1&&allows(g,'feedback','submit',{creating:true}),'委托未包含反馈提交',403)
+  const category=a.category,text=str(a.text,3000),pageName=str(a.page||'',300,false),objectType=str(a.objectType||'',40,false),objectId=str(a.objectId||'',100,false)
+  check(['问题反馈','体验优化','功能建议'].includes(category),'请选择反馈类型')
+  check(text.trim().length>0,'请填写反馈内容')
+  check(Array.isArray(a.attachments||[])&&(a.attachments||[]).length<=5,'最多添加 5 张图片')
+  const attachments=[...new Set(a.attachments||[])]
+  check(attachments.length===(a.attachments||[]).length,'反馈图片不能重复')
+  check(validKey(a.key),'需要唯一请求号')
+  const h=digest(encode(g?.binding?stable(a):a)+(bearer?hash:'web'))
+  const prior=one('select * from receipt where uid=? and k=?',uid,a.key)
+  if(prior){check(prior.hash===h,'同一请求号不可变更参数',409);return send(res,JSON.parse(prior.body))}
+  const id=randomUUID(),now=Date.now()
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   const receipt=one('select * from receipt where uid=? and k=?',uid,a.key)
+   if(receipt){check(receipt.hash===h,'同一请求号不可变更参数',409);db.exec('COMMIT');return send(res,JSON.parse(receipt.body))}
+   for(const mediaId of attachments){const media=ownMedia(uid,mediaId);check(media&&media.kind==='image'&&media.purpose==='feedback','反馈图片不存在或用途不符',403)}
+   run('insert into feedback_item(id,uid,category,text,page,objectType,objectId,status,created,updated) values(?,?,?,?,?,?,?,\'待处理\',?,?)',id,uid,category,text,pageName,objectType||null,objectId||null,now,now)
+   for(const mediaId of attachments)run('insert into feedback_media(feedbackId,mediaId) values(?,?)',id,mediaId)
+   const out={id,uid,category,text,page:pageName,objectType:objectType||null,objectId:objectId||null,status:'待处理',publicNote:'',created:now,updated:now,attachments}
+   run('insert into receipt values(?,?,?,?)',uid,a.key,h,encode(out))
+   if(g?.version===1)run("insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),'feedbackSubmit',?,?)",uid,hash,JSON.stringify({key:a.key,feedback:id,attachments:attachments.length}),now)
+   db.exec('COMMIT');return send(res,out)
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }
+ const feedbackMatch=!get&&/^\/api\/feedback\/([a-f0-9-]+)$/.exec(path)
+ if(feedbackMatch){
+  check(isAdmin,'仅管理员可处理反馈',403)
+  const item=one('select * from feedback_item where id=?',feedbackMatch[1]);check(item,'反馈不存在',404)
+  check(['待处理','处理中','已完成','暂不处理'].includes(a.status),'无效处理状态')
+  const publicNote=str(a.publicNote||'',2000),internalNote=str(a.internalNote||'',4000),now=Date.now()
+  run('update feedback_item set status=?,publicNote=?,internalNote=?,updated=? where id=?',a.status,publicNote,internalNote,now,item.id)
+  return send(res,{id:item.id,status:a.status,publicNote,updated:now})
+ }
+ if(get&&path.startsWith('/media/')){
+  const id=path.slice(7)
+  const item=/^[a-f0-9]{64}$/.test(id)?one('select * from media where id=?',id):null
+  check(item&&(item.purpose==='feedback'?item.uid===uid||isAdmin:canStream(JSON.parse(one('select json from world').json),uid,item,Date.now())||cinema.canStream(uid,id,isAdmin)),'素材不可访问',404)
+  if(item.kind==='html')res.setHeader('Content-Security-Policy',"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
+  return streamMedia(req,res,mediaDir+'/'+id,item)
+ }
+ tick()
+ let removed
+ const result=tx(d=>{
+  const now=Date.now(),x=game(d,uid,now,logger(a.key||''),bearer,id=>ownMedia(uid,id))
+  const promotions={placements:placements.map(slot=>{
+   const queueEnd=d.orders.filter(o=>o.type===slot.id).reduce((end,o)=>Math.max(end,o.end),0)
+   return {...slot,orderable:slot.orderable!==false,queueEnd,next:Math.max(now,queueEnd)}
+  }),mediaLimits,showcaseLimits}
+  if(get&&path==='/api/media'){
+   check(!g||(g.version===1?g.scopes.some(s=>s.module==='media'&&s.actions.some(a=>['read','upload'].includes(a))):['read','upload','mediaDelete','showcase','publish','ad'].includes(g.op)),'委托未包含素材读取',403)
+   const items=mediaList(uid).filter(item=>!g||g.version!==1||g.scopes.some(s=>s.module==='media'&&s.actions.includes('read')&&(s.range==='own'||s.ids.includes(item.id))))
+   return {items,limits:mediaLimits}
+  }
+  if(get&&path==='/api/ads'){
+   check(!g||['read','ad','cancel'].includes(g.op),'委托未包含广告查询',403)
+   return {...promotions,orders:d.orders.filter(o=>o.owner===uid).map(o=>({...o,status:orderState(o,now),route:o.type===4?'#live/cinema/'+o.cid:placement(o.type)?.route}))}
+  }
+  if(get&&path==='/api/news')return x.news(!g||g.op==='read')
+  if(get&&path==='/api/opportunities'){
+   const scopes=g?.version===1?g.scopes.filter(s=>s.module==='projects'&&s.actions.includes('read')):[]
+   check(!g || (g.version===1 ? scopes.length>0 : g.op==='read'),'委托未包含项目查询权限',403)
+   const visible=d.projects.filter(p=>!g||g.version!==1||scopes.some(s=>s.range==='own'?p.owner===uid:s.ids.includes(p.id)))
+   return {items:visible.flatMap(p=>p.leads.filter(item=>item.by===uid||p.owner===uid).map(item=>({...item,p:p.id}))).sort((a,b)=>(b.time||0)-(a.time||0))}
+  }
+  if(get&&path==='/api/cinema'){
+   check(!g||(g.version===1?g.scopes.some(s=>s.module==='cinema'&&s.actions.some(a=>['read','create','edit'].includes(a))):g.op==='read'||g.op?.startsWith('cinema')),'委托未包含影院查询',403)
+   const items=cinema.view(uid,isAdmin).filter(item=>!g||g.version!==1||g.scopes.some(s=>s.module==='cinema'&&s.actions.some(a=>['read','edit','publish','withdraw','like','promote','cancel'].includes(a))&&(s.range==='own'?item.owner===uid:s.ids.includes(item.id))))
+   return {items,orders:d.orders.filter(o=>o.type===4&&o.owner===uid)}
+  }
+  if(!get&&path==='/api/cinema/preview'){
+   check(!g||g.op==='read'||g.op==='cinemaPromote','委托未包含推广预览',403)
+   return cinema.quote(a,uid,d,now)
+  }
+  if(!get&&path==='/api/ads/preview'){
+   check(!g||g.op==='read'||g.op==='ad','委托未包含广告预览',403)
+   const quote=x.adQuote(a)
+   const {p,rev,type,creative,target,useBudget}=quote
+   const params=new URLSearchParams({draft:encode({p,rev,type,creative,target,useBudget})})
+   return {...quote,at:now,reviewUrl:origin+'/#live/ad?'+params}
+  }
+  if(get&&path==='/api/state'){
+   check(!g||g.version!==1||g.scopes.some(s=>s.actions.includes('read')),'委托未包含查询权限',403)
+  const v={...x.view(),promotions,version:JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version,cinemaConfig:{naturalSlots:cinemaNaturalSlots},cinema:cinema.view(uid,isAdmin),permissions:permissionCatalog}
+   if(bearer){
+    if(g.version===1){
+     const permits=(module,...actions)=>g.scopes.some(s=>s.module===module&&actions.some(a=>s.actions.includes(a)))
+     const projectScopes=g.scopes.filter(s=>s.module==='projects'&&s.actions.some(a=>['read','create','edit','publish'].includes(a)))
+     const cinemaScopes=g.scopes.filter(s=>s.module==='cinema'&&s.actions.some(a=>['read','create','edit','publish'].includes(a)))
+     const allowed=(scopes,id,owner)=>scopes.some(s=>s.range==='own'?owner===uid:s.ids.includes(id))
+     v.projects=projectScopes.length?v.projects.filter(p=>allowed(projectScopes,p.id,p.owner)):[]
+     const visibleOwnerIds=new Set(v.projects.map(p=>p.owner).concat(uid))
+     v.people=v.people.filter(p=>visibleOwnerIds.has(p.id))
+     v.cinema=cinemaScopes.length?v.cinema.filter(c=>allowed(cinemaScopes,c.id,c.owner)):[]
+     if(!permits('ads','read'))delete v.promotions
+     if(!permits('economy','read')){delete v.invest;delete v.self.coins;delete v.self.cash}
+     if(!projectScopes.length)delete v.news
+    }
+    return {...v,grant:g,used:!!t.used,expires:t.expires}
+   }
+   const grants=all('select rowid as id,grantData,expires,used,coalesce((select coins from grant_spend where hash=token.hash),0) as spent from token where uid=? and grantData is not null',uid).map(r=>({...r,grantData:JSON.parse(r.grantData)}))
+   return {...v,log:records(uid),grants,admin:isAdmin,accounts:isAdmin?all('select id,email,enabled,secret is not null as active from account'):[],debts:isAdmin?d.debts:undefined}
+  }
+  if(get&&path==='/api/rules'){
+   const {rules,ruleVersion,issued,projectFilters}=x.view();return {rules,ruleVersion,issued,projectFilters,...promotions,url:origin+'/#rules'}
+  }
+  check(!get,'没有此接口',404)
+  if(!bearer&&path==='/api/grant'){
+   rate('grants:'+uid,20)
+   if(a.scopes){
+    const expires=Number(a.expiresInMs??1800000)
+    check(Number.isSafeInteger(expires)&&expires>=60000&&expires<=30*day,'凭证有效期须为 1 分钟至 30 天')
+    const grant=normalizeGrant(a,uid),token=issue(uid,grant),tokenHash=digest(token)
+    run('update token set expires=? where hash=?',Date.now()+expires,tokenHash)
+    run("insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),'issue',?,?)",uid,tokenHash,JSON.stringify({scopes:grant.scopes,expires}),Date.now())
+    return {token,grant,expires:Date.now()+expires}
+   }
+   const grant=scope(d,uid,a,isAdmin,x);return {token:issue(uid,grant),grant}
+  }
+  if(!bearer&&path==='/api/revoke'){
+   const row=one('select rowid from token where uid=? and rowid=? and grantData is not null',uid,+a.id)
+   if(row)run("insert into auth_audit(uid,grantId,action,detail,at) values(?,?,'revoke','{}',?)",uid,+a.id,Date.now())
+   run('delete from token where uid=? and rowid=? and grantData is not null',uid,+a.id);return {}
+  }
+  if(isAdmin&&path==='/api/users'){
+   if(a.csv)return {added:add(d,a.csv)}
+   check(+a.id!==uid&&typeof a.enabled==='boolean','不能停用自己')
+   run('update account set enabled=? where id=?',+a.enabled,+a.id)
+   run('delete from token where uid=?',+a.id);return {}
+  }
+  check(path==='/api/action','无效接口',404)
+  const key=a.key
+  check(validKey(key),'需要唯一请求号')
+  const h=digest(encode(g?.binding?stable(a):a)+(bearer?hash:'web'))
+  const prior=one('select * from receipt where uid=? and k=?',uid,key)
+  if(prior){check(prior.hash===h,'同一请求号不可变更参数',409);return JSON.parse(prior.body)}
+  if(g){
+   if(g.version===1){
+    const permission=grantAction(a)
+    check(permission,'此操作未开放给多权限 Agent 凭证',403)
+    const {module,action}=permission
+    const id=a.id??a.p??a.cid,owner=a.op?.startsWith('projectDraft')?(id==null?undefined:one('select owner from project_draft where id=?',id)?.owner):module==='cinema'?cinema.get(id)?.owner:module==='projects'?d.projects.find(p=>p.id===id)?.owner:uid
+    check(allows(g,module,action,{id,owner,creating:!id&&['create','publish'].includes(action)}),'委托超出范围',403)
+   }else{
+    check(!t.used&&(g.binding?g.binding===binding(a):a.op===g.op&&g.op!=='read'&&(a.p??null)===g.p&&(!g.p||a.rev===g.rev)&&!a.showcase?.images?.length&&!a.showcase?.videos?.length&&!a.showcase?.cover&&
+     (g.op!=='support'||a.v===g.v&&a.stage===g.stage)),'委托已使用或超出范围',403)
+    run('update token set used=? where hash=?',key,hash)
+   }
+  }
+  const amount=g?.version===1?(a.op==='support'?Number(a.v):a.op==='ad'?Number(x.adQuote(a,true).n)/100:a.op==='cinemaPromote'?Number(a.quote?.n)/100:0):0
+  if(g?.version===1&&amount>0&&g.maxCoins!==null){
+   const spent=one('select coins from grant_spend where hash=?',hash)?.coins??0
+   check(spent+amount<=g.maxCoins,'已达到此凭证累计金额上限',403)
+  }
+  rate('actions:'+uid,100)
+  let out
+  if(a.op==='projectDraftSave'){
+   let current=a.id?one('select * from project_draft where id=?',a.id):null
+   check(!a.id||current?.owner===uid,'仅可编辑本人草稿',403)
+   check(!current||current.status==='draft','已发布草稿不能修改',409)
+   check(!current||a.rev===current.rev,'项目草稿已变化，请刷新',409)
+   check(a.data&&typeof a.data==='object'&&!Array.isArray(a.data),'请提供项目字段')
+   const probe=structuredClone(d),px=game(probe,uid,now,()=>{},bearer,id=>ownMedia(uid,id))
+   px.write('publish',{...a.data,op:'publish'},key)
+   const id=current?.id??randomUUID(),rev=(current?.rev??0)+1,at=now
+   run('insert into project_draft(id,owner,status,rev,body,projectId,created,updated,source) values(?,?,?,?,?,NULL,?,?,?) on conflict(id) do update set rev=excluded.rev,body=excluded.body,updated=excluded.updated',id,uid,'draft',rev,encode(a.data),current?.created??at,at,current?.source||(g?'Agent':'本人'))
+   run('insert into project_draft_history(draftId,rev,uid,body,at) values(?,?,?,?,?)',id,rev,uid,encode(a.data),at)
+   out={id,owner:uid,status:'draft',rev,body:a.data,created:current?.created??at,updated:at,source:current?.source||(g?'Agent':'本人'),url:origin+'/#live/project-draft/'+id}
+  }else if(a.op==='projectDraftPublish'){
+   const current=one('select * from project_draft where id=? and owner=?',a.id,uid)
+   check(current,'草稿不存在或无权发布',404)
+   check(current.status==='draft'&&current.rev===a.rev,'草稿已变化或已发布',409)
+   const saved=JSON.parse(current.body),published=x.write('publish',{...saved,op:'publish'},key)
+   run("update project_draft set status='published',projectId=?,updated=? where id=? and owner=? and rev=?",published.p,now,a.id,uid,a.rev)
+   out={...published,id:a.id,status:'published',url:origin+'/#live/project/'+published.p}
+  }else if(['cinemaSave','cinemaWithdraw','cinemaModerate','cinemaLike','cinemaView','cinemaPromote','cinemaCancel'].includes(a.op)){
+   out=['cinemaPromote','cinemaCancel'].includes(a.op)?cinema.promote(a,uid,d,now,key,!!g):cinema.write(a,uid,isAdmin,!!g,d,now)
+   d.cinemaRev=(d.cinemaRev||0)+1
+  }else if(a.op==='mediaDelete'){
+   check(ownMedia(uid,a.id),'素材不存在或无权操作',403)
+   check(!mediaUses(d,a.id),'该素材仍被项目或广告订单引用，请先移除引用',409)
+   run('delete from media where id=? and uid=?',a.id,uid)
+   removed=a.id;out={id:a.id,deleted:true}
+  }else out=x.write(a.op,a,key)
+  const r={...out,key,uid,agent:!!g,at:now,op:a.op}
+  if(g?.version===1&&amount>0)run('insert into grant_spend(hash,coins) values(?,?) on conflict(hash) do update set coins=coins+excluded.coins',hash,amount)
+  if(g?.version===1)run('insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),?,?,?)',uid,hash,a.op,JSON.stringify({key,object:a.id??a.p??a.cid??null,ok:true}),now)
+  run('insert into receipt values(?,?,?,?)',uid,key,h,encode(r))
+  return r
+ })
+ if(removed){try{unlinkSync(mediaDir+'/'+removed)}catch(e){if(e.code!=='ENOENT')console.error(e)}}
+ send(res,result)
+}
+setInterval(tick,60000).unref()
+createServer((req,res)=>handler(req,res).catch(e=>{
+ if(!e.status)console.error(e)
+ if(!res.headersSent)send(res,{error:e.status?e.message:'服务异常，请保留原请求并联系管理员'},e.status||500)
+})).listen(port,host,()=>console.log('银河Mall · '+origin))

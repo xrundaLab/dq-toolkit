@@ -34,3 +34,17 @@ DQ 维护的 Skill、插件和小工具，供团队查阅、安装和追踪版�
 在 Codex 中可输入「使用 $xruns-design，把这份 Markdown 底稿制作成可编辑的 PPTX，保留原始数据、引用和已有的优秀构图」。PPT 字号与版式为试用建议，欢迎在 PR 中按页说明使用场景、问题和修改建议。
 
 源码模式保留同仓的 runs-design 目录。若要离线查询完整目录，先按 [预览说明](runs-design/PREVIEW.md) 组装门户，再从仓库根目录运行 `python3 skills/xruns-design/scripts/package.py xruns-design.zip`。将包内的 xruns-design 目录解压到 Codex 个人技能目录即可使用。完整交互示例通过规范站查看。
+
+## 银河Mall · 银河商业街
+
+**让创意开张，让价值发生。**
+
+团队 Vibe Coding 商业化实验室与人机协同经营平台。像素商业街连接店铺与项目集市、银河影院、银河商报和内部经营实践。Agent 通过 galaxy-mall Skill 以用户身份受托操作；用户与 Agent 共用规则、权限和业务数据。
+
+**V0.5.0（团队内测）**已记录银河影院视频/图文/网页内容流、素材引用、受托操作和影院优先展映。当前 V0.5 后续迭代进入需求与技术设计阶段，重点是跨步骤 Agent 授权、项目/影院线上草稿与编辑预览、统一个人素材库、用户反馈闭环、Skill 工作流及表单体验。该后续范围尚未实现或验收。
+
+- [产品定位、已实现能力、技术架构、部署与版本路线](galaxy-mall/README.md)
+- [V0.5 后续迭代基线](galaxy-mall/docs/v0.5/README.md)
+- [galaxy-mall Skill 源码](skills/galaxy-mall/SKILL.md) · [当前下载包](galaxy-mall/web/galaxy-mall.zip)
+
+安装 Skill 时保留完整目录并检查包版本。现行 Skill 仍要求本地草稿及若干单次精确委托；跨步骤授权和线上草稿工作流是本轮计划，不能按已实现能力承诺。产品版本和部署状态以 CHANGELOG、验收记录及已批准发布提交为准。
