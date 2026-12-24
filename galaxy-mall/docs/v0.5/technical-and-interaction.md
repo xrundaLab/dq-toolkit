@@ -6,6 +6,10 @@
 
 分支 package.json 为 0.5.0；CHANGELOG 将 V0.5.0 记录为影院 V0.1。#23 已将集市总资产与地图欢迎语改动合入；#21 旺铺重构独立于本轮。现有 #14、#16、#17 均含 Agent、素材、影院要求，避免重复创建同类任务。
 
+开发前关系核对：远端分支发布提交为 bb71bfe（银河影院 V0.1 / Mall V0.5.0）；之后有 #23 合并记录 008be7b；#5 仍为开放 Draft PR，包含这条长期开发分支，本轮不合并或更新 PR 状态。#5 记录的 Coolify V0.4.2 发布提交为 7f4c03b，自动部署关闭，SQLite 与 media 配套备份已隔离恢复验证；V0.5.0 是否部署没有独立当前态证据，按未验证处理。PR #5 与 LIVE-ARCHIVE 是提交记录，不是可供本地测试的生产恢复库。
+
+本地 V0.4.2 源码快照与远端 bb71bfe 的 server.js、cinema.js、media.js、game.js、rules.js、backup.js、主要前端和 Skill 源码逐项 SHA-256 相同。V0.4.2 本地副本没有 web/galaxy-mall.zip；远端包中的 Skill 文件与仓库 SKILL.md SHA-256 相同，属于本地副本缺少生成包，不是未归档源代码差异。未复制 V0.4.2/output 下 SQLite 或媒体进入开发环境。
+
 ## 现有实现与差距
 
 | 面 | 已有实现 | 差距/验证限制 |
@@ -31,7 +35,7 @@
 | 素材 | 查本人素材、上传、引用、预览 | 检查引用后删除未使用素材 | 绕引用删除、删除他人素材 |
 | 反馈 | 创建、查本人记录 | 管理员处理状态/备注 | 越权看全员敏感附件、批量不可逆删除 |
 
-建议 token 绑定 subject UID、scopes（动作+资源范围）、expires_at、revoked_at、金额预算（仅资金动作）、数量/频率上限、grant ID。token 仅签发时展示，不进日志、仓库、文档或 URL。每个请求用新的 UUID key；同 key 同参数返原 receipt，不同参数 409。可在同一 token 下使用多个 key。每次写入由服务端验证 scope、owner、对象版本、金额、次数与状态，落 actor/agent/grant/action/object/key/time/result 审计。撤销和过期立即阻断后续请求。对旧单 op token 设置兼容期。
+建议 token 绑定 subject UID、scopes（动作+资源范围）、expires_at、revoked_at、金额预算（仅资金动作）、数量/频率上限、grant ID。项目范围至少支持本人全部项目或指定项目；影院支持本人全部内容或指定内容。本人全部范围允许创建尚无对象 ID 的草稿。token 仅签发时展示，不进日志、仓库、文档或 URL。每个请求用新的 UUID key；同 key 同参数返原 receipt，不同参数 409。可在同一 token 下使用多个 key。每次写入由服务端验证 scope、owner、对象版本、金额、次数与状态，落 actor/agent/grant/action/object/key/time/result 审计。撤销和过期立即阻断后续请求。对旧单 op token 设置兼容期。
 
 建议复用 /api/grant、/api/revoke、/api/action、/api/media/upload，扩展 scope 列表；增加本人授权摘要、草稿和反馈路由。路径仅是设计方向，实施时按实际接口文档定稿。
 
@@ -39,7 +43,7 @@
 
 影院现有独立表，可复用内容 ID 并保留 owner/status/rev/字段/素材 ID，补全稳定 URL、修改记录与编辑权限。项目应增加独立 draft 存储（owner、draft ID、目标类型、字段 JSON、素材引用、rev、创建/更新时间），发布时调用现有项目规则和版本写入，不把未审核草稿写入正式项目/账本。只有在兼容边界清楚时才考虑统一草稿表。
 
-预览 URL 不携带凭证；默认要求登录并校验所有者和 scope。URL 只定位对象，不授权编辑/发布。若确需匿名只读，另加可撤销短效只读签名。读写用 rev 乐观并发；保存递增 rev 并记录修改。删除内容只解除引用，不删除媒体文件。
+预览 URL 不携带凭证；默认要求登录并校验所有者和 scope。未登录时完成登录后直接回到该草稿，不要求再次签发凭证。URL 只定位对象，不授权编辑/发布；本轮不开发匿名草稿分享。读写用 rev 乐观并发；保存递增 rev 并记录修改。删除内容只解除引用，不删除媒体文件。
 
 拟议 API 合同（尚未实现）：创建草稿返回 id/rev/editUrl/previewUrl；按 id 读取、PATCH 更新、发布；媒体列表/上传/引用；反馈创建、本人查询、管理员查询/更新状态。实施后必须同步 Skill 与服务端，不能把拟议路由当现有能力宣传。
 
@@ -53,6 +57,8 @@
 - 沿用现有像素体系；不借机做全站重构。
 
 ## 数据保护
+
+反馈图片复用媒体目录和容量/格式校验，但标记为 feedback 用途；附件访问仅限提交用户及管理员，不进入项目、影院和广告素材选择器。用户可见处理说明和管理员内部备注分字段存储并分别鉴权。
 
 继续使用现有 Node.js/SQLite/媒体持久化。增量迁移幂等可重跑；先复制旧库和 media 做恢复测试，再迁移。不得重写 ledger 或清理历史 world、cinema、orders、receipt、token、media。迁移后核对 integrity_check、账本、所有者、媒体 ID 引用、附件文件。数据库与媒体配对备份恢复。
 
