@@ -12,8 +12,8 @@
 
 - 应用版本：V0.5.1（`galaxy-mall/package.json`）。服务端 `/api/state` 返回相同包版本。
 - Git 分支：`codex/add-galaxy-mall`。
-- PR：[#5](https://github.com/xrundaLab/dq-toolkit/pull/5)，复用现有 PR，不新建。
-- Release 时间、合并提交、Tag、Release、Skill SHA-256、线上服务健康、容器版本与 ZIP 可用性：部署完成后补记。
+- PR：[#5](https://github.com/xrundaLab/dq-toolkit/pull/5)（合并）；发布镜像修复 PR：[#32](https://github.com/xrundaLab/dq-toolkit/pull/32)（合并）。
+- Release：[`galaxy-mall-v0.5.1`](https://github.com/xrundaLab/dq-toolkit/releases/tag/galaxy-mall-v0.5.1)。最终部署提交为 `f85f04013b638b45b4d3fb968ba7d1056431a2c1`。
 - Skill 下载入口：线上助手页；文件为 `galaxy-mall.zip`。最终版本 SHA-256 与升级方式部署后补记。
 - Skill 更新建议：停用旧版前先备份个人配置；删除旧 `galaxy-mall` Skill 目录，再从助手页下载并解压完整包，避免旧 CLI 与新文档混用。服务 URL 和凭证放在本机安全配置，不写入 Skill 目录或文档。
 
@@ -55,11 +55,11 @@
 
 ## 发布状态（部署后填写）
 
-- 生产版本 / 部署时间 / 线上地址：待部署记录。
-- 镜像 / Git 提交 / Tag / GitHub Release：待部署记录。
-- 生产备份与恢复检查：待部署记录。
-- 容器 / 健康 / 迁移 / 版本 / Skill 包技术检查：待部署记录。
-- Skill 下载地址 / SHA-256：待构建及部署后记录。
+- 生产版本 / 部署时间 / 线上地址：V0.5.1，2026-12-24 12:26 UTC 完成第二次部署；https://kikisunny-galaxy.labs.xrunda.com。
+- 镜像 / Git 提交 / Tag / GitHub Release：镜像 `1yiz2afxrycx5d6gyrkynqa2:f85f04013b638b45b4d3fb968ba7d1056431a2c1`；Tag `galaxy-mall-v0.5.1`；[GitHub Release](https://github.com/xrundaLab/dq-toolkit/releases/tag/galaxy-mall-v0.5.1)。
+- 生产备份与恢复检查：部署前生产 SQLite/媒体配对备份完成，SQLite 完整性与媒体引用配对核对通过；未做隔离恢复演练。
+- 容器 / 健康 / 迁移 / 版本 / Skill 包技术检查：容器 `Running (healthy)`；`/health` 返回 HTTP 200、`ok=true, ready=true`；只读 `PRAGMA integrity_check` 为 `ok`；应用版本 `0.5.1`；关键表（账号、影院、审计、反馈、素材、项目草稿、项目草稿历史等）存在。线上包下载 HTTP 200，24,549 字节，SHA-256 与发布 ZIP 一致。
+- Skill 下载地址 / SHA-256：<https://kikisunny-galaxy.labs.xrunda.com/galaxy-mall.zip>；`3efb2ce77922413736cc4731da973cec40ab35659b62783f43583151690b3270`。
 - 业务验收：待 WorkBuddy 独立验证，当前不得表述为通过。
 - 遗留：P2 全站视觉巡检、F10 #30、F13/F14 #31。
 
@@ -71,4 +71,6 @@
 - 生产业务冒烟明确由 WorkBuddy 负责；Codex 部署后只做容器运行状态、服务健康、迁移/SQLite 完整性、版本号及 Skill 包可用性检查。
 - Skill CLI：`python3 skills/galaxy-mall/scripts/mall.py --help` 可运行；发布包中的 `mall.py` 顶部包含 `import uuid`，同时包含 `draft-delete` 和 `feedback-submit` 命令。
 - 当前 Skill ZIP：9 个文件，SHA-256 `3efb2ce77922413736cc4731da973cec40ab35659b62783f43583151690b3270`。生产下载包须在部署后比对该值。
-- 首次 Coolify 部署镜像漏拷贝 `permissions.js`，容器未通过健康检查并自动回滚。已在本地修正 Dockerfile 且全量回归 16/16 通过；修复提交、合并和再次部署结果待补录。旧容器状态须在再次部署前确认。
+- 首次 Coolify 部署镜像漏拷贝 `permissions.js`，容器未通过健康检查并自动回滚，旧版本仍在线且生产数据未被该失败容器迁移。修复已通过 PR #32 合并并重新构建，最终容器健康检查通过。修复后完整自动化回归 16/16 通过。
+- 发布后技术核对：当前服务报告 0.5.1；SQLite `integrity_check=ok`；反馈表、影院相关表、项目草稿/历史表均可见；影院记录 4、反馈记录 0、项目草稿 0、媒体记录 29。账户表为 10；该容器 schema 使用 `world` 表承载项目数据，因此以部署前核对的 17 个项目作为历史基线，未对业务页面做读写验证。生产健康端点 HTTP 200；线上 ZIP 哈希与发布包完全一致。
+- 最终状态：**技术部署完成，生产业务冒烟待 WorkBuddy 验证**。WorkBuddy 应按本文件“生产业务冒烟清单”执行，并回报实际结果；不得把技术健康检查当作业务验收通过。
