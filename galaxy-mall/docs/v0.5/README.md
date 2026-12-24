@@ -1,10 +1,10 @@
 # 银河Mall V0.5 后续迭代基线
 
-状态：阶段四第一、二批本地开发中；12/12 自动化测试通过。真实 Agent 人工验收 A–G 尚未开始。分支基础包版本为 0.5.0；本轮仍属 V0.5 系列，最终发布号待开发和验收后确定。未推送、未合并、未部署。
+状态：V0.5 本地开发与自动化回归已完成；本轮 Node 22.22.0 + `--experimental-sqlite` 全量测试 15/15 通过。真实 Agent 项目/影院工作流初步通过，用户评价“无痛分享”；P1 三种影院详情、分类筛选/上架和店铺应用机会入口已实浏览器检查。反馈 Agent 实操、带数据应用机会 GUI 和完整版本验收仍待完成。业务代码未推送、未合并、未部署。
 
 ## 目标与范围
 
-银河Mall 是团队 Vibe Coding 商业化实验室与人机协同经营平台。商业街承担项目与店铺发现；店铺是成员经营入口；项目集市展示可试用项目；银河影院传播视频、图文和网页；银河商报汇总项目、推荐语、广告与机会。银河币是内部虚拟经营计量，不具备现金价值；支持、广告、分账与周结沿用服务端现行规则。
+银河Mall 是团队 Vibe Coding 商业化实验室与人机协同经营平台。商业街承担项目与店铺发现；店铺是成员经营入口并管理个人应用机会；项目集市展示可试用项目并提供十项查找筛选；银河影院传播视频、图文和网页；银河商报汇总公共项目、推荐语和广告信息。银河币是内部虚拟经营计量，不具备现金价值；支持、广告、分账与周结沿用服务端现行规则。
 
 本轮让 Agent 在一次充分授权下连续完成资料分析、素材上传或复用、线上草稿创建与修改，并返回真实、可编辑的预览地址；建立文字和多图反馈闭环。同步优化授权、统一素材库、表单及预览。保留像素风格，不增加其他游戏玩法或业务模块。
 
@@ -16,8 +16,10 @@
 
 - 已实现（仓库记录）：V0.5.0 已记录影院独立视频/图文/网页、封面字段、可选项目关联、草稿/发布状态、素材引用、影院 API 与受托命令；V0.4.2 已有媒体表、文件持久化、素材引用、SQLite 事务与请求回执。
 - 已实现（本地开发版、自动化覆盖）：多 scope 授权、授权树、本人/指定范围、期限与撤销、金额上限、审计；项目/影院线上草稿 API、CLI、登录态预览编辑；统一媒体存储入口；影院封面、具名链接与字数提示；模块化 Skill。
-- 未验证：真实 Agent 安装 Skill 后完成 A–G；人工查看预览和布局；完整旧库与媒体配对备份恢复；线上 /data 状态。Skill ZIP 含 9 个源码文件，已逐文件与仓库比对一致；ZIP SHA-256：`ff4211a532e8b81c0c155c5b52eaf4a0a86a5a8b1a6d7da6a7f51f810d0e04e7`。
-- 计划实现：第一次人工验收后进入第三批 #25 反馈系统；反馈前端/API 当前尚未实现。
+- 已实现并自动化验证：#25 轻量反馈 API/页面和 Agent 提交/查询；F09 本人项目/影院草稿箱及删除保留素材；F01–F08、F11–F12 对应授权、影院字段/详情、Skill、项目表单与预览；P1 #27–#29 应用机会入口、十项筛选 facets 和统一影院详情。当前完整测试 15/15 通过。
+- 未验证：真实 Agent 对 #25 反馈场景的实际使用；浏览器带数据机会列表及所有管理员页面；生产 /data 状态。V0.2 HTML 示意附件在本地未找到，因此只按用户文字规则实现，未逐项附件对照。
+- Skill ZIP 已从仓库 Skill 重新构建，安装/CLI smoke test 由测试套件覆盖；本轮包哈希写在 [实施与验收计划](implementation-and-acceptance.md)。
+- 计划后续：F10 店主名片、F13 全站标签/卡片专项细节、F14 WorkBuddy 独立视觉巡检；不阻塞本阶段功能交付。
 - 未来规划：独立 Agent 经营、复杂推荐/工单、影院独立产品和其他新玩法。
 
 ## 核心决策
@@ -30,7 +32,7 @@
 
 6. 草稿预览默认要求登录并校验归属；登录完成后回到原草稿，不另签凭证，不支持匿名分享。
 7. 授权支持本人全部项目、本人全部影院内容或指定对象；谨慎动作在明确授权且符合权限/额度时自主执行；仅真正高危操作硬性保护。
-8. 反馈图片复用存储但标记用途并独立访问控制，不进一般素材选择器；用户可见说明与内部备注分开。该规则在第三批实施。
+8. 反馈图片复用存储但标记用途并独立访问控制，不进一般素材选择器；用户可见说明与内部备注分开。已在 #25 实施。
 9. 保持 V0.5 版本系列，完成实现与验收后再定发布号。
 
 ## 文档
@@ -38,10 +40,11 @@
 - [代码核查、授权及技术/交互方案](technical-and-interaction.md)
 - [内容生产、素材和反馈工作流](workflows-and-feedback.md)
 - [实施顺序、兼容和验收](implementation-and-acceptance.md)
-- [第一轮本地人工验收环境](local-acceptance.md)
+- [本地验收环境与测试记录](local-acceptance.md)
+- [F01–F14 人工体验记录及整改清单](manual-experience-and-remediation.md)
 
 ## 任务跟踪
 
 草稿预览默认要求登录及归属校验；登录后直接返回原草稿，不再签发凭证。本轮不提供匿名分享。反馈图片沿用现有合理数量/大小/格式限制并在界面明示；使用统一媒体存储，但标记 feedback 用途并独立访问控制，不进入常规素材选择器。处理说明分为用户可见说明与管理员内部备注。版本留在 V0.5 系列，发布号待实际开发验收后确定。
 
-Milestone：[银河Mall V0.5 后续迭代：Agent工作流与反馈 #4](https://github.com/xrundaLab/dq-toolkit/milestone/4)。已有 [#14](https://github.com/xrundaLab/dq-toolkit/issues/14)、[#16](https://github.com/xrundaLab/dq-toolkit/issues/16)、[#17](https://github.com/xrundaLab/dq-toolkit/issues/17) 复用并纳入；新增 [#24](https://github.com/xrundaLab/dq-toolkit/issues/24)、[#25](https://github.com/xrundaLab/dq-toolkit/issues/25)、[#26](https://github.com/xrundaLab/dq-toolkit/issues/26)。
+Milestone：[银河Mall V0.5 后续迭代：Agent工作流与反馈 #4](https://github.com/xrundaLab/dq-toolkit/milestone/4)。既有 [#14](https://github.com/xrundaLab/dq-toolkit/issues/14)、[#16](https://github.com/xrundaLab/dq-toolkit/issues/16)、[#17](https://github.com/xrundaLab/dq-toolkit/issues/17) 复用并纳入；新增 [#24](https://github.com/xrundaLab/dq-toolkit/issues/24)、[#25](https://github.com/xrundaLab/dq-toolkit/issues/25)、[#26](https://github.com/xrundaLab/dq-toolkit/issues/26)、[#27 应用机会](https://github.com/xrundaLab/dq-toolkit/issues/27)、[#28 项目筛选分类](https://github.com/xrundaLab/dq-toolkit/issues/28)、[#29 影院详情](https://github.com/xrundaLab/dq-toolkit/issues/29)。

@@ -9,9 +9,10 @@ python3 scripts/mall.py rules
 python3 scripts/mall.py media-list
 python3 scripts/mall.py cinema
 python3 scripts/mall.py cinema-show 内容UUID
+python3 scripts/mall.py opportunities
 ```
 
-`rules` 和素材限制须实时读取。`cinema-draft` 生成分析用本地 JSON；它不是线上保存，不应把该 JSON 交给用户自行导入作为完成结果。
+`rules` 和素材限制须实时读取。`rules` 返回 `projectFilters` 十个搜索筛选方向及适用提示；这些方向不属于项目实际分类字段。`opportunities` 通过 `GET /api/opportunities` 查询凭证范围内、与本人有关的应用机会，需要项目查询权限；服务端按本人全部或指定项目范围过滤。`cinema-draft` 生成分析用本地 JSON；它不是线上保存，不应把该 JSON 交给用户自行导入作为完成结果。
 
 ## 多权限上传与影院保存
 
@@ -40,6 +41,21 @@ python3 scripts/mall.py cinema-save --file ./cinema.json --key "$(python3 -c 'im
 ## 项目命令
 
 `draft` 会帮助整理离线候选字段；`project-draft-save FILE --key UUID --commit` 在服务端创建线上项目草稿，返回稳定的登录态编辑/预览 URL。修改时带 `--id ID --rev REV`。页面保存会递增 revision。默认不发布。只有明确授予 `projects.publish` 才运行 `project-draft-publish ID --rev REV --key UUID --commit`。成功返回正式项目 ID 和项目详情地址。
+
+## 银河草稿箱和用户反馈
+
+`drafts` 查询当前用户在 scope 范围内的待发布项目和影院草稿；`draft-show project ID` 或 `draft-show cinema ID` 读取详情并返回编辑/预览地址。`draft-delete TYPE ID --key UUID --commit` 仅删除本人草稿记录，不删除引用素材。Agent 必须拥有对应模块读取/编辑 scope；服务端仍核验对象归属和状态。
+
+Agent 反馈需要 `feedback.submit` scope；查询本人反馈需要 `feedback.read`。若附图片，凭证还需 `media.upload`。反馈图片最多 5 张，每张不超过服务端图片上限，支持 PNG/JPEG/WebP。提交示例：
+
+```sh
+python3 scripts/mall.py feedback-submit 问题反馈 "项目草稿预览的长段落无法阅读" \
+  --page '#live/project-draft/草稿ID' --object-type project-draft --object-id 草稿ID \
+  --image ./screenshot.png --commit
+python3 scripts/mall.py feedback-list
+```
+
+不要在反馈里放凭证、密码或私人信息。普通 Agent 只能提交和读取自己的反馈；管理员处理接口和内部备注不开放给普通 Agent。用户可见处理说明与内部备注严格分开。
 
 每次项目或影院线上草稿成功创建/更新后，立即在本次回复中给出真实可点击的 Markdown 链接，例如 `[打开项目草稿预览](https://mall.example/#live/project-draft/真实ID)`。不要等用户再问预览地址；链接需要登录，登录后回到同一草稿。不能从 ID 猜 URL，使用服务端返回地址。
 

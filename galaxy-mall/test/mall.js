@@ -11,9 +11,17 @@ import vm from 'node:vm'
 import {placements} from '../placements.js'
 import {DatabaseSync} from 'node:sqlite'
 import {start,week,monday,newUser,split,game,day} from '../game.js'
+import {permissionCatalog} from '../permissions.js'
+import {categories,projectFilters} from '../rules.js'
 const exec=promisify(execFile)
 const base={op:'publish',s:1,c:0,name:'会议助手',aud:'编辑',tag:'自动分工',desc:'行动项',version:'1.0'}
 const now=monday(week(Date.now()))+day
+test('项目筛选分类独立于历史项目分类字段',()=>{
+ assert.deepEqual(categories,['效率工具','创意设计','内容创作','趣味游戏'])
+ assert.deepEqual(projectFilters.map(item=>item.label),['效率工具','团队协作','开发工具','创意设计','内容创作','数据分析','教育学习','行业应用','趣味游戏','其他'])
+ assert(projectFilters.every(item=>item.help&&Array.isArray(item.keywords)))
+ assert(!projectFilters.some(item=>item.label==='AI'))
+})
 function fixture(){
  const d=start(),lines=[]
  for(let i=1;i<=6;i++)d.people.push(newUser(i,'用户'+i,week(now)))
@@ -91,7 +99,7 @@ test('16 间铺、289 条路径和主要页面可生成',()=>{
  const {play}=fixture()
  play(1).write('publish',base)
  const elem={classList:{toggle(){},remove(){}},close(){},showModal(){}}
- const ctx={window:{addEventListener(){}},document:{querySelector:()=>elem,querySelectorAll:()=>[],addEventListener(){},body:elem},location:{origin:'http://localhost'},setInterval(){},localStorage:{getItem(){}},assert,view:{...play(1).view(),grants:[],log:[],promotions:{placements}}}
+ const ctx={window:{addEventListener(){}},document:{querySelector:()=>elem,querySelectorAll:()=>[],addEventListener(){},body:elem},location:{origin:'http://localhost'},setInterval(){},localStorage:{getItem(){}},assert,view:{...play(1).view(),grants:[],log:[],permissions:permissionCatalog,promotions:{placements}}}
  const source=readFileSync('web/art.js','utf8')+';\n'+readFileSync('web/round-two.js','utf8')+';\n'+readFileSync('web/cinema-ui.js','utf8')+';\n'+readFileSync('web/app.js','utf8').split('\nboot().catch')[0]
  vm.runInNewContext(source+`
  load(view)
@@ -121,7 +129,14 @@ test('16 间铺、289 条路径和主要页面可生成',()=>{
  for(let i=0;i<17;i++)for(let j=0;j<17;j++)assert.equal(routeTo(i,j).at(-1),j)
  for(let f of [market,()=>shop(me),publish,decor,advertising,agent,bank,news,()=>proj(P(1))])assert(f().length>80)
  projectDraft={id:'123e4567-e89b-42d3-a456-426614174000',status:'draft',rev:1,url:'http://localhost/#live/project-draft/123e4567-e89b-42d3-a456-426614174000',body:{name:'线上草稿',version:'1.0',aud:'同事',tag:'介绍',desc:'完整说明',s:1,c:0}}
- assert.match(projectDraftPage(),/项目草稿/);assert.match(projectDraftPage(),/保存并确认发布/)
+ assert.match(projectDraftPage(),/项目草稿编号/);assert.match(projectDraftPage(),/保存并发布/)
+ projectDraft.body.showcase={pages:[{title:'产品官网',url:'https://example.org',type:'官网'},{title:'Demo',url:'https://example.org/demo',type:'Demo'}]};projectLinkRows=[];projectLinkDraftId=''
+ const projectHtml=projectDraftPage();assert(projectHtml.includes('<small>官网</small> 产品官网'));assert(!projectHtml.includes('&lt;small&gt;'));assert(projectHtml.includes('project-link-up:1'));assert(projectHtml.includes('project-link-down:0'))
+ const feedbackHtml=feedbackPage();assert(feedbackHtml.includes('问题反馈'));assert(feedbackHtml.includes('image/png,image/jpeg,image/webp'))
+ const permissionPage=agent()
+ assert(permissionPage.includes('media:upload'));assert(!permissionPage.includes('projects:upload'))
+ assert(permissionPage.includes('value="feedback:submit'));assert(!permissionPage.includes('value="projects:upload'))
+ assert(permissionPage.includes('value="projects:publish"'))
  assert.equal(livePath('#live/project-draft/123e4567-e89b-42d3-a456-426614174000')[0],'projectDraft')
  for(tab=0;tab<5;tab++){news();if(tab<4)proj(P(1));if(tab<3)bank()}
  loginPage(false,true);loginPage(true)
@@ -180,12 +195,26 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
   return JSON.parse(out.stdout)
  }
  await exec('python3',['-m','zipfile','-e','web/galaxy-mall.zip',folder])
- const projectWorkflow=await owner('grant',{expiresInMs:3600000,scopes:[{module:'projects',actions:['read','create','edit'],range:'own'}]})
- const projectFile=join(folder,'project-draft.json'),candidate={'项目名称':'线上项目草稿','当前版本':'1.0','目标用户':'团队成员','一句话广告词':'线上编辑测试','核心能力':['项目说明'],'项目阶段':'制作中','项目分类':'效率工具','仓库地址':'https://example.org/repo'}
+ const projectWorkflow=await owner('grant',{expiresInMs:3600000,scopes:[
+  {module:'projects',actions:['read','create','edit'],range:'own'},
+  {module:'media',actions:['read','upload'],range:'own'}
+ ]})
+ await client(projectWorkflow.token)('action',{op:'feedback',p:1,rev:1,text:'这项能力未授权到权限目录',key:key()},403)
+ const projectImage=join(folder,'project-cover.png');writeFileSync(projectImage,readFileSync('web/assets/avatars/3.png'))
+ const projectCover=await cli(projectWorkflow.token,'media-upload',projectImage,'--key',key(),'--commit')
+ const projectFile=join(folder,'project-draft.json'),candidate={'项目名称':'线上项目草稿','当前版本':'1.0','目标用户':'团队成员','一句话广告词':'线上编辑测试','核心能力':['项目说明'],'项目阶段':'制作中','项目分类':'效率工具','仓库地址':'https://example.org/repo','宣传资料':{cover:projectCover.id,pages:[{title:'产品官网',url:'https://example.org/project','type':'官网'}],videos:[],images:[]}}
  writeFileSync(projectFile,JSON.stringify(candidate))
  const onlineDraft=await cli(projectWorkflow.token,'project-draft-save',projectFile,'--key',key(),'--commit')
  assert.equal(onlineDraft.status,'draft');assert.equal(onlineDraft.owner,(await owner('state')).pid);assert.match(onlineDraft.url,/project-draft/)
+ assert.equal(onlineDraft.body.showcase.cover,projectCover.id);assert.equal(onlineDraft.body.showcase.pages[0].type,'官网')
+ assert((await client(projectWorkflow.token)('media')).items.some(item=>item.id===projectCover.id))
  assert.equal((await client(projectWorkflow.token)('project-drafts/'+onlineDraft.id)).body.name,candidate['项目名称'])
+ assert((await cli(projectWorkflow.token,'drafts')).some(d=>d.type==='project'&&d.id===onlineDraft.id))
+ assert.equal((await cli(projectWorkflow.token,'draft-show','project',onlineDraft.id)).previewUrl,onlineDraft.url)
+ const disposable=await cli(projectWorkflow.token,'project-draft-save',projectFile,'--key',key(),'--commit')
+ await cli(projectWorkflow.token,'draft-delete','project',disposable.id,'--key',key(),'--commit')
+ assert.equal((await cli(projectWorkflow.token,'drafts')).some(d=>d.id===disposable.id),false)
+ assert((await client(projectWorkflow.token)('media')).items.some(item=>item.id===projectCover.id))
  writeFileSync(projectFile,JSON.stringify({...candidate,'一句话广告词':'已经在线修改'}))
  const updatedDraft=await cli(projectWorkflow.token,'project-draft-save',projectFile,'--id',onlineDraft.id,'--rev','1','--key',key(),'--commit')
  assert.equal(updatedDraft.rev,2)

@@ -44,7 +44,9 @@ export function cinemaStore(db,media,projectUses,log){
    return id
   }
   const c={type:a.type,title:str(a.title,80),summary:str(a.summary??'',300,false),project:p,
-   cover:a.cover?file(a.cover,'image'):null,body:'',file:null,images:[],url:'',external:null}
+   cover:a.cover?file(a.cover,'image'):null,body:str(a.body??'',30000,false),recommendation:str(a.recommendation??'',1000,false),file:null,images:[],url:'',external:null}
+  check(Array.isArray(a.images??[])&&(a.images??[]).length<=9,'图片最多 9 张')
+  c.images=[...new Set((a.images??[]).map(id=>file(id,'image')))]
   check(Array.isArray(a.links??[])&&(a.links??[]).length<=5,'相关链接最多 5 个')
   c.links=(a.links??[]).map(x=>{
    check(x&&typeof x==='object','无效相关链接')
@@ -59,9 +61,6 @@ export function cinemaStore(db,media,projectUses,log){
    c.duration=c.file?media(c.file)?.duration??null:null
   }
   if(a.type==='article'){
-   c.body=str(a.body??'',30000,false)
-   check(Array.isArray(a.images??[])&&(a.images??[]).length<=9,'图片最多 9 张')
-   c.images=[...new Set((a.images??[]).map(id=>file(id,'image')))]
    check(c.body||c.images.length||a.status==='draft','请填写正文或图片')
   }
   if(a.type==='web'){
@@ -85,6 +84,9 @@ export function cinemaStore(db,media,projectUses,log){
    check(!c||a.rev===c.rev,'内容已变更，请刷新',409)
    check(['draft','published'].includes(a.status),'无效发布状态')
    const v=validate(a,uid,d)
+   // Content form selects only the main exhibit. Preserve common fields when
+   // older clients omit them while changing type; explicit empty values clear.
+   if(c)for(const key of ['summary','project','cover','body','recommendation','images','links','external'])if(!Object.hasOwn(a,key))v[key]=c[key]
    if(c&&orders(d,c.id).some(o=>o.end>now)){
     check(c.status===a.status&&c.type===v.type&&c.file===v.file&&c.url===v.url,'有有效推广订单，请先处理订单',409)
    }

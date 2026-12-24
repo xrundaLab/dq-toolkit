@@ -101,7 +101,7 @@ def api(path, data=None, binary=None):
             raise ValueError("当前登录会话或 Agent 凭证无效、过期或已撤销。请用户登录银河Mall，在‘银河助手’页检查或重新签发工作流凭证，再通过本机安全配置提供；不要索要或转发密码/凭证。") from None
         if exc.code == 403:
             suffix=(" 服务端说明："+detail) if detail else ""
-            raise ValueError("当前凭证没有此操作权限，或对象超出授权范围。请检查‘银河助手’页的授权范围；需要增加权限时由用户登录后重新签发。"+suffix) from None
+            raise ValueError("服务端拒绝了当前操作。先根据服务端说明区分授权动作不足、对象范围不符或业务状态不允许；未过期且权限范围足够时继续使用同一凭证，不要逐操作重新签发。只有确认缺少必要权限后，才请用户到银河助手调整并签发新的工作流凭证。"+suffix) from None
         raise ValueError("银河Mall 请求失败（HTTP "+str(exc.code)+"). "+detail) from None
 
 
@@ -209,6 +209,7 @@ def main():
     sub.add_parser("media-list")
     sub.add_parser("ads")
     sub.add_parser("news")
+    sub.add_parser("opportunities", help="查询授权范围内与本人有关的应用机会")
     sub.add_parser("cinema").add_argument("query", nargs="?", default="")
     sub.add_parser("cinema-show").add_argument("id")
     sub.add_parser("cinema-orders")
@@ -219,6 +220,24 @@ def main():
     cd.add_argument("--file-id")
     cd.add_argument("--project", type=int)
     cd.add_argument("--body", default="")
+    sub.add_parser("drafts")
+    ds = sub.add_parser("draft-show")
+    ds.add_argument("type", choices=["project","cinema"])
+    ds.add_argument("id")
+    dd = sub.add_parser("draft-delete")
+    dd.add_argument("type", choices=["project","cinema"])
+    dd.add_argument("id")
+    dd.add_argument("--key", required=True)
+    dd.add_argument("--commit", action="store_true")
+    sub.add_parser("feedback-list")
+    fs = sub.add_parser("feedback-submit")
+    fs.add_argument("category", choices=["问题反馈","体验优化","功能建议"])
+    fs.add_argument("text")
+    fs.add_argument("--image", action="append", default=[])
+    fs.add_argument("--page", default="")
+    fs.add_argument("--object-type", default="")
+    fs.add_argument("--object-id", default="")
+    fs.add_argument("--commit", action="store_true")
     cd.add_argument("--url", default="")
     pds = sub.add_parser("project-draft-save")
     pds.add_argument("file", help="项目 JSON（中文模板或 API 字段格式）")
@@ -280,6 +299,44 @@ def main():
                      (c["title"] + " " + c.get("summary", "")).lower()])
     if a.op == "cinema-orders":
         return show(api("cinema")["orders"])
+    if a.op == "drafts":
+        return show(api("drafts")["items"])
+    if a.op == "draft-show":
+        if a.type == "project":
+            item=api("project-drafts/"+a.id)
+            item["previewUrl"]=item["url"]
+            return show(item)
+        item=next((x for x in api("cinema")["items"] if x["id"]==a.id),None)
+        if not item:
+            raise ValueError("影院草稿不存在或不在当前授权范围")
+        item["previewUrl"]=os.environ["GALAXY_URL"].rstrip("/")+"/#live/cinema/"+a.id
+        item["editUrl"]=os.environ["GALAXY_URL"].rstrip("/")+"/#live/cinema-edit/"+a.id
+        return show(item)
+    if a.op == "draft-delete":
+        body={"type":a.type,"id":a.id,"key":str(uuid.uuid4()) if not a.key else a.key}
+        if not a.commit:
+            return show({"预览":body,"尚未提交":True,"说明":"只删除草稿记录，不删除引用素材。"})
+        return show(api("drafts/delete",body))
+    if a.op == "feedback-list":
+        return show(api("feedback")["items"])
+    if a.op == "feedback-submit":
+        if len(a.image)>5:
+            raise ValueError("最多上传 5 张反馈图片")
+        if not a.commit:
+            for path in a.image:
+                local_file(path)
+                if Path(path).suffix.lower() not in (".png",".jpg",".jpeg",".webp"):
+                    raise ValueError("反馈图片仅支持 PNG/JPEG/WebP")
+            return show({"预览":{"category":a.category,"text":a.text,"images":[str(Path(p).name) for p in a.image],"page":a.page,"objectType":a.object_type,"objectId":a.object_id},"尚未提交":True})
+        attachments=[]
+        for path in a.image:
+            content=local_file(path)
+            if Path(path).suffix.lower() not in (".png",".jpg",".jpeg",".webp"):
+                raise ValueError("反馈图片仅支持 PNG/JPEG/WebP")
+            query=parse.urlencode(dict(kind="image",purpose="feedback",title=Path(path).name[:60],key=str(uuid.uuid4())))
+            attachments.append(api("media/upload?"+query,binary=content)["id"])
+        body={"category":a.category,"text":a.text,"attachments":attachments,"page":a.page,"objectType":a.object_type,"objectId":a.object_id,"key":str(uuid.uuid4())}
+        return show(api("feedback",body))
     if a.op == "cinema-preview":
         return show(api("cinema/preview", json.loads(Path(a.file).read_text(encoding="utf-8-sig"))))
     if a.op=="draft":
@@ -290,8 +347,8 @@ def main():
         return show(api("ledger" + ("?before=" + str(a.before) if a.before is not None else "")))
     if a.op=="rules":
         return show(api("rules"))
-    if a.op in ("media-list","ads","news"):
-        return show(api({"media-list":"media","ads":"ads","news":"news"}[a.op]))
+    if a.op in ("media-list","ads","news","opportunities"):
+        return show(api({"media-list":"media","ads":"ads","news":"news","opportunities":"opportunities"}[a.op]))
     if a.op == "ad-preview":
         return show(api("ads/preview", json.loads(Path(a.file).read_text(encoding="utf-8-sig"))))
     state = api("state")

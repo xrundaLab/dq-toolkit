@@ -78,27 +78,32 @@ const cinemaUI=(()=>{
    '<span>按发布时间排序</span></div><div id="cinema-results">'+results()+'</div></section></div>'
  }
  function markdown(s){
-  return esc(s).split('\n').map(l=>/^#{1,3} /.test(l)?'<h3>'+l.replace(/^#{1,3} /,'')+'</h3>':l?'<p>'+l.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')+'</p>':'').join('')
+  return esc(s).split(/\n\s*\n/).map(block=>{
+   const lines=block.split('\n'),heading=lines[0].match(/^(#{1,3})\s+(.*)$/)
+   if(heading){const level=Math.min(4,heading[1].length+1);return '<h'+level+'>'+heading[2]+'</h'+level+'>'+(lines.length>1?'<p>'+lines.slice(1).join('<br>')+'</p>':'')}
+   if(lines.every(x=>/^\s*[-*]\s+/.test(x)))return '<ul>'+lines.map(x=>'<li>'+x.replace(/^\s*[-*]\s+/,'')+'</li>').join('')+'</ul>'
+   return '<p>'+lines.join('<br>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')+'</p>'
+  }).join('')
  }
  function detail(){
   const c=find(pid)
   if(!c)return '<div class="cinema-empty"><h2>内容不存在或无权查看</h2>'+btn('cinema','返回影院')+'</div>'
-  const content=c.type==='video'?(c.file?'<video class="detail-video" controls playsinline src="'+media(c.file)+'"></video>':'暂无视频'):
-   c.type==='article'?'<div class="article-text">'+markdown(c.body||'')+(c.images||[]).map(id=>'<img src="'+media(id)+'" alt="文章图片">').join('')+'</div>':
+  const articleImages=c.type==='article'?[...new Set([c.cover,...(c.images||[])].filter(Boolean))]:[]
+  const articleGallery=articleImages.length?'<section class="article-gallery" aria-label="图文图片"><button type="button" class="article-gallery-main" data-act="cinema-image-zoom:'+esc(articleImages[0])+'" aria-label="放大查看图片"><img id="cinema-gallery-main" src="'+media(articleImages[0])+'" alt="'+esc(c.title)+'，图片 1"></button><div class="article-gallery-tools">'+(articleImages.length>1?btn('cinema-gallery-step:-1',icon('ChevronLeft',20),'gallery-arrow','上一张图片'):'')+'<span id="cinema-gallery-count">1 / '+articleImages.length+'</span>'+(articleImages.length>1?btn('cinema-gallery-step:1',icon('ChevronRight',20),'gallery-arrow','下一张图片'):'')+'</div>'+(articleImages.length>1?'<div class="article-gallery-thumbs" role="group" aria-label="切换图片">'+articleImages.map((id,i)=>'<button type="button" class="article-gallery-thumb '+(!i?'selected':'')+'" data-act="cinema-gallery-select:'+i+'" data-media-id="'+esc(id)+'" aria-label="查看图片 '+(i+1)+'" aria-pressed="'+(!i)+'"><img src="'+media(id)+'" alt=""></button>').join('')+'</div>':'')+'</section>':''
+  const main=c.type==='video'?(c.file?'<video class="detail-video" controls playsinline '+(c.cover?'poster="'+media(c.cover)+'"':'')+' src="'+media(c.file)+'"></video>':'<div class="detail-empty">尚未选择视频主展位</div>'):
+   c.type==='article'?(articleGallery||'<div class="detail-empty">尚未选择图片主展位</div>'):
    c.file||c.url?'<div class="web-frame"><iframe title="网页预览" sandbox="allow-scripts allow-forms'+(!c.file&&new URL(c.url,location.href).origin!==location.origin?' allow-same-origin':'')+'" referrerpolicy="no-referrer" src="'+esc(c.file?media(c.file):c.url)+'"></iframe></div>'+
-    (c.url?hint('部分网站禁止嵌入，或需要在独立窗口登录。')+refLink(c.url,'在新窗口打开网页 ↗'):hint('上传的 HTML 在受限沙箱中运行。')):'暂无网页'
-  return '<div class="cinema-page cinema-detail">'+row(btn('cinema',icon('ArrowLeft')+' 返回影院','link')+sp+badge(labels[c.type]))+
-   '<h1>'+esc(c.title)+'</h1><p class="detail-summary">'+esc(c.summary)+'</p>'+identity(c)+
-   '<div class="detail-content">'+content+'</div>'+
-   (c.links?.length?'<section class="external-note"><h3>相关链接</h3>'+c.links.map(x=>row(badge(x.type)+refLink(x.url,esc(x.name)+' ↗'),'wraprow')).join('')+'</section>':'')+
-   (c.external?'<section class="external-note"><h3>外部好物分享 · '+esc(c.external.name)+'</h3><p>'+esc(c.external.reason)+'</p>'+
-    refLink(c.external.url,'查看原始来源 ↗')+hint([c.external.author,c.external.license].filter(Boolean).map(esc).join(' · '))+'</section>':'')+
-   row(btn('cinema-like:'+c.id,icon('Heart',17)+' '+(c.liked?'取消点赞':'点赞')+' '+c.likes,c.liked?'purple':'secondary')+
-    hint('浏览 '+c.views)+(c.project?btn('project:'+c.project,'查看关联项目','link'):'')+
-    (c.status==='published'?btn('cinema-like-agent:'+c.id,'委托点赞操作','link'):'')+
-    (own(c)?btn('cinema-edit:'+c.id,'编辑','secondary')+(c.type==='video'&&c.status==='published'&&me.shop?btn('cinema-book:'+c.id,'推广展映','purple'):''):'')+
-    (own(c)&&c.status!=='blocked'?btn('cinema-withdraw-agent:'+c.id,'委托下架','link'):'')+
-    (db.admin&&['published','blocked'].includes(c.status)?btn('cinema-moderate:'+c.id,c.status==='blocked'?'恢复内容':'管理员下架','secondary'):'') ,'wraprow')+'</div>'
+    (c.url?hint('第三方网页可能禁止嵌入或要求独立登录。')+refLink(c.url,'在新窗口打开网页 ↗'):hint('上传的 HTML 在受限沙箱中运行。')):'<div class="detail-empty">尚未选择网页主展位</div>'
+  const links=c.links?.length?'<section class="detail-section detail-links"><h2>相关链接</h2>'+c.links.map(x=>row(badge(x.type||'其他')+refLink(x.url,esc(x.name)+' ↗'),'wraprow')).join('')+'</section>':''
+  const sourceMeta=c.external?[c.external.name?'来源：'+esc(c.external.name):'',c.external.author?'作者：'+esc(c.external.author):'',c.external.license?'许可：'+esc(c.external.license):''].filter(Boolean).join(' · '):''
+  const source=c.external?'<section class="detail-section detail-source"><h2>来源与版权</h2><p>'+sourceMeta+(sourceMeta&&c.external.url?' · ':'')+(c.external.url?'<a class="linkout" href="'+esc(c.external.url)+'" target="_blank" rel="noopener noreferrer">查看原始来源 ↗</a>':'')+'</p></section>':''
+  const gallery=c.type!=='article'&&(c.images||[]).length?'<section class="detail-gallery" aria-label="内容图片">'+c.images.map((id,i)=>'<button data-act="cinema-image-zoom:'+id+'" aria-label="查看图片 '+(i+1)+'"><img src="'+media(id)+'" alt="图片 '+(i+1)+'"></button>').join('')+'</section>':''
+  const engagement=c.status==='published'?'<div class="detail-engagement">'+btn('cinema-like:'+c.id,icon('Heart',18)+' <span>'+c.likes+'</span>',c.liked?'engagement-like active':'engagement-like',(c.liked?'取消点赞':'点赞')+'，'+c.likes+' 个赞')+'<span class="detail-view-count" aria-label="浏览 '+c.views+' 次">'+icon('Eye',18)+' <span>'+c.views+'</span></span></div>':''
+  const management=(own(c)?(c.status==='draft'?btn('cinema-publish:'+c.id,'发布','purple','确认发布'):'')+(c.status!=='blocked'?btn('cinema-edit:'+c.id,'编辑','secondary','编辑内容'):'')+(c.status==='published'?btn('cinema-withdraw:'+c.id,'下架','secondary','下架内容'):'')+(c.type==='video'&&c.status==='published'&&me.shop?btn('cinema-book:'+c.id,'推广展映','link'):'')+(c.status==='draft'?btn('cinema-delete-draft:'+c.id,'删稿','link','删除草稿'):''):'')+(db.admin&&['published','blocked'].includes(c.status)?btn('cinema-moderate:'+c.id,c.status==='blocked'?'恢复':'下架','secondary',c.status==='blocked'?'管理员恢复内容':'管理员下架内容'):'')
+  const managementArea=management?'<section class="detail-management" aria-label="内容管理"><span>内容管理</span>'+management+'</section>':''
+  return '<div class="cinema-page cinema-detail">'+row(btn('cinema',icon('ArrowLeft')+' 返回影院','link')+sp+badge(labels[c.type])+sp+badge(({draft:'草稿',published:'已发布',withdrawn:'已下架',blocked:'管理员下架'})[c.status]||c.status))+
+   '<h1>'+esc(c.title)+'</h1><div class="detail-hero"><div class="detail-content">'+main+gallery+engagement+'</div><aside class="detail-summary-panel">'+(c.summary?'<section class="detail-summary-block"><h2>内容简介</h2><p class="detail-summary">'+esc(c.summary)+'</p></section>':'')+identity(c)+((c.recommendation||c.external?.reason)?'<section class="detail-recommendation"><h2>推荐理由</h2>'+para(c.recommendation||c.external.reason)+'</section>':'')+links+source+'</aside></div>'+
+   (c.body?'<section class="detail-section article-text"><h2>正文说明</h2>'+markdown(c.body)+'</section>':'')+managementArea+'</div>'
  }
  function mine(){
   const rows=items().filter(c=>own(c)||db.admin)
@@ -126,6 +131,7 @@ const cinemaUI=(()=>{
     if(!opts.has(m.id))opts.set(m.id,p.name+' · '+(m.title||kind))
    }
   }
+  for(const id of (multiple?(Array.isArray(selected)?selected:[]):selected?[selected]:[]))if(!opts.has(id))opts.set(id,'已引用素材 · '+id)
   return (multiple?'':'<option value="">请选择已有素材</option>')+[...opts].map(([id,name])=>
    '<option value="'+id+'" '+((Array.isArray(selected)?selected.includes(id):selected===id)?'selected':'')+'>'+esc(name)+'</option>').join('')
  }
@@ -157,7 +163,7 @@ const cinemaUI=(()=>{
   const fileInput=(label,name,kind,multiple=false)=>'<label>'+label+'<input type="file" name="'+name+'" accept="'+({image:'image/png,image/jpeg,image/webp',video:'video/mp4',html:'.html,text/html'})[kind]+'" '+(multiple?'multiple':'')+'></label>'
   const type=c.type
   return '<div class="cinema-page cinema-editor">'+row(btn('cinema-mine',icon('ArrowLeft')+' 返回我的内容','link'))+
-   '<h1>'+(c.id?'编辑内容':'发布影院内容')+'</h1>'+
+    '<h1>'+(c.title?'编辑 '+esc(c.title):'发布影院内容')+'</h1>'+hint('内容形式决定主展位，下面的正文、封面、补充图片、链接与来源字段对视频、图文和网页都保留。')+
    (!pid?'<label>导入 Skill 草稿 JSON<input type="file" id="cinema-import" accept=".json,application/json"></label>':'')+form('cinemaSave',
     '<input type="hidden" name="id" value="'+esc(c.id||'')+'"><input type="hidden" name="rev" value="'+esc(c.rev||'')+'">'+
     select('内容类型','type',Object.entries(labels),type)+field('标题','title',c.title,'内容标题','required maxlength="80"')+
@@ -165,10 +171,10 @@ const cinemaUI=(()=>{
     select('关联项目（可选）','project',[['','不关联项目'],...db.projects.filter(p=>p.owner===me.id||p.team?.some(t=>t.id===me.id&&t.ok)).map(p=>[p.id,p.name])],c.project||'')+
     selectMedia('封面素材','cover','image',c.cover)+fileInput('或上传封面','coverUpload','image')+
     '<section data-c-type="video" '+(type!=='video'?'hidden':'')+'>'+selectMedia('视频素材','video','video',c.file)+fileInput('或上传 MP4','videoUpload','video')+'</section>'+
-   '<section data-c-type="article" '+(type!=='article'?'hidden':'')+'>'+area('正文（支持基础 Markdown，选填）','body',c.body,'最多 30,000 字','maxlength="30000"')+'<small class="field-count" data-counter="body">0 / 30000</small>'+
-     imagePicker()+'</section>'+
+   '<section data-c-type="article" '+(type!=='article'?'hidden':'')+'>'+hint('图文正文作为主展位内容。')+'</section>'+
     '<section data-c-type="web" '+(type!=='web'?'hidden':'')+'>'+selectMedia('HTML 素材','html','html',type==='web'?c.file:null)+fileInput('或上传单文件 HTML','htmlUpload','html')+
-     field('或填写网页 URL','url',c.url||'','https://')+hint('HTML 使用受限沙箱，外链无法嵌入时可在新窗口打开。')+'</section>'+
+     field('或填写网页 URL','url',c.url||'','https://')+hint('主展位可用官网、宣传页、在线工具、交互报告或 Demo。第三方禁止嵌入时提供外开链接，不绕过网站策略。')+'</section>'+
+   area(type==='article'?'图文正文（支持基础 Markdown）':'正文或补充介绍（所有内容形式均保留）','body',c.body||'','最多 30,000 字','maxlength="30000"')+'<small class="field-count" data-counter="body">0 / 30000</small>'+field('推荐理由（选填，最多 1000 字）','recommendation',c.recommendation||'','适合谁看、为什么值得推荐','maxlength="1000"')+'<small class="field-count" data-counter="recommendation">0 / 1000</small>'+imagePicker()+
    linkFields(c)+'<details '+(c.external?'open':'')+'><summary>外部来源与第三方使用确认（可选）</summary>'+
      field('原项目名称','externalName',c.external?.name)+field('来源链接','externalUrl',c.external?.url)+
      area('推荐理由','externalReason',c.external?.reason)+field('原作者（可选）','externalAuthor',c.external?.author)+
@@ -191,16 +197,14 @@ const cinemaUI=(()=>{
    project:a.project?+a.project:null,cover:await upload(a.coverUpload,'image')||a.cover||null}
   payload.links=Array.from({length:5},(_,i)=>({name:a['linkName'+i]?.trim(),url:a['linkUrl'+i]?.trim(),type:a['linkType'+i]})).filter(x=>x.name||x.url)
   if(payload.links.some(x=>!x.name||!x.url))throw Error('相关链接的名称和 URL 需要成对填写')
+  payload.body=a.body||'';payload.recommendation=a.recommendation||''
   if(type==='video')payload.file=await upload(a.videoUpload,'video')||a.video||null
   if(type==='web'){
    payload.file=await upload(a.htmlUpload,'html')||a.html||null
    payload.url=a.url||''
   }
-  if(type==='article'){
-   for(const m of imageDraft)if(!m.id)m.id=await upload(m.file,'image')
-   payload.images=imageDraft.map(m=>m.id)
-   payload.body=a.body||''
-  }
+  for(const m of imageDraft)if(!m.id)m.id=await upload(m.file,'image')
+  payload.images=imageDraft.map(m=>m.id)
   if(a.externalName||a.externalUrl||a.externalReason){
    if(!a.rights)throw Error('请确认第三方素材使用权限')
    payload.external={name:a.externalName,url:a.externalUrl,reason:a.externalReason,author:a.externalAuthor,license:a.externalLicense,rights:true}
@@ -227,7 +231,16 @@ const cinemaUI=(()=>{
   const q=await api('cinema/preview',payload)
   pending={...payload,quote:q}
   modal('核对影院推广',para(c.title)+hint('经营余额 '+q.available/100+' 币 · 费用 '+q.n/100+' 币 / 24 小时')+
-   row((q.available>=q.n?btn('cinema-pay','确认付款','purple')+btn('cinema-delegate','委托助手投放'):'')+btn('close','返回')))
+   row((q.available>=q.n?btn('cinema-pay','确认付款','purple'):'')+btn('close','返回')))
+ }
+ function selectGalleryImage(index,content=find(pid)){
+  const thumbs=[...document.querySelectorAll('.article-gallery-thumb')],button=thumbs[index],image=document.getElementById('cinema-gallery-main'),main=document.querySelector('.article-gallery-main')
+  if(!button||!image||!main)return
+  const mediaId=button.dataset.mediaId
+  image.src=media(mediaId);image.alt=(content?.title||'图文内容')+'，图片 '+(index+1)
+  main.dataset.act='cinema-image-zoom:'+mediaId
+  const count=document.getElementById('cinema-gallery-count');if(count)count.textContent=(index+1)+' / '+thumbs.length
+  thumbs.forEach((item,i)=>{const selected=i===index;item.classList.toggle('selected',selected);item.setAttribute('aria-pressed',String(selected))})
  }
  async function act(a,id){
   const c=find(id)
@@ -247,18 +260,36 @@ const cinemaUI=(()=>{
    case 'cinema-open':return go('cinemaDetail',id)
    case 'cinema-edit':library=(await api('media')).items;return go('cinemaEdit',id)
    case 'cinema-like':return transact({op:'cinemaLike',id,liked:!c.liked})
-   case 'cinema-like-agent':return reviewGrant({op:'cinemaLike',id,liked:!c.liked},para(c.title+' · '+(c.liked?'取消点赞':'点赞')))
-   case 'cinema-withdraw-agent':return reviewGrant({op:'cinemaWithdraw',id,rev:c.rev},para('下架 · '+c.title))
+   case 'cinema-publish':{
+    if(!c||!own(c)||c.status!=='draft')throw Error('当前影院草稿不能发布')
+    const payload={op:'cinemaSave',id:c.id,rev:c.rev,status:'published',type:c.type,title:c.title,summary:c.summary,project:c.project,cover:c.cover,file:c.file,url:c.url,images:c.images||[],links:c.links||[],body:c.body||'',recommendation:c.recommendation||'',external:c.external?{...c.external,rights:true}:null}
+    return transact(payload,()=>go('cinemaDetail',c.id),'影院内容已发布')
+   }
    case 'cinema-withdraw':return modal('下架内容',para(c.title)+row(btn('cinema-withdraw-ok:'+id,'确认下架','purple')+btn('close','取消')))
    case 'cinema-withdraw-ok':return transact({op:'cinemaWithdraw',id,rev:c.rev})
    case 'cinema-moderate':return modal('管理员处理',para(c.title)+(c.status==='blocked'?'':hint('下架将按原成交价退回有效推广订单。'))+btn('cinema-moderate-ok:'+id,c.status==='blocked'?'确认恢复':'确认下架','purple'))
    case 'cinema-moderate-ok':return transact({op:'cinemaModerate',id,status:c.status==='blocked'?'published':'blocked'})
    case 'cinema-book':return booking(id)
    case 'cinema-pay':return transact(pending,()=>go('cinemaMine'),'推广订单已生效')
-   case 'cinema-delegate':return reviewGrant(pending,para('影院推广 · 5 银河币 / 24 小时'))
-   case 'cinema-cancel':return modal('取消影院推广',para('按原成交价退款。')+btn('cinema-cancel-ok:'+id,'确认退款','purple')+btn('cinema-cancel-agent:'+id,'委托助手取消'))
+   case 'cinema-cancel':return modal('取消影院推广',para('按原成交价退款。')+btn('cinema-cancel-ok:'+id,'确认退款','purple')+btn('close','返回'))
    case 'cinema-cancel-ok':return transact({op:'cinemaCancel',id},()=>go('cinemaMine'),'已退款')
-   case 'cinema-cancel-agent':return reviewGrant({op:'cinemaCancel',id},para('取消影院推广并按原价退款'))
+   case 'cinema-image-zoom':{
+    const mediaItem=library.find(x=>x.id===id),title=mediaItem?.title||'影院图片'
+    modal(title,'<div class="cinema-zoom"><img src="'+media(id)+'" alt="'+esc(title)+'"></div>',true);break
+   }
+   case 'cinema-gallery-select':{
+    return selectGalleryImage(+id,find(pid))
+   }
+   case 'cinema-gallery-step':{
+    const thumbs=[...document.querySelectorAll('.article-gallery-thumb')],active=thumbs.findIndex(item=>item.classList.contains('selected'))
+    if(!thumbs.length)return
+    return selectGalleryImage((active+Number(id)+thumbs.length)%thumbs.length,find(pid))
+   }
+   case 'cinema-delete-draft':return modal('删除影院草稿',para(c.title+'？相关素材会留在个人素材库。')+row(btn('cinema-delete-draft-ok:'+id,'删除草稿','purple')+btn('close','取消')))
+   case 'cinema-delete-draft-ok':{
+    await api('drafts/delete',{type:'cinema',id,key:crypto.randomUUID()})
+    return go('draftbox')
+   }
    case 'cinema-next':failed.clear();next();return refreshStage()
    case 'cinema-pause':if(video){if(video.paused)video.play().catch(()=>{});else video.pause()}break
    case 'cinema-mute':if(video){video.muted=!video.muted;const b=$('[data-act="cinema-mute"]');b.innerHTML=icon(video.muted?'VolumeX':'Volume2',16)}break
@@ -277,7 +308,7 @@ const cinemaUI=(()=>{
   const feed=$('#cinema-results');if(feed)feed.innerHTML=results()
  }
  function mount(){
-  for(const name of ['summary','body']){const input=$('[name="'+name+'"]'),counter=$('[data-counter="'+name+'"]');if(input&&counter)counter.textContent=input.value.length+' / '+(name==='summary'?300:30000)}
+  for(const name of ['summary','body','recommendation']){const input=$('[name="'+name+'"]'),counter=$('[data-counter="'+name+'"]');if(input&&counter)counter.textContent=input.value.length+' / '+input.maxLength}
   if(page==='cinema'){
    video=$('#cinema-video')
    if(video){
@@ -305,7 +336,7 @@ const cinemaUI=(()=>{
  }
  document.addEventListener('input',e=>{
   if(e.target.id==='cinema-search'){query=e.target.value;$('#cinema-results').innerHTML=results()}
-  if(['summary','body'].includes(e.target.name)){const el=$('[data-counter="'+e.target.name+'"]');if(el)el.textContent=e.target.value.length+' / '+(e.target.name==='summary'?300:30000)}
+  if(['summary','body','recommendation'].includes(e.target.name)){const el=$('[data-counter="'+e.target.name+'"]');if(el)el.textContent=e.target.value.length+' / '+e.target.maxLength}
  })
  document.addEventListener('change',async e=>{
   if(e.target.name==='project'&&e.target.closest('form[data-form="cinemaSave"]')){
@@ -342,7 +373,7 @@ const cinemaUI=(()=>{
    try{
     const data=JSON.parse(await e.target.files[0].text())
     if(!Object.hasOwn(labels,data.type)||typeof data.title!=='string')throw Error('草稿格式错误')
-    imported={type:data.type,title:data.title,summary:data.summary||'',project:data.project,body:data.body||'',
+    imported={type:data.type,title:data.title,summary:data.summary||'',project:data.project,body:data.body||'',recommendation:data.recommendation||'',
      file:data.file,cover:data.cover,images:Array.isArray(data.images)?data.images:[],url:data.url||'',external:data.external}
     render()
    }catch(error){fail(error.message)}

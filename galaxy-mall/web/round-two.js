@@ -57,6 +57,7 @@ function roundTwo(ui){
  function openMedia(model,items,limits){
   const option=(kind,id)=>[['','请选择素材'],...items.filter(x=>x.kind===kind).map(x=>[x.id,x.title])].map(([value,label])=>
    '<option value="'+esc(value)+'" '+(id===value?'selected':'')+'>'+esc(label)+'</option>').join('')
+  const coverPicker='<div class="showcase-cover-picker"><label class="showcase-cover-choice"><input type="radio" name="projectCover" value="" '+(!model.cover?'checked':'')+'><span>自动选用视频封面或首张图片</span></label>'+items.filter(x=>x.kind==='image').map(item=>'<label class="showcase-cover-choice"><input type="radio" name="projectCover" value="'+esc(item.id)+'" '+(model.cover===item.id?'checked':'')+'><img src="'+media(item.id)+'" alt=""><span>'+esc(item.title)+'</span></label>').join('')+'</div>'
   const control=(act,label)=>btn(act,label,'secondary',label)
   function group(key,heading,rows){
    return '<section class="show-group"><h3>'+heading+' <small>'+rows.length+' / '+limits[key]+'</small></h3>'+
@@ -67,36 +68,30 @@ function roundTwo(ui){
      (key==='videos'?'<label>视频封面（选填）<select name="poster">'+option('image',entry.poster)+'</select></label>':'')+
      '<div class="show-order">'+(i?control('mediamove:'+key+':'+i,'上移'):'')+
      (i<rows.length-1?control('mediadown:'+key+':'+i,'下移'):'')+control('mediaremove:'+key+':'+i,'移除')+'</div></li>').join('')+'</ol>'+
-     (rows.length<limits[key]?btn('mediaadd:'+key,'添加'+heading,'link'):'')+'</section>'
+    (key==='pages'&&rows.length<limits[key]?btn('mediaadd:'+key,'添加介绍网页','link'):'')+
+    (key==='images'||key==='videos'?'<div class="showcase-add-media"><label>引用已有素材<select name="add'+key+'" multiple size="4">'+items.filter(x=>x.kind===(key==='images'?'image':'video')&&!rows.some(row=>row.id===x.id)).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+'</option>').join('')+'</select></label><label>或直接上传新'+(key==='images'?'图片':'视频')+'<input name="new'+key+'" type="file" accept="'+(key==='images'?'image/png,image/jpeg,image/webp':'video/mp4')+'" multiple></label><small>新上传文件自动加入个人素材库，并添加到当前项目。</small></div>':'')+'</section>'
   }
-  return form('showcase','<label>项目封面<select name="projectCover">'+
-   option('image',model.cover).replace('请选择素材','自动选用视频封面或首张图片')+'</select></label>'+
-   hint('项目集市、店铺项目卡片和项目详情共用。已选的广告素材独立保存。')+group('pages','介绍网页',model.pages)+group('videos','视频',model.videos)+group('images','图片',model.images)+
-   row(submit('保存宣传资料'))+
-   '<hr>'+library(items)+'<div class="error" role="alert"></div>')
- }
- function library(items){
-  return '<section class="media-library"><h3>我的素材库</h3>'+hint('上传后可用于多个项目。移除项目引用后，素材仍可复用。')+
-   form('mediaupload',field('素材标题','title','','','required maxlength=60')+
-   '<label>选择图片或 MP4<input name="file" type="file" accept="image/png,image/jpeg,image/webp,video/mp4" required></label>'+
-   row(submit('上传到素材库','secondary')))+
-   '<ul>'+items.map(x=>'<li>'+badge(names[x.kind])+esc(x.title)+btn('libraryview:'+x.id,'预览','link')+
-   btn('librarydelete:'+x.id,'删除','link')+'</li>').join('')+'</ul></section>'
+  return '<div class="showcase-editor">'+form('showcase','<fieldset class="showcase-cover"><legend>项目封面 · 从素材库选择</legend>'+coverPicker+'<label>或直接上传新封面<input name="coverFile" type="file" accept="image/png,image/jpeg,image/webp"></label>'+hint('新上传的封面会自动加入个人素材库。项目集市、店铺项目卡片和详情页共用此封面。')+'</fieldset>'+group('pages','介绍网页',model.pages)+group('videos','视频',model.videos)+group('images','图片',model.images)+
+   row(submit('保存宣传资料'))+'<div class="error" role="alert"></div>')+'</div>'
  }
  function adOptions(p){
   const {videos,images,pages}=p.showcase
   return [
    ['copy','推广语 · '+p.tag],
    ...pages.map((x,i)=>['page-'+i,'介绍网页 · '+x.title]),
+   ...(p.url?[['project-url','项目资料 · Demo 地址']]:[]),
+   ...(p.repo?[['project-repo','项目资料 · 仓库地址']]:[]),
    ...images.map((x,i)=>['image-'+i,'图片 · '+(x.title||i+1)]),
    ...videos.map((x,i)=>['video-'+i,'视频 · '+(x.title||i+1)])
   ]
  }
  function adContent(p,value,copy){
   if(value==='copy')return {kind:'copy',text:copy}
+  if(value==='project-url')return {kind:'page',url:p.url,title:'Demo 地址'}
+  if(value==='project-repo')return {kind:'page',url:p.repo,title:'仓库地址'}
   const [kind,i]=value.split('-')
   const item=p.showcase[kind==='page'?'pages':kind==='image'?'images':'videos'][+i]
-  return {kind,...(kind==='page'?{url:item.url}:{id:item.id})}
+  return {kind,title:item.title,...(kind==='page'?{url:item.url}:{id:item.id})}
  }
  function adForm(p,slot,items){
   const pages=p.showcase.pages
@@ -104,7 +99,7 @@ function roundTwo(ui){
    '<input type="hidden" name="type" value="'+slot.id+'">'+
    select('展示素材','creative',adOptions(p),'copy')+
    '<div id="ad-copy">'+area('推广语','copy',p.tag,'','maxlength=80')+'</div>'+
-   select('点击跳转','target',[...pages.map((x,i)=>['page-'+i,'介绍网页 · '+x.title]),['project','项目详情'],['shop','所属店铺']])+
+   select('点击跳转','target',[...pages.map((x,i)=>['page-'+i,'介绍网页 · '+x.title]),...(p.url?[['project-url','项目资料 · Demo 地址']]:[]),...(p.repo?[['project-repo','项目资料 · 仓库地址']]:[]),['project','项目详情'],['shop','所属店铺']])+
    select('付款账户','account',[[0,'经营余额'],...(p.budget>0?[[1,'众筹项目经费']]:[])])+
    '<div id="creative-preview" class="ad-art">'+creative({kind:'copy',text:p.tag},p,true)+'</div>'+
    submit('核对排期与金额'))
@@ -173,10 +168,7 @@ function roundTwo(ui){
    '<div class="gazette-rank">'+board('财富榜',6,'按已到账经营余额排名，单位为银河币。',issue.wealth,asUser)+
    board('推广大使',3,'按居民被其他主创采纳的站内推广语数量排名。',issue.ambassadors,asUser)+
    board('口碑榜',7,'按不同真人提交的独立反馈人数排名，排除主创、合伙人和机器评测。',issue.reputation,asProject)+'</div>'+
-   '<section class="gazette-opportunity"><div class="section-kicker">'+pix(9,30)+'<h2>我的机会</h2></div>'+
-   '<details><summary>怎样推荐应用机会？</summary><p>从项目页提交需求、使用场景和下一步建议。比如「运营组每周整理选题，周五可用两篇旧稿试跑」。只有主创和推荐人能看到。</p></details>'+
-   (issue.opportunities.map(o=>'<div class="op-note">'+badge(o.state)+btn('project:'+o.p+':3',esc(P(o.p).name),'link')+para(o.text)+'</div>').join('')||
-    hint('暂无与你相关的机会。'))+btn('market','去集市发现项目','link')+'</section></article>'
+   '</article>'
  }
  function pitchQuote(q,P,U){
   return '<blockquote>'+esc(q.text)+'</blockquote><div class="pitch-by">'+

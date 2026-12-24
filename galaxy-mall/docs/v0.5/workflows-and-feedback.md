@@ -48,4 +48,4 @@ SKILL.md 说明银河Mall定位、模块地图、银河币/支持/广告/分账�
 
 仓库 `skills/galaxy-mall/` 已按平台认知、业务规则、项目流程、影院流程、权限素材和 API/恢复拆分；`project-draft-save`、`project-draft-publish`、`cinema-save` 和 `media-upload` 可使用多 scope 凭证。实际执行仍依赖宿主 Agent 的浏览、文档/文件处理、图像生成能力；Skill 不增加图像生成服务。服务端、前端和 Skill ZIP 需要同一轮构建及对账。
 
-当前第一、二批自动化回归通过；A–G 核心端到端真实 Agent 验收尚未完成。第三批 #25 反馈明确延后至第一次人工验收之后。
+记录：第一、二批自动化回归与真实 Agent 项目/影院工作流已初步通过；随后 #25 反馈系统已本地实现并由普通用户/管理员浏览器状态与 Agent API 测试覆盖。反馈由真实宿主 Agent 提交的体验尚未完成，全部 A–G 产品验收未完成。

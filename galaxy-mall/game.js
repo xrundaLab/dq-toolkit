@@ -1,4 +1,4 @@
-import {prices,types,categories,ruleVersion,rules} from './rules.js'
+import {prices,types,categories,projectFilters,ruleVersion,rules} from './rules.js'
 import {projectShowcase,validateShowcase} from './showcase.js'
 import {placement,orderState} from './placements.js'
 export const day=86400000
@@ -346,7 +346,7 @@ export function game(d,uid,now,log,agent=false,findMedia=()=>null){
  function view(){
   const people=d.people.map(u=>({id:u.id,name:u.name,shop:u.shop,face:u.face,avatar:u.avatar,wear:u.wear,xp:u.xp,cash:u.cash/100}))
   const projects=d.projects.map(p=>({...p,showcase:projectShowcase(p),terms:terms(p),leads:agent?[]:p.leads.filter(x=>x.by===uid||p.owner===uid)}))
-  return {people,projects,orders:d.orders.filter(o=>o.owner===uid||orderState(o,now)==='active'),news:news(),rev:d.rev,pid:uid,week:w,next:monday(w+1),fund:d.fund/100,rules,ruleVersion,issued:d.issued,invest:d.invest.filter(x=>x.by===uid),pending:d.pending.filter(x=>x.id===uid),self:{coins:amount(me)/100,owns:me.owns,tasks:me.tasks,refunds:me.refunds}}
+  return {people,projects,orders:d.orders.filter(o=>o.owner===uid||orderState(o,now)==='active'),news:news(),projectFilters,rev:d.rev,pid:uid,week:w,next:monday(w+1),fund:d.fund/100,rules,ruleVersion,issued:d.issued,invest:d.invest.filter(x=>x.by===uid),pending:d.pending.filter(x=>x.id===uid),self:{coins:amount(me)/100,owns:me.owns,tasks:me.tasks,refunds:me.refunds}}
  }
  return {write,settle,view,terms,adQuote,news}
 }

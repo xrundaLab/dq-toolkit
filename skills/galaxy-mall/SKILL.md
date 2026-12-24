@@ -15,6 +15,7 @@ description: 理解银河Mall的像素风内部商业街、项目集市、店铺
 - [授权与素材](references/permissions-and-media.md)：多权限凭证、风险、素材规格、复用及安全边界。
 - [API / CLI 示例与恢复](references/api-and-recovery.md)：在线命令、幂等重试和故障恢复。
 - [能力表](CAPABILITIES.md)：命令与 API 覆盖状态。
+- 项目筛选方向和应用机会读取见 [项目流程](references/project-workflow.md) 与 [API 示例](references/api-and-recovery.md)：筛选项只用于查询，不写入项目实际分类；应用机会按本人及授权项目范围返回。
 
 开始处理任务前先调用 `/api/rules` 和相关读取命令，依据服务端当下的数据、额度、广告档期和接口结果。以上文档说明产品概念和稳定规则；如果文档与服务端返回冲突，以服务端为准，并向用户说明观察到的冲突，不猜测。
 
@@ -41,6 +42,8 @@ python3 scripts/mall.py rules
 ```
 
 本地草稿仅用于分析中间结果；项目上架或影院分享的最终结果必须写入线上草稿，并返回可登录访问的预览地址。项目使用 `project-draft-save FILE --key UUID --commit` 保存草稿，用户通过 `project-draft-publish ID --rev REV --key UUID --commit` 发布。影院使用 `cinema-save --file 内容.json --key UUID --commit` 保存。命令实际权限由服务端复核。
+
+Agent 可用 `drafts`、`draft-show` 查询和读取本人线上草稿，用 `feedback-submit` 提交问题/建议及图片，用 `feedback-list` 查询本人反馈和处理结果。提交反馈图片时需要 `media.upload` 与 `feedback.submit` scope；详情见 [API / CLI 示例与恢复](references/api-and-recovery.md)。
 
 首次运行前先检查环境中是否已有服务地址和凭证。若没有凭证，告诉用户：“要继续写入银河Mall，请先登录，在‘银河助手’页为这次工作流签发凭证，再通过本机安全配置提供给我。凭证不用发在聊天里。我可以先继续分析你提供的资料。” 不要求用户逐次重复授权；已签发凭证仍须由服务端验证范围、有效期和额度。
 
