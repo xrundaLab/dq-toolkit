@@ -128,6 +128,27 @@ def exact_action(args, state):
                "cinema-like":"cinemaLike", "cinema-promote":"cinemaPromote",
                "cinema-cancel":"cinemaCancel"}[args.op]
     payload = grant.get("exact")
+    if grant.get("version") == 1:
+        if args.op == "media-upload":
+            if not any(s["module"] == "media" and "upload" in s["actions"] for s in grant["scopes"]):
+                raise ValueError("凭证未授权素材上传")
+            content = local_file(args.file)
+            if not args.commit:
+                return show({"文件":args.file,"大小":len(content),"尚未提交":True})
+            query = parse.urlencode(dict(kind=media_kind(args.file), title=Path(args.file).name[:60], key=args.key))
+            return show(api("media/upload?"+query, binary=content))
+        if args.op == "cinema-save":
+            if not any(s["module"] == "cinema" and ("create" in s["actions"] or "edit" in s["actions"] or "publish" in s["actions"]) for s in grant["scopes"]):
+                raise ValueError("凭证未授权影院内容写入")
+            if not args.file:
+                raise ValueError("线上影院建稿需要 --file 指向内容 JSON")
+            payload = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
+            payload = {**payload, "op":"cinemaSave", "key":args.key}
+            if not args.commit:
+                return show({"预览":payload,"预览地址":"登录后打开对应线上草稿","尚未提交":True})
+            result = api("action", payload)
+            result["previewUrl"] = os.environ["GALAXY_URL"].rstrip("/") + "/" + result["previewUrl"]
+            return show(result)
     if grant.get("op") != command or not payload:
         raise ValueError("需要网页对应操作生成的单次精确委托")
     if not re.fullmatch(r"[a-zA-Z0-9_-]{12,90}", args.key):
@@ -148,6 +169,17 @@ def exact_action(args, state):
     if result.get("url", "").startswith("#live/"):
         result["url"] = os.environ["GALAXY_URL"].rstrip("/") + "/" + result["url"]
     return show(result)
+
+
+def media_kind(path):
+    suffix = Path(path).suffix.lower()
+    if suffix in (".png", ".jpg", ".jpeg", ".webp"):
+        return "image"
+    if suffix == ".mp4":
+        return "video"
+    if suffix in (".html", ".htm"):
+        return "html"
+    raise ValueError("仅支持 PNG/JPEG/WebP、MP4 或 HTML")
 
 
 def main():
@@ -174,6 +206,17 @@ def main():
     cd.add_argument("--project", type=int)
     cd.add_argument("--body", default="")
     cd.add_argument("--url", default="")
+    pds = sub.add_parser("project-draft-save")
+    pds.add_argument("file", help="项目 JSON（中文模板或 API 字段格式）")
+    pds.add_argument("--id")
+    pds.add_argument("--rev", type=int)
+    pds.add_argument("--key", required=True)
+    pds.add_argument("--commit", action="store_true")
+    pdp = sub.add_parser("project-draft-publish")
+    pdp.add_argument("id")
+    pdp.add_argument("--rev", type=int, required=True)
+    pdp.add_argument("--key", required=True)
+    pdp.add_argument("--commit", action="store_true")
     sub.add_parser("cinema-preview").add_argument("file")
     preview = sub.add_parser("ad-preview")
     preview.add_argument("file", help="投放参数 JSON")
@@ -184,6 +227,8 @@ def main():
         cmd.add_argument("--commit", action="store_true")
         if op == "media-upload":
             cmd.add_argument("file")
+        if op == "cinema-save":
+            cmd.add_argument("--file", help="线上影院内容 JSON")
     sub.add_parser("list").add_argument("query",nargs="?",default="")
     sub.add_parser("show").add_argument("id",type=int)
     for op in ("publish","support","feedback"):
@@ -236,6 +281,27 @@ def main():
     if a.op == "ad-preview":
         return show(api("ads/preview", json.loads(Path(a.file).read_text(encoding="utf-8-sig"))))
     state = api("state")
+    if a.op == "project-draft-save":
+        grant = state.get("grant", {})
+        wanted = "edit" if a.id else "create"
+        if grant.get("version") != 1 or not any(s["module"] == "projects" and wanted in s["actions"] for s in grant.get("scopes", [])):
+            raise ValueError("需要 projects."+wanted+" 多权限凭证")
+        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"))
+        data = package(doc) if "项目名称" in doc else doc
+        body = {"op":"projectDraftSave","data":data,"key":a.key}
+        if a.id:
+            body.update(id=a.id,rev=a.rev)
+        if not a.commit:
+            return show({"预览":body,"尚未提交":True})
+        return show(api("action",body))
+    if a.op == "project-draft-publish":
+        grant = state.get("grant", {})
+        if grant.get("version") != 1 or not any(s["module"] == "projects" and "publish" in s["actions"] for s in grant.get("scopes", [])):
+            raise ValueError("需要 projects.publish 多权限凭证")
+        body = {"op":"projectDraftPublish","id":a.id,"rev":a.rev,"key":a.key}
+        if not a.commit:
+            return show({"预览":body,"尚未提交":True})
+        return show(api("action",body))
     if a.op in ("media-upload","media-remove","showcase","ad-place","ad-cancel","publish-confirmed",
                 "cinema-save","cinema-withdraw","cinema-like","cinema-promote","cinema-cancel"):
         return exact_action(a, state)

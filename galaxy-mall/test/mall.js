@@ -120,6 +120,9 @@ test('16 间铺、289 条路径和主要页面可生成',()=>{
  assert(!market().includes('广告轮播控制'))
  for(let i=0;i<17;i++)for(let j=0;j<17;j++)assert.equal(routeTo(i,j).at(-1),j)
  for(let f of [market,()=>shop(me),publish,decor,advertising,agent,bank,news,()=>proj(P(1))])assert(f().length>80)
+ projectDraft={id:'123e4567-e89b-42d3-a456-426614174000',status:'draft',rev:1,url:'http://localhost/#live/project-draft/123e4567-e89b-42d3-a456-426614174000',body:{name:'线上草稿',version:'1.0',aud:'同事',tag:'介绍',desc:'完整说明',s:1,c:0}}
+ assert.match(projectDraftPage(),/项目草稿/);assert.match(projectDraftPage(),/保存并确认发布/)
+ assert.equal(livePath('#live/project-draft/123e4567-e89b-42d3-a456-426614174000')[0],'projectDraft')
  for(tab=0;tab<5;tab++){news();if(tab<4)proj(P(1));if(tab<3)bank()}
  loginPage(false,true);loginPage(true)
  `,ctx)
@@ -177,6 +180,19 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
   return JSON.parse(out.stdout)
  }
  await exec('python3',['-m','zipfile','-e','web/galaxy-mall.zip',folder])
+ const projectWorkflow=await owner('grant',{expiresInMs:3600000,scopes:[{module:'projects',actions:['read','create','edit'],range:'own'}]})
+ const projectFile=join(folder,'project-draft.json'),candidate={'项目名称':'线上项目草稿','当前版本':'1.0','目标用户':'团队成员','一句话广告词':'线上编辑测试','核心能力':['项目说明'],'项目阶段':'制作中','项目分类':'效率工具','仓库地址':'https://example.org/repo'}
+ writeFileSync(projectFile,JSON.stringify(candidate))
+ const onlineDraft=await cli(projectWorkflow.token,'project-draft-save',projectFile,'--key',key(),'--commit')
+ assert.equal(onlineDraft.status,'draft');assert.equal(onlineDraft.owner,(await owner('state')).pid);assert.match(onlineDraft.url,/project-draft/)
+ assert.equal((await client(projectWorkflow.token)('project-drafts/'+onlineDraft.id)).body.name,candidate['项目名称'])
+ writeFileSync(projectFile,JSON.stringify({...candidate,'一句话广告词':'已经在线修改'}))
+ const updatedDraft=await cli(projectWorkflow.token,'project-draft-save',projectFile,'--id',onlineDraft.id,'--rev','1','--key',key(),'--commit')
+ assert.equal(updatedDraft.rev,2)
+ await client(projectWorkflow.token)('action',{op:'projectDraftPublish',id:onlineDraft.id,rev:updatedDraft.rev,key:key()},403)
+ const publishWorkflow=await owner('grant',{scopes:[{module:'projects',actions:['read','publish'],range:'own'}]})
+ const publishedDraft=await cli(publishWorkflow.token,'project-draft-publish',onlineDraft.id,'--rev','2','--key',key(),'--commit')
+ assert.equal(publishedDraft.status,'published');assert.equal(publishedDraft.version,'1.0')
  const fb2=(await buyer('grant',{...pr,op:'feedback'})).token
  assert((await cli(fb2,'feedback','1','导出成功，建议增加撤销','--key',key(),'--commit')).agent)
  const token=(await buyer('grant',{...pr,op:'support',v:5})).token
@@ -220,16 +236,17 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
  assert.equal(doc.Demo地址,demo)
  writeFileSync(file,JSON.stringify({...doc,项目名称:'测试工具',目标用户:'同事',核心能力:['搜索'],一句话广告词:'找得到'}))
  assert((await cli(grant,'publish',file,'--key',key()))['尚未提交'])
- assert.equal((await cli(grant,'publish',file,'--key',key(),'--commit')).p,2)
+ assert.equal((await cli(grant,'publish',file,'--key',key(),'--commit')).p,3)
  const grantId=(await owner('state')).grants.find(g=>g.grantData.op==='publish').id
  await owner('revoke',{id:grantId});await client(grant)('state',undefined,401)
  await A('users',{id:3,enabled:false});await C('state',undefined,401)
  const saved=await exec(process.execPath,['backup.js'],{env})
  const restored=new DatabaseSync(saved.stdout.trim(),{readOnly:true})
+ assert.equal(restored.prepare('select count(*) n from project_draft_history').get().n,2)
  assert.equal(restored.prepare('select count(*) as n from token').get().n,0)
- assert.equal(JSON.parse(restored.prepare('select json from world').get().json).projects.length,2)
+ assert.equal(JSON.parse(restored.prepare('select json from world').get().json).projects.length,3)
  restored.close()
  await stop();await boot()
  const reread=await buyer('state')
- assert.equal(reread.projects.length,2);assert.equal(reread.self.coins,95);assert.equal(reread.people.filter(u=>u.shop).length,2)
+ assert.equal(reread.projects.length,3);assert.equal(reread.self.coins,95);assert.equal(reread.people.filter(u=>u.shop).length,2)
 })

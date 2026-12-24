@@ -7,10 +7,11 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 mall = Path(__file__).resolve().parents[1]
 skill = mall.parent / "skills" / "galaxy-mall"
 with ZipFile(mall / "web" / "galaxy-mall.zip", "w", ZIP_DEFLATED) as archive:
-    for name in ("SKILL.md", "CAPABILITIES.md", "agents/openai.yaml", "scripts/mall.py"):
+    for source in sorted(path for path in skill.rglob("*") if path.is_file()):
+        name = source.relative_to(skill).as_posix()
         entry = ZipInfo("galaxy-mall/" + name, (2026, 12, 23, 0, 0, 0))
         entry.compress_type = ZIP_DEFLATED
-        archive.writestr(entry, (skill / name).read_bytes())
+        archive.writestr(entry, source.read_bytes())
 loader = mall / "assets-loader.js"
 source = loader.read_text(encoding="utf8")
 line = next(l for l in source.splitlines() if l.startswith("const pins="))

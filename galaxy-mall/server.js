@@ -1,7 +1,7 @@
 import {pending,init,fileAsset} from './assets-loader.js'
 import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
-import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto'
+import {randomBytes,randomUUID,createHash,scrypt,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
 import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import {mediaDirectory,mediaLimits,mediaType,htmlType,videoDuration,streamMedia} from './media.js'
@@ -9,6 +9,7 @@ import {cinemaStore,cinemaNaturalSlots} from './cinema.js'
 import {showcaseLimits,showcaseUses,validateShowcase} from './showcase.js'
 import {placements,placement,orderState} from './placements.js'
 import {game,start,newUser,week,day,check,str} from './game.js'
+import {normalizeGrant,allows,permissionCatalog} from './permissions.js'
 const env=process.env,port=+(env.PORT||3000),host=env.HOST||'127.0.0.1',folder=env.DATA_DIR||'./data'
 const local=['127.0.0.1','localhost'].includes(host)
 const origin=env.APP_ORIGIN||'http://127.0.0.1:'+port
@@ -22,6 +23,11 @@ db.exec(`
  PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL;
  CREATE TABLE IF NOT EXISTS account(id INTEGER PRIMARY KEY,email TEXT UNIQUE,secret TEXT,enabled INTEGER DEFAULT 1);
  CREATE TABLE IF NOT EXISTS token(hash TEXT PRIMARY KEY,uid INTEGER,expires INTEGER,grantData TEXT,used TEXT);
+ CREATE TABLE IF NOT EXISTS auth_audit(id INTEGER PRIMARY KEY,uid INTEGER,grantId INTEGER,action TEXT,detail TEXT,at INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS grant_spend(hash TEXT PRIMARY KEY,coins INTEGER NOT NULL DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS project_draft(id TEXT PRIMARY KEY,owner INTEGER NOT NULL,status TEXT NOT NULL,rev INTEGER NOT NULL,body TEXT NOT NULL,projectId INTEGER,created INTEGER NOT NULL,updated INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS projectDraftOwner ON project_draft(owner,updated);
+ CREATE TABLE IF NOT EXISTS project_draft_history(id INTEGER PRIMARY KEY,draftId TEXT NOT NULL,rev INTEGER NOT NULL,uid INTEGER NOT NULL,body TEXT NOT NULL,at INTEGER NOT NULL,UNIQUE(draftId,rev));
  CREATE TABLE IF NOT EXISTS world(id INTEGER PRIMARY KEY, json TEXT);
  CREATE TABLE IF NOT EXISTS receipt(uid INTEGER,k TEXT,hash TEXT,body TEXT,PRIMARY KEY(uid,k));
  CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,uid INTEGER NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,bytes INTEGER NOT NULL,title TEXT NOT NULL,created INTEGER NOT NULL);
@@ -113,6 +119,7 @@ function rate(key,max){
 function tick(){
  const now=Date.now(),ref='W-'+random().slice(0,14)
  tx(d=>game(d,0,now,logger(ref)).settle())
+ run('delete from grant_spend where hash in (select hash from token where expires<=?)',now)
  run('delete from token where expires<=?',now)
  for(const [k,l] of limits)if(l.end<now)limits.delete(k)
 }
@@ -169,7 +176,7 @@ async function upload(req,res,uid,g,hash){
  check(['image','video','html'].includes(kind)&&validKey(key),'请填写有效的媒体类型、标题和请求号')
  const bytes=Number(req.headers['content-length'])
  check(Number.isSafeInteger(bytes)&&bytes>0&&bytes<=mediaLimits[kind],'文件大小超限或缺少长度',413)
- check(!g||g.op==='upload'&&g.exact?.bytes===bytes&&g.exact?.kind===kind&&g.exact?.title===title,'委托超出范围',403)
+ check(!g||(g.version===1?allows(g,'media','upload',{creating:true}):g.op==='upload'&&g.exact?.bytes===bytes&&g.exact?.kind===kind&&g.exact?.title===title),'委托超出范围',403)
  rate('upload:'+uid,12)
  check(uploads<3,'上传繁忙，请稍后重试',429)
  uploads++
@@ -192,8 +199,7 @@ async function upload(req,res,uid,g,hash){
    const prior=one('select * from receipt where uid=? and k=?',uid,key)
    if(prior){check(prior.hash===h,'同一请求号不可变更参数',409);return JSON.parse(prior.body)}
    if(g){
-    check(!t.used&&g.binding===binding(a),'委托已使用或文件与授权不符',403)
-    run('update token set used=? where hash=?',key,hash)
+    if(g.version!==1){check(!t.used&&g.binding===binding(a),'委托已使用或文件与授权不符',403);run('update token set used=? where hash=?',key,hash)}
    }
    const stats=one('select count(*) as n,coalesce(sum(bytes),0) as bytes from media where uid=?',uid)
    check(stats.n<mediaLimits.count&&stats.bytes+bytes<=mediaLimits.library,'个人素材库已满，请清理未引用素材',409)
@@ -204,6 +210,7 @@ async function upload(req,res,uid,g,hash){
    run('insert into media(id,uid,kind,mime,bytes,title,created,duration) values(?,?,?,?,?,?,?,?)',id,uid,kind,mime,bytes,title,created,duration)
    const item={id,kind,mime,bytes,title,created,duration,agent:!!g,key}
    run('insert into receipt values(?,?,?,?)',uid,key,h,encode(item))
+   if(g?.version===1)run('insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),\'mediaUpload\',?,?)',uid,hash,JSON.stringify({key,media:id,bytes,kind}),created)
    return item
   })
   committed=true
@@ -240,6 +247,7 @@ async function handler(req,res){
   check(a&&typeof a==='object'&&!Array.isArray(a))
  }
  if(path==='/api/config'&&get)return send(res,{gate:false})
+ if(path==='/api/permissions'&&get)return send(res,permissionCatalog)
  if(path==='/api/login'&&!get&&!bearer){
   rate('logins',90)
   const email=str(a.email,160).toLowerCase(),pw=str(a.password,180)
@@ -279,6 +287,18 @@ async function handler(req,res){
  }
  if(!t.secret){if(get&&path==='/api/state')return send(res,{reset:true});check(false,'请先修改初始密码',403)}
  if(raw)return upload(req,res,uid,g,hash)
+ if(get&&path==='/api/project-drafts'){
+  check(!g||g.version===1&&g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','create','edit'].includes(a)))||g.op==='read'||g.op==='publish','委托未包含项目草稿读取',403)
+  const rows=all('select id,owner,status,rev,body,projectId,created,updated from project_draft where owner=? order by updated desc',uid)
+  const items=rows.filter(row=>!g||g.version!==1||g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','edit','publish'].includes(a))&&(s.range==='own'||row.projectId!=null&&s.ids.includes(row.projectId))))
+  return send(res,{items:items.map(row=>({...row,body:JSON.parse(row.body),url:origin+'/#live/project-draft/'+row.id}))})
+ }
+ if(get&&path.startsWith('/api/project-drafts/')){
+  const id=path.slice('/api/project-drafts/'.length),row=one('select * from project_draft where id=? and owner=?',id,uid)
+  check(row,'草稿不存在或无权访问',404)
+  check(!g||g.version===1&&g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','edit','publish'].includes(a))&&(s.range==='own'||row.projectId!=null&&s.ids.includes(row.projectId)))||g.op==='read'||g.op==='publish','委托未包含项目草稿读取',403)
+  return send(res,{...row,body:JSON.parse(row.body),url:origin+'/#live/project-draft/'+row.id})
+ }
  if(get&&path.startsWith('/media/')){
   const id=path.slice(7)
   const item=/^[a-f0-9]{64}$/.test(id)?one('select * from media where id=?',id):null
@@ -295,8 +315,9 @@ async function handler(req,res){
    return {...slot,orderable:slot.orderable!==false,queueEnd,next:Math.max(now,queueEnd)}
   }),mediaLimits,showcaseLimits}
   if(get&&path==='/api/media'){
-   check(!g||['read','upload','mediaDelete','showcase','publish','ad'].includes(g.op),'委托未包含素材读取',403)
-   return {items:mediaList(uid),limits:mediaLimits}
+   check(!g||(g.version===1?g.scopes.some(s=>s.module==='media'&&s.actions.some(a=>['read','upload'].includes(a))):['read','upload','mediaDelete','showcase','publish','ad'].includes(g.op)),'委托未包含素材读取',403)
+   const items=mediaList(uid).filter(item=>!g||g.version!==1||g.scopes.some(s=>s.module==='media'&&s.actions.includes('read')&&(s.range==='own'||s.ids.includes(item.id))))
+   return {items,limits:mediaLimits}
   }
   if(get&&path==='/api/ads'){
    check(!g||['read','ad','cancel'].includes(g.op),'委托未包含广告查询',403)
@@ -304,8 +325,9 @@ async function handler(req,res){
   }
   if(get&&path==='/api/news')return x.news(!g||g.op==='read')
   if(get&&path==='/api/cinema'){
-   check(!g||g.op==='read'||g.op?.startsWith('cinema'),'委托未包含影院查询',403)
-   return {items:cinema.view(uid,isAdmin),orders:d.orders.filter(o=>o.type===4&&o.owner===uid)}
+   check(!g||(g.version===1?g.scopes.some(s=>s.module==='cinema'&&s.actions.some(a=>['read','create','edit'].includes(a))):g.op==='read'||g.op?.startsWith('cinema')),'委托未包含影院查询',403)
+   const items=cinema.view(uid,isAdmin).filter(item=>!g||g.version!==1||g.scopes.some(s=>s.module==='cinema'&&s.actions.some(a=>['read','edit','publish','withdraw','like','promote','cancel'].includes(a))&&(s.range==='own'?item.owner===uid:s.ids.includes(item.id))))
+   return {items,orders:d.orders.filter(o=>o.type===4&&o.owner===uid)}
   }
   if(!get&&path==='/api/cinema/preview'){
    check(!g||g.op==='read'||g.op==='cinemaPromote','委托未包含推广预览',403)
@@ -319,9 +341,25 @@ async function handler(req,res){
    return {...quote,at:now,reviewUrl:origin+'/#live/ad?'+params}
   }
   if(get&&path==='/api/state'){
+   check(!g||g.version!==1||g.scopes.some(s=>s.actions.includes('read')),'委托未包含查询权限',403)
   const v={...x.view(),promotions,version:JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version,cinemaConfig:{naturalSlots:cinemaNaturalSlots},cinema:cinema.view(uid,isAdmin)}
-   if(bearer)return {...v,grant:g,used:!!t.used,expires:t.expires}
-   const grants=all('select rowid as id,grantData,expires,used from token where uid=? and grantData is not null',uid).map(r=>({...r,grantData:JSON.parse(r.grantData)}))
+   if(bearer){
+    if(g.version===1){
+     const permits=(module,...actions)=>g.scopes.some(s=>s.module===module&&actions.some(a=>s.actions.includes(a)))
+     const projectScopes=g.scopes.filter(s=>s.module==='projects'&&s.actions.some(a=>['read','create','edit','publish'].includes(a)))
+     const cinemaScopes=g.scopes.filter(s=>s.module==='cinema'&&s.actions.some(a=>['read','create','edit','publish'].includes(a)))
+     const allowed=(scopes,id,owner)=>scopes.some(s=>s.range==='own'?owner===uid:s.ids.includes(id))
+     v.projects=projectScopes.length?v.projects.filter(p=>allowed(projectScopes,p.id,p.owner)):[]
+     const visibleOwnerIds=new Set(v.projects.map(p=>p.owner).concat(uid))
+     v.people=v.people.filter(p=>visibleOwnerIds.has(p.id))
+     v.cinema=cinemaScopes.length?v.cinema.filter(c=>allowed(cinemaScopes,c.id,c.owner)):[]
+     if(!permits('ads','read'))delete v.promotions
+     if(!permits('economy','read')){delete v.invest;delete v.self.coins;delete v.self.cash}
+     if(!projectScopes.length)delete v.news
+    }
+    return {...v,grant:g,used:!!t.used,expires:t.expires}
+   }
+   const grants=all('select rowid as id,grantData,expires,used,coalesce((select coins from grant_spend where hash=token.hash),0) as spent from token where uid=? and grantData is not null',uid).map(r=>({...r,grantData:JSON.parse(r.grantData)}))
    return {...v,log:records(uid),grants,admin:isAdmin,accounts:isAdmin?all('select id,email,enabled,secret is not null as active from account'):[],debts:isAdmin?d.debts:undefined}
   }
   if(get&&path==='/api/rules'){
@@ -330,9 +368,19 @@ async function handler(req,res){
   check(!get,'没有此接口',404)
   if(!bearer&&path==='/api/grant'){
    rate('grants:'+uid,20)
+   if(a.scopes){
+    const expires=Number(a.expiresInMs??1800000)
+    check(Number.isSafeInteger(expires)&&expires>=60000&&expires<=30*day,'凭证有效期须为 1 分钟至 30 天')
+    const grant=normalizeGrant(a,uid),token=issue(uid,grant),tokenHash=digest(token)
+    run('update token set expires=? where hash=?',Date.now()+expires,tokenHash)
+    run("insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),'issue',?,?)",uid,tokenHash,JSON.stringify({scopes:grant.scopes,expires}),Date.now())
+    return {token,grant,expires:Date.now()+expires}
+   }
    const grant=scope(d,uid,a,isAdmin,x);return {token:issue(uid,grant),grant}
   }
   if(!bearer&&path==='/api/revoke'){
+   const row=one('select rowid from token where uid=? and rowid=? and grantData is not null',uid,+a.id)
+   if(row)run("insert into auth_audit(uid,grantId,action,detail,at) values(?,?,'revoke','{}',?)",uid,+a.id,Date.now())
    run('delete from token where uid=? and rowid=? and grantData is not null',uid,+a.id);return {}
   }
   if(isAdmin&&path==='/api/users'){
@@ -348,14 +396,45 @@ async function handler(req,res){
   const prior=one('select * from receipt where uid=? and k=?',uid,key)
   if(prior){check(prior.hash===h,'同一请求号不可变更参数',409);return JSON.parse(prior.body)}
   if(g){
-   check(!t.used&&(g.binding?g.binding===binding(a):
-    a.op===g.op&&g.op!=='read'&&(a.p??null)===g.p&&(!g.p||a.rev===g.rev)&&!a.showcase?.images?.length&&!a.showcase?.videos?.length&&!a.showcase?.cover&&
-    (g.op!=='support'||a.v===g.v&&a.stage===g.stage)),'委托已使用或超出范围',403)
-   run('update token set used=? where hash=?',key,hash)
+   if(g.version===1){
+    const module=a.op?.startsWith('cinema')?'cinema':a.op==='mediaDelete'?'media':a.op==='ad'?'ads':a.op==='support'?'economy':a.op==='profile'?'profile':'projects'
+    const action=a.op==='projectDraftSave'?(a.id?'edit':'create'):a.op==='projectDraftPublish'?'publish':a.op==='cinemaSave'?(a.status==='published'?'publish':a.id?'edit':'create'):
+     a.op==='cinemaWithdraw'?'withdraw':a.op==='cinemaLike'?'like':a.op==='cinemaPromote'?'promote':a.op==='cinemaCancel'?'cancel':a.op==='mediaDelete'?'delete':a.op==='ad'?'promote':a.op==='support'?'support':a.op==='profile'?'edit':a.op==='publish'?'publish':a.op==='showcase'?'edit':'edit'
+    const id=a.id??a.p??a.cid,owner=a.op?.startsWith('projectDraft')?(id==null?undefined:one('select owner from project_draft where id=?',id)?.owner):module==='cinema'?cinema.get(id)?.owner:module==='projects'?d.projects.find(p=>p.id===id)?.owner:uid
+    check(allows(g,module,action,{id,owner,creating:!id&&['create','publish'].includes(action)}),'委托超出范围',403)
+   }else{
+    check(!t.used&&(g.binding?g.binding===binding(a):a.op===g.op&&g.op!=='read'&&(a.p??null)===g.p&&(!g.p||a.rev===g.rev)&&!a.showcase?.images?.length&&!a.showcase?.videos?.length&&!a.showcase?.cover&&
+     (g.op!=='support'||a.v===g.v&&a.stage===g.stage)),'委托已使用或超出范围',403)
+    run('update token set used=? where hash=?',key,hash)
+   }
+  }
+  const amount=g?.version===1?(a.op==='support'?Number(a.v):a.op==='ad'?Number(x.adQuote(a,true).n)/100:a.op==='cinemaPromote'?Number(a.quote?.n)/100:0):0
+  if(g?.version===1&&amount>0&&g.maxCoins!==null){
+   const spent=one('select coins from grant_spend where hash=?',hash)?.coins??0
+   check(spent+amount<=g.maxCoins,'已达到此凭证累计金额上限',403)
   }
   rate('actions:'+uid,100)
   let out
-  if(['cinemaSave','cinemaWithdraw','cinemaModerate','cinemaLike','cinemaView','cinemaPromote','cinemaCancel'].includes(a.op)){
+  if(a.op==='projectDraftSave'){
+   let current=a.id?one('select * from project_draft where id=?',a.id):null
+   check(!a.id||current?.owner===uid,'仅可编辑本人草稿',403)
+   check(!current||current.status==='draft','已发布草稿不能修改',409)
+   check(!current||a.rev===current.rev,'项目草稿已变化，请刷新',409)
+   check(a.data&&typeof a.data==='object'&&!Array.isArray(a.data),'请提供项目字段')
+   const probe=structuredClone(d),px=game(probe,uid,now,()=>{},bearer,id=>ownMedia(uid,id))
+   px.write('publish',{...a.data,op:'publish'},key)
+   const id=current?.id??randomUUID(),rev=(current?.rev??0)+1,at=now
+   run('insert into project_draft(id,owner,status,rev,body,projectId,created,updated) values(?,?,?,?,?,NULL,?,?) on conflict(id) do update set rev=excluded.rev,body=excluded.body,updated=excluded.updated',id,uid,'draft',rev,encode(a.data),current?.created??at,at)
+   run('insert into project_draft_history(draftId,rev,uid,body,at) values(?,?,?,?,?)',id,rev,uid,encode(a.data),at)
+   out={id,owner:uid,status:'draft',rev,body:a.data,created:current?.created??at,updated:at,url:origin+'/#live/project-draft/'+id}
+  }else if(a.op==='projectDraftPublish'){
+   const current=one('select * from project_draft where id=? and owner=?',a.id,uid)
+   check(current,'草稿不存在或无权发布',404)
+   check(current.status==='draft'&&current.rev===a.rev,'草稿已变化或已发布',409)
+   const saved=JSON.parse(current.body),published=x.write('publish',{...saved,op:'publish'},key)
+   run("update project_draft set status='published',projectId=?,updated=? where id=? and owner=? and rev=?",published.p,now,a.id,uid,a.rev)
+   out={...published,id:a.id,status:'published',url:origin+'/#live/project/'+published.p}
+  }else if(['cinemaSave','cinemaWithdraw','cinemaModerate','cinemaLike','cinemaView','cinemaPromote','cinemaCancel'].includes(a.op)){
    out=['cinemaPromote','cinemaCancel'].includes(a.op)?cinema.promote(a,uid,d,now,key,!!g):cinema.write(a,uid,isAdmin,!!g,d,now)
    d.cinemaRev=(d.cinemaRev||0)+1
   }else if(a.op==='mediaDelete'){
@@ -365,6 +444,8 @@ async function handler(req,res){
    removed=a.id;out={id:a.id,deleted:true}
   }else out=x.write(a.op,a,key)
   const r={...out,key,uid,agent:!!g,at:now,op:a.op}
+  if(g?.version===1&&amount>0)run('insert into grant_spend(hash,coins) values(?,?) on conflict(hash) do update set coins=coins+excluded.coins',hash,amount)
+  if(g?.version===1)run('insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),?,?,?)',uid,hash,a.op,JSON.stringify({key,object:a.id??a.p??a.cid??null,ok:true}),now)
   run('insert into receipt values(?,?,?,?)',uid,key,h,encode(r))
   return r
  })

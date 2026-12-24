@@ -90,6 +90,7 @@ const cinemaUI=(()=>{
   return '<div class="cinema-page cinema-detail">'+row(btn('cinema',icon('ArrowLeft')+' 返回影院','link')+sp+badge(labels[c.type]))+
    '<h1>'+esc(c.title)+'</h1><p class="detail-summary">'+esc(c.summary)+'</p>'+identity(c)+
    '<div class="detail-content">'+content+'</div>'+
+   (c.links?.length?'<section class="external-note"><h3>相关链接</h3>'+c.links.map(x=>row(badge(x.type)+refLink(x.url,esc(x.name)+' ↗'),'wraprow')).join('')+'</section>':'')+
    (c.external?'<section class="external-note"><h3>外部好物分享 · '+esc(c.external.name)+'</h3><p>'+esc(c.external.reason)+'</p>'+
     refLink(c.external.url,'查看原始来源 ↗')+hint([c.external.author,c.external.license].filter(Boolean).map(esc).join(' · '))+'</section>':'')+
    row(btn('cinema-like:'+c.id,icon('Heart',17)+' '+(c.liked?'取消点赞':'点赞')+' '+c.likes,c.liked?'purple':'secondary')+
@@ -129,6 +130,11 @@ const cinemaUI=(()=>{
    '<option value="'+id+'" '+((Array.isArray(selected)?selected.includes(id):selected===id)?'selected':'')+'>'+esc(name)+'</option>').join('')
  }
  const selectMedia=(label,name,kind,value,multiple=false)=>'<label>'+label+'<select name="'+name+'" data-kind="'+kind+'" '+(multiple?'multiple size="4"':'')+'>'+options(kind,value,multiple)+'</select></label>'
+ const linkFields=c=>'<fieldset class="cinema-links"><legend>相关链接（选填，最多 5 个）</legend>'+Array.from({length:5},(_,i)=>'<div class="cinema-link-row">'+
+  field('名称 '+(i+1),'linkName'+i,c.links?.[i]?.name||'','官网、Demo、报告等','maxlength="100"')+
+  field('URL','linkUrl'+i,c.links?.[i]?.url||'','https://','type="url" maxlength="1000"')+
+  select('类型','linkType'+i,[['项目','项目'],['官网','官网'],['Demo','Demo'],['案例','案例'],['报告','报告'],['文档','文档'],['其他','其他']],c.links?.[i]?.type||'其他')+'</div>').join('')+
+  '<small>名称和网址成对填写。没有可靠链接可留空。</small></fieldset>'
  function imagePicker(){
   return '<div class="cinema-image-picker" id="cinema-image-picker"><div class="cinema-image-heading"><b>图片素材</b><small>'+
    imageDraft.length+' / 9 张</small></div><div class="cinema-image-grid">'+imageDraft.map((m,i)=>
@@ -155,21 +161,20 @@ const cinemaUI=(()=>{
    (!pid?'<label>导入 Skill 草稿 JSON<input type="file" id="cinema-import" accept=".json,application/json"></label>':'')+form('cinemaSave',
     '<input type="hidden" name="id" value="'+esc(c.id||'')+'"><input type="hidden" name="rev" value="'+esc(c.rev||'')+'">'+
     select('内容类型','type',Object.entries(labels),type)+field('标题','title',c.title,'内容标题','required maxlength="80"')+
-    area('简介','summary',c.summary,'简要介绍内容','maxlength="300"')+
+    area('简介（选填）','summary',c.summary,'最多 300 字','maxlength="300"')+'<small class="field-count" data-counter="summary">0 / 300</small>'+
     select('关联项目（可选）','project',[['','不关联项目'],...db.projects.filter(p=>p.owner===me.id||p.team?.some(t=>t.id===me.id&&t.ok)).map(p=>[p.id,p.name])],c.project||'')+
     selectMedia('封面素材','cover','image',c.cover)+fileInput('或上传封面','coverUpload','image')+
     '<section data-c-type="video" '+(type!=='video'?'hidden':'')+'>'+selectMedia('视频素材','video','video',c.file)+fileInput('或上传 MP4','videoUpload','video')+'</section>'+
-    '<section data-c-type="article" '+(type!=='article'?'hidden':'')+'>'+area('正文（支持基础 Markdown）','body',c.body,'输入正文','maxlength="30000"')+
+   '<section data-c-type="article" '+(type!=='article'?'hidden':'')+'>'+area('正文（支持基础 Markdown，选填）','body',c.body,'最多 30,000 字','maxlength="30000"')+'<small class="field-count" data-counter="body">0 / 30000</small>'+
      imagePicker()+'</section>'+
     '<section data-c-type="web" '+(type!=='web'?'hidden':'')+'>'+selectMedia('HTML 素材','html','html',type==='web'?c.file:null)+fileInput('或上传单文件 HTML','htmlUpload','html')+
      field('或填写网页 URL','url',c.url||'','https://')+hint('HTML 使用受限沙箱，外链无法嵌入时可在新窗口打开。')+'</section>'+
-    '<details '+(c.external?'open':'')+'><summary>外部好物分享（可选）</summary>'+
+   linkFields(c)+'<details '+(c.external?'open':'')+'><summary>外部来源与第三方使用确认（可选）</summary>'+
      field('原项目名称','externalName',c.external?.name)+field('来源链接','externalUrl',c.external?.url)+
      area('推荐理由','externalReason',c.external?.reason)+field('原作者（可选）','externalAuthor',c.external?.author)+
      field('许可状态（可选）','externalLicense',c.external?.license)+
      '<label class="checkline"><input type="checkbox" name="rights"> 我已确认第三方素材使用权限</label></details>'+
-    row('<button class="secondary" name="status" value="draft">保存草稿</button><button class="purple" name="status" value="published">确认发布</button>'+
-     '<button class="secondary" name="delegate" value="published">生成发布委托</button><button class="secondary" name="delegate" value="draft">委托保存草稿</button>','wraprow'))+'</div>'
+    row('<button class="secondary" name="status" value="draft">保存草稿</button><button class="purple" name="status" value="published">确认发布</button>','wraprow'))+'</div>'
  }
  async function upload(f,kind){
   if(!f?.size)return null
@@ -180,22 +185,12 @@ const cinemaUI=(()=>{
   const res=await fetch('/api/media/upload?'+q,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f})
   const out=await res.json();if(!res.ok)throw Error(out.error);uploadRetry=null;return out.id
  }
- function uploadGrant(){
-  modal('委托助手上传素材',form('cinemaUpload',select('素材类型','kind',[['video','MP4 视频'],['image','图片'],['html','单文件 HTML']])+
-   field('素材标题','title','','','required maxlength=60')+
-   '<label>本地文件<input type="file" name="file" required accept=".mp4,.png,.jpg,.jpeg,.webp,.html"></label>'+
-   hint('核对文件摘要后签发单次授权。')+submit('核对上传委托')))
- }
- async function prepareUpload(a){
-  const f=a.file,kind=a.kind
-  if(!f?.size||f.size>db.promotions.mediaLimits[kind])throw Error('文件为空或超过大小上限')
-  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')
-  return reviewGrant({op:'upload',kind,title:a.title,bytes:f.size,sha},para(f.name+' · '+f.size+' 字节')+hint('SHA-256 '+sha))
- }
  async function save(a){
   const type=a.type,status=a.delegate||a.status
   const payload={op:'cinemaSave',id:a.id||null,rev:a.rev?+a.rev:undefined,type,status,title:a.title,summary:a.summary,
    project:a.project?+a.project:null,cover:await upload(a.coverUpload,'image')||a.cover||null}
+  payload.links=Array.from({length:5},(_,i)=>({name:a['linkName'+i]?.trim(),url:a['linkUrl'+i]?.trim(),type:a['linkType'+i]})).filter(x=>x.name||x.url)
+  if(payload.links.some(x=>!x.name||!x.url))throw Error('相关链接的名称和 URL 需要成对填写')
   if(type==='video')payload.file=await upload(a.videoUpload,'video')||a.video||null
   if(type==='web'){
    payload.file=await upload(a.htmlUpload,'html')||a.html||null
@@ -210,8 +205,6 @@ const cinemaUI=(()=>{
    if(!a.rights)throw Error('请确认第三方素材使用权限')
    payload.external={name:a.externalName,url:a.externalUrl,reason:a.externalReason,author:a.externalAuthor,license:a.externalLicense,rights:true}
   }
-  if(a.delegate)return reviewGrant(payload,para(payload.title+' · '+labels[type]+' · '+(status==='published'?'发布':'草稿'))+
-   hint('委托将以当前成员身份执行。')+'<pre class="cinema-review">'+esc(JSON.stringify(payload,null,2))+'</pre>')
   return transact(payload,r=>go('cinemaDetail',r.id),status==='published'?'内容已发布':'草稿已保存')
  }
  function advert(){
@@ -250,7 +243,6 @@ const cinemaUI=(()=>{
     return go('cinemaEdit')
    }
    case 'cinema-image-remove':imageDraft.splice(+id,1);updateImagePicker();break
-   case 'cinema-upload':return uploadGrant()
    case 'cinema-mine':return go('cinemaMine')
    case 'cinema-open':return go('cinemaDetail',id)
    case 'cinema-edit':library=(await api('media')).items;return go('cinemaEdit',id)
@@ -285,6 +277,7 @@ const cinemaUI=(()=>{
   const feed=$('#cinema-results');if(feed)feed.innerHTML=results()
  }
  function mount(){
+  for(const name of ['summary','body']){const input=$('[name="'+name+'"]'),counter=$('[data-counter="'+name+'"]');if(input&&counter)counter.textContent=input.value.length+' / '+(name==='summary'?300:30000)}
   if(page==='cinema'){
    video=$('#cinema-video')
    if(video){
@@ -310,7 +303,10 @@ const cinemaUI=(()=>{
    }
   }
  }
- document.addEventListener('input',e=>{if(e.target.id==='cinema-search'){query=e.target.value;$('#cinema-results').innerHTML=results()}})
+ document.addEventListener('input',e=>{
+  if(e.target.id==='cinema-search'){query=e.target.value;$('#cinema-results').innerHTML=results()}
+  if(['summary','body'].includes(e.target.name)){const el=$('[data-counter="'+e.target.name+'"]');if(el)el.textContent=e.target.value.length+' / '+(e.target.name==='summary'?300:30000)}
+ })
  document.addEventListener('change',async e=>{
   if(e.target.name==='project'&&e.target.closest('form[data-form="cinemaSave"]')){
    imageProject=e.target.value?+e.target.value:null;updateImagePicker()
@@ -355,5 +351,5 @@ const cinemaUI=(()=>{
   for(const s of $$('[data-c-type]'))s.hidden=s.dataset.cType!==e.target.value
  }})
  return {home,detail,mine,editor,mount,act,advert,ordersList,leave,refreshData,projectLinks,
-  submit:(op,a)=>op==='cinemaSave'?save(a):op==='cinemaQuote'?quote(a):op==='cinemaUpload'?prepareUpload(a):null}
+  submit:(op,a)=>op==='cinemaSave'?save(a):op==='cinemaQuote'?quote(a):null}
 })()

@@ -72,14 +72,14 @@ function roundTwo(ui){
   return form('showcase','<label>项目封面<select name="projectCover">'+
    option('image',model.cover).replace('请选择素材','自动选用视频封面或首张图片')+'</select></label>'+
    hint('项目集市、店铺项目卡片和项目详情共用。已选的广告素材独立保存。')+group('pages','介绍网页',model.pages)+group('videos','视频',model.videos)+group('images','图片',model.images)+
-   row(submit('保存宣传资料')+'<button name="delegate" value="1" type="submit" class="secondary">委托助手保存</button>'))+
-   '<hr>'+library(items)+'<div class="error" role="alert"></div>'
+   row(submit('保存宣传资料'))+
+   '<hr>'+library(items)+'<div class="error" role="alert"></div>')
  }
  function library(items){
   return '<section class="media-library"><h3>我的素材库</h3>'+hint('上传后可用于多个项目。移除项目引用后，素材仍可复用。')+
    form('mediaupload',field('素材标题','title','','','required maxlength=60')+
    '<label>选择图片或 MP4<input name="file" type="file" accept="image/png,image/jpeg,image/webp,video/mp4" required></label>'+
-   row(submit('上传到素材库','secondary')+'<button name="delegate" value="1" type="submit" class="secondary">委托助手上传此文件</button>'))+
+   row(submit('上传到素材库','secondary')))+
    '<ul>'+items.map(x=>'<li>'+badge(names[x.kind])+esc(x.title)+btn('libraryview:'+x.id,'预览','link')+
    btn('librarydelete:'+x.id,'删除','link')+'</li>').join('')+'</ul></section>'
  }

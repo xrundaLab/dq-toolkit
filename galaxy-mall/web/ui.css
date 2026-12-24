@@ -135,3 +135,17 @@ body:has(.entry) header{display:none}
 .imageChoice input:focus-visible + span { outline: 2px solid #36275b; outline-offset: 2px; }
 .shopAssets { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-inline-start: .6rem; font-size: .65em; }
 .cashBtn > span:first-child { margin-inline-end: 4px; }
+.permission-module { border: 1px solid #d6c9ef; border-radius: 8px; padding: .45rem .65rem; margin: .45rem 0; background: #fffaf3; }
+.permission-module summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; cursor: pointer; font-weight: 700; }
+.permission-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: .2rem .8rem; padding: .55rem .1rem; }
+.permission-options .checkline { display: flex; align-items: center; gap: .4rem; }
+.permission-options .checkline input { flex: 0 0 auto; margin: 0; }
+.permission-options .badge { margin-inline-start: .3rem; }
+.grant-scope { border-top: 1px solid #d6c9ef; margin-top: .8rem; padding-top: .5rem; }
+.personal-media-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(135px,1fr)); gap: .65rem; margin-top: .7rem; }
+.personal-media { display: flex; flex-direction: column; gap: .25rem; min-width: 0; padding: .5rem; border: 1px solid #d6c9ef; border-radius: 8px; background: #fffaf3; }
+.personal-media-preview { width: 100%; height: 100px; object-fit: cover; display: grid; place-items: center; border: 0; border-radius: 5px; background: #ece6f3; color: #43345f; }
+.personal-media-preview img { width: 100%; height: 100%; object-fit: cover; border-radius: 5px; }
+.personal-media small { color: #665d70; }
+.personal-media b { overflow-wrap: anywhere; }
+.media-html { font-weight: 700; letter-spacing: .08em; }

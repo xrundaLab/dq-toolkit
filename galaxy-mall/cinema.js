@@ -45,6 +45,14 @@ export function cinemaStore(db,media,projectUses,log){
   }
   const c={type:a.type,title:str(a.title,80),summary:str(a.summary??'',300,false),project:p,
    cover:a.cover?file(a.cover,'image'):null,body:'',file:null,images:[],url:'',external:null}
+  check(Array.isArray(a.links??[])&&(a.links??[]).length<=5,'相关链接最多 5 个')
+  c.links=(a.links??[]).map(x=>{
+   check(x&&typeof x==='object','无效相关链接')
+   const kind=str(x.type??'其他',20)
+   check(['项目','官网','Demo','案例','报告','文档','其他'].includes(kind),'无效链接类型')
+   const url=link(x.url);check(url,'请填写相关链接 URL')
+   return {name:str(x.name,100),url,type:kind}
+  })
   if(a.type==='video'){
    if(a.file)c.file=file(a.file,'video')
    check(c.file||a.status==='draft','请选择视频')
@@ -113,7 +121,7 @@ export function cinemaStore(db,media,projectUses,log){
    }else check(false,'无效影院操作')
   }
   audit(c,uid,a.op,agent,now,a.key)
-  return {id:c.id,rev:c.rev,status:c.status,url:'#live/cinema/'+c.id,...decorate(c,uid)}
+  return {id:c.id,rev:c.rev,status:c.status,...decorate(c,uid),previewUrl:'#live/cinema/'+c.id}
  }
  function quote(a,uid,d,now,confirm=false){
   const c=get(a.cid),u=d.people.find(u=>u.id===uid)

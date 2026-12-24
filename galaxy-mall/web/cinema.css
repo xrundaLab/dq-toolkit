@@ -53,9 +53,9 @@
 .cover-type,.cover-duration{position:absolute;bottom:9px;background:#21152ed9;color:#fff0de;border-radius:4px;padding:3px 7px;font-size:12px}
 .cover-type{left:10px}.cover-duration{right:10px}
 .cinema-card-body{padding:13px 15px}
-.cinema-card h3{font-size:18px;margin:0;line-height:1.4}
+.cinema-card h3{font-size:18px;margin:0;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .cinema-card h3 button,.stage-title{border:0;background:none;color:inherit;padding:0;text-align:left;font-weight:700}
-.cinema-card p{font-size:14px;color:#685779;margin:7px 0 12px;line-height:1.5}
+.cinema-card p{font-size:14px;color:#685779;margin:7px 0 12px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .cinema-person,.cinema-stats{display:flex;align-items:center;gap:8px}
 .cinema-person svg,.cinema-person img{flex:none;border-radius:6px}
 .cinema-person b,.cinema-person small{display:block}
@@ -72,6 +72,10 @@
 .article-text img{max-width:100%;height:auto;display:block;margin:12px auto}
 .external-note,.cinema-ad-slot{padding:16px;border:1px solid #dfd1e7;border-radius:12px;background:#fff7ef;margin:15px 0}
 .cinema-editor form{background:#fff9f2;border:1px solid #dfd1e7;border-radius:12px;padding:20px}
+.cinema-link-row,.project-link-row{display:grid;grid-template-columns:minmax(140px,1fr) minmax(180px,2fr) minmax(130px,1fr);gap:10px;align-items:end;padding:8px 0;border-bottom:1px solid #eadfee}
+.cinema-links,.project-links{margin:12px 0;padding:12px;border:1px solid #dfd1e7;border-radius:8px}
+.cinema-links legend,.project-links legend{font-weight:700;padding:0 6px}
+@media(max-width:650px){.cinema-link-row,.project-link-row{grid-template-columns:1fr}.cinema-editor form{padding:12px}}
 .cinema-editor section[hidden]{display:none}
 .cinema-editor details{margin:14px 0}
 .cinema-review{white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto;background:#f0e7fb;padding:12px;border-radius:8px;font-size:12px}

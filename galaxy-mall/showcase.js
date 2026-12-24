@@ -17,7 +17,13 @@ export function validateShowcase(input,findMedia){
  const pages=input.pages.map(x=>{
   check(x&&typeof x==='object','无效的介绍网页')
   const url=link(x.url);check(url,'请填写介绍网页地址')
-  return {title:str(x.title,60),url}
+  const value={title:str(x.title,60),url}
+  if(x.type!=null&&x.type!==''){
+   const type=str(x.type,20)
+   check(['项目','官网','Demo','案例','报告','文档','其他'].includes(type),'无效链接类型')
+   value.type=type
+  }
+  return value
  })
  function entries(items,kind){
   check(new Set(items.map(x=>x?.id)).size===items.length,'同类素材不能重复')

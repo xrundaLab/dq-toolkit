@@ -14,13 +14,13 @@
 
 | 面 | 已有实现 | 差距/验证限制 |
 | --- | --- | --- |
-| 授权 | /api/grant、/api/revoke、Bearer token；写入服务端检查归属/对象状态；有过期、撤销、请求回执；广告/支持受金额或规则约束 | scope 以单一 op 或 exact payload 为主，30 分钟凭证在一次写入后标记 used。上传、影院保存、项目资料更新要分别授权，不能覆盖完整工作流 |
-| 媒体 | media 表与 /data/media；/api/media、/api/media/upload；所有权、真实类型、大小和容量检查；项目/广告/影院引用及删除保护；上传 receipt | 上传授权精确绑定单文件，入口和选择体验分散。需统一个人素材列表/选择器及连续授权 |
-| 项目 | 项目版本与宣传资料，网页/图片/视频引用；脚本可生成本地 JSON 草稿 | Skill 主流程仍以本地 JSON 为起点；缺少已证实的独立线上 draft ID、稳定编辑预览闭环 |
-| 影院 | 独立 cinema 与审计表；video/article/web；已有 status=draft/published、cover 图片 ID、owner、rev、可选 project；cinemaSave 返回内容 ID 与 #live/cinema/{id} | cinema-draft CLI 仅产本地参数 JSON。尚未验证稳定专属草稿页可编辑/保存/换素材/发布。影院服务模型已有 cover 字段；web 缺封面问题需沿页面、Skill、接口检查实际传值，不能只宣称字段不存在 |
+| 授权 | V1 多模块/动作 scope、own/selected 范围、创建新草稿、可设期限/撤销、累计金额上限；服务端查 owner/rev/状态；`auth_audit`、receipt 和重复请求保护 | 前端授权树、真实 Agent 安装使用和高并发/失败恢复仍待人工/完整验收；历史 exact token 保留兼容，不是新规则 |
+| 媒体 | `/api/media`、`/api/media/upload`；新 scope 连续上传；上传自动入库；拥有权/类型/大小/容量、引用删除保护；Agent 和用户共用存储 | 独立个人素材面板和图片缩略图已加；影院选择控件仍需人工检视可读性，多选/视频封面浏览体验还需验收 |
+| 项目 | 新建 `project_draft` 与 `project_draft_history` 表；线上 ID/owner/status/rev、可编辑字段、稳定登录态预览 URL；CLI 创建/更新；发布调用现有项目规则和账本 | 页面自动化验证完成，须以真实浏览器检查登录回跳、字段与素材更换；草稿发布流程未做真实 Agent 人工验收 |
+| 影院 | 独立 cinema/audit；video/article/web、所有类型 cover、owner/status/rev、1–5 具名链接；多 scope 上传/建稿/编辑/读；详情和编辑页 | API/CLI 集成覆盖 web、封面和多权限流程；真实预览/素材选择/移动端布局待验收 |
 | 反馈 | 项目反馈/机器评测命令 | 未发现符合本基线的通用多图反馈、处理状态、管理员备注、页面来源和本人查询完整闭环 |
-| Skill | Python 3.10+ CLI：rules/list/show/publish/support/feedback/media/cinema/ads/news | 仍要求单独精确授权上传和保存；来源理解与网页/PDF/Office/多文件到线上草稿流程不完整；ZIP 和仓库源码一致性未验证 |
-| 页面 | 原生 JS、像素视觉、Node/SQLite 单实例 | 需要字段标题/输入区/必填说明、字数实时值、相关链接数组、卡片截断、授权树和统一素材选择器 |
+| Skill | 模块化产品认知、业务规则、项目/影院工作流、素材/权限、CLI 与恢复说明；V1 CLI 可传连续工作流凭证 | 源码与下载包由 `scripts/build-cinema-assets.py` 构建；SHA/包清单仍需列入本次最终验收记录 |
+| 页面 | 原生 JS、像素视觉、Node/SQLite 单实例；授权树、素材面板、影院链接/计数和项目草稿字段页 | 真实浏览器验收未做；反馈 UI/API 为第三批，当前未实现 |
 
 ## 授权与权限清单设计
 
@@ -45,7 +45,7 @@
 
 预览 URL 不携带凭证；默认要求登录并校验所有者和 scope。未登录时完成登录后直接回到该草稿，不要求再次签发凭证。URL 只定位对象，不授权编辑/发布；本轮不开发匿名草稿分享。读写用 rev 乐观并发；保存递增 rev 并记录修改。删除内容只解除引用，不删除媒体文件。
 
-拟议 API 合同（尚未实现）：创建草稿返回 id/rev/editUrl/previewUrl；按 id 读取、PATCH 更新、发布；媒体列表/上传/引用；反馈创建、本人查询、管理员查询/更新状态。实施后必须同步 Skill 与服务端，不能把拟议路由当现有能力宣传。
+当前项目草稿 API：通过 `/api/action` 的 `projectDraftSave` 创建/更新，`projectDraftPublish` 发布；`GET /api/project-drafts` 与 `GET /api/project-drafts/{id}` 仅返回本人的内容，稳定地址为 `/#live/project-draft/{UUID}`。影院保存仍使用 `cinemaSave`，稳定地址为 `/#live/cinema/{UUID}`；该地址定位详情，可进入编辑页。预览不携带凭证；未登录保留 hash，登录后重新请求并校验 owner。反馈 API 尚未实现，属于第三批。
 
 ## 页面与表单规则
 
