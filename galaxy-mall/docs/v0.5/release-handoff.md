@@ -19,7 +19,7 @@
 
 ## 发布前技术检查
 
-- 自动化测试：Node v22.22.0 + `--experimental-sqlite` 执行 `node --test test/*.js`，15 项通过、0 失败（2026-12-24）。
+- 自动化测试：Node v22.22.0 + `--experimental-sqlite` 执行 `node --test test/*.js`，16 项通过、0 失败（2026-12-24；包含 Dockerfile 本地模块依赖清单回归测试）。
 - 生产构建和容器启动检查：Docker 未安装在本地开发机；由 Coolify 从发布分支构建并检查容器启动。
 - 旧 SQLite 迁移及历史数据完整性：以兼容测试和部署前后生产只读核对为依据；不将本地 `dev-data/` 带入生产。
 - 生产备份必须来自生产 `/data`：SQLite 一致性快照与 `media/` 文件按 ID 配对，存放在 `/data` 之外的受控位置，记录时间、大小、校验和与恢复验证情况。不得把备份或配置秘密提交 Git。
@@ -71,3 +71,4 @@
 - 生产业务冒烟明确由 WorkBuddy 负责；Codex 部署后只做容器运行状态、服务健康、迁移/SQLite 完整性、版本号及 Skill 包可用性检查。
 - Skill CLI：`python3 skills/galaxy-mall/scripts/mall.py --help` 可运行；发布包中的 `mall.py` 顶部包含 `import uuid`，同时包含 `draft-delete` 和 `feedback-submit` 命令。
 - 当前 Skill ZIP：9 个文件，SHA-256 `3efb2ce77922413736cc4731da973cec40ab35659b62783f43583151690b3270`。生产下载包须在部署后比对该值。
+- 首次 Coolify 部署镜像漏拷贝 `permissions.js`，容器未通过健康检查并自动回滚。已在本地修正 Dockerfile 且全量回归 16/16 通过；修复提交、合并和再次部署结果待补录。旧容器状态须在再次部署前确认。
