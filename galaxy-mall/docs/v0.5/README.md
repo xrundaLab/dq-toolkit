@@ -1,6 +1,6 @@
 # 银河Mall V0.5 后续迭代基线
 
-状态：V0.5 本地开发与自动化回归已完成；本轮 Node 22.22.0 + `--experimental-sqlite` 全量测试 15/15 通过。真实 Agent 项目/影院工作流初步通过，用户评价“无痛分享”；P1 三种影院详情、分类筛选/上架和店铺应用机会入口已实浏览器检查。反馈 Agent 实操、带数据应用机会 GUI 和完整版本验收仍待完成。业务代码未推送、未合并、未部署。
+状态：V0.5.1 发布收口中。用户已确认本轮 P0/P1 产品验收通过；P2 全站视觉巡检不阻塞本次发布，生产业务页面及真实 Agent 业务冒烟由 WorkBuddy 独立执行。技术部署完成不等于生产业务验收通过。测试、备份、迁移与 WorkBuddy 交接状态见 [发布交接记录](release-handoff.md)。
 
 ## 目标与范围
 
@@ -17,9 +17,9 @@
 - 已实现（仓库记录）：V0.5.0 已记录影院独立视频/图文/网页、封面字段、可选项目关联、草稿/发布状态、素材引用、影院 API 与受托命令；V0.4.2 已有媒体表、文件持久化、素材引用、SQLite 事务与请求回执。
 - 已实现（本地开发版、自动化覆盖）：多 scope 授权、授权树、本人/指定范围、期限与撤销、金额上限、审计；项目/影院线上草稿 API、CLI、登录态预览编辑；统一媒体存储入口；影院封面、具名链接与字数提示；模块化 Skill。
 - 已实现并自动化验证：#25 轻量反馈 API/页面和 Agent 提交/查询；F09 本人项目/影院草稿箱及删除保留素材；F01–F08、F11–F12 对应授权、影院字段/详情、Skill、项目表单与预览；P1 #27–#29 应用机会入口、十项筛选 facets 和统一影院详情。当前完整测试 15/15 通过。
-- 未验证：真实 Agent 对 #25 反馈场景的实际使用；浏览器带数据机会列表及所有管理员页面；生产 /data 状态。V0.2 HTML 示意附件在本地未找到，因此只按用户文字规则实现，未逐项附件对照。
+- 产品负责人已确认 P0/P1 人工验收通过。生产业务页面和真实 Agent 冒烟由 WorkBuddy 独立执行；Codex 发布任务不进行生产逐页面操作或截图巡检。
 - Skill ZIP 已从仓库 Skill 重新构建，安装/CLI smoke test 由测试套件覆盖；本轮包哈希写在 [实施与验收计划](implementation-and-acceptance.md)。
-- 计划后续：F10 店主名片、F13 全站标签/卡片专项细节、F14 WorkBuddy 独立视觉巡检；不阻塞本阶段功能交付。
+- 计划后续：[F10 店主名片 #30](https://github.com/xrundaLab/dq-toolkit/issues/30)、[F13–F14 全站 UI 巡检与 xRunS Design 规范融合 #31](https://github.com/xrundaLab/dq-toolkit/issues/31)；不阻塞本阶段功能交付。
 - 未来规划：独立 Agent 经营、复杂推荐/工单、影院独立产品和其他新玩法。
 
 ## 核心决策
@@ -45,6 +45,6 @@
 
 ## 任务跟踪
 
-草稿预览默认要求登录及归属校验；登录后直接返回原草稿，不再签发凭证。本轮不提供匿名分享。反馈图片沿用现有合理数量/大小/格式限制并在界面明示；使用统一媒体存储，但标记 feedback 用途并独立访问控制，不进入常规素材选择器。处理说明分为用户可见说明与管理员内部备注。版本留在 V0.5 系列，发布号待实际开发验收后确定。
+草稿预览默认要求登录及归属校验；登录后直接返回原草稿，不再签发凭证。本轮不提供匿名分享。反馈图片沿用现有合理数量/大小/格式限制并在界面明示；使用统一媒体存储，但标记 feedback 用途并独立访问控制，不进入常规素材选择器。处理说明分为用户可见说明与管理员内部备注。正式版本为 V0.5.1。
 
 Milestone：[银河Mall V0.5 后续迭代：Agent工作流与反馈 #4](https://github.com/xrundaLab/dq-toolkit/milestone/4)。既有 [#14](https://github.com/xrundaLab/dq-toolkit/issues/14)、[#16](https://github.com/xrundaLab/dq-toolkit/issues/16)、[#17](https://github.com/xrundaLab/dq-toolkit/issues/17) 复用并纳入；新增 [#24](https://github.com/xrundaLab/dq-toolkit/issues/24)、[#25](https://github.com/xrundaLab/dq-toolkit/issues/25)、[#26](https://github.com/xrundaLab/dq-toolkit/issues/26)、[#27 应用机会](https://github.com/xrundaLab/dq-toolkit/issues/27)、[#28 项目筛选分类](https://github.com/xrundaLab/dq-toolkit/issues/28)、[#29 影院详情](https://github.com/xrundaLab/dq-toolkit/issues/29)。

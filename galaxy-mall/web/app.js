@@ -460,6 +460,9 @@ function matchesProjectFilter(project,id){
  if(!id||id==='all')return true
  const facets=db?.projectFilters||[],facet=facets.find(item=>item.id===id)
  if(!facet)return true
+ if(project.facet)return project.facet===id
+ const legacy=facets.find(item=>(item.legacy||[]).includes(cats[project.c]))
+ if(legacy)return legacy.id===id
  const text=[project.name,project.tag,project.desc,project.tools,project.model,project.repo].filter(Boolean).join(' ').toLocaleLowerCase()
  const matched=facets.filter(item=>item.id!=='other'&&((item.legacy||[]).includes(cats[project.c])||(item.keywords||[]).some(word=>text.includes(word.toLocaleLowerCase()))))
  return id==='other'?!matched.length:matched.some(item=>item.id===id)
@@ -521,7 +524,7 @@ function publish(){
  if(!me.shop)return title('Upload','项目上架')+panel('先为项目安个家','<p>选一间空铺，给店铺起个名字，即可上架你的第一个项目。</p>'+shopCTA())
  let p=draft,old=p.id!=null
  return title('Upload',old?'编辑项目资料':'上架新项目',btn('import',icon('Upload')+'导入 JSON')+btn('template',icon('Download')+'模板','link')+(old?btn('showcase-edit','宣传资料','secondary'):''))+
- '<div class="split">'+panel('商品资料',form('publish',row(field('项目名称','name',p.name,'如：会议行动清单','required maxlength=26')+field('版本','version',p.version||'1.0','','required maxlength=16'),'pair')+field('一句话广告词','tag',p.tag,'一句话让同事想试试','required maxlength=80')+row(select('分类','c',cats.map((x,i)=>[i,x]),p.c)+select('项目阶段','s',stages.map((x,i)=>[i,x]),p.s),'pair')+
+ '<div class="split">'+panel('商品资料',form('publish','<input type="hidden" name="c" value="'+(p.c??0)+'">'+row(field('项目名称','name',p.name,'如：会议行动清单','required maxlength=26')+field('版本','version',p.version||'1.0','','required maxlength=16'),'pair')+field('一句话广告词','tag',p.tag,'一句话让同事想试试','required maxlength=80')+row(select('项目类型（筛选方向）','facet',[['','自动识别'],...(db.projectFilters||[]).map(x=>[x.id,x.label])],p.facet||'')+select('项目阶段','s',stages.map((x,i)=>[i,x]),p.s),'pair')+
  '<div id="special"></div>'+field('适合谁','aud',p.aud,'项目负责人、编辑…','required maxlength=60')+area('项目能力与说明','desc',p.desc,'输入什么，得到什么？','required maxlength=2500')+
  field('更新说明','change',p.change,'这个版本改进了什么？','maxlength=360')+'<details><summary>开发信息与资料（选填）</summary>'+field('仓库链接','repo',p.repo,'https://','type=url')+field('开发工具','tools',p.tools)+field('使用模型','model',p.model)+field('开发耗时（分钟）','duration',p.duration,'','type=number min=0')+'</details>'+
  row(submit(old?'预览保存资料':'预览上架')+(old?'<button type="submit" name="intent" value="version" class="secondary">预览发布新版本</button>':'')+btn('my','返回店铺'),'wraprow')))+
@@ -736,13 +739,13 @@ function projectDraftPage(){
  const imageOptions=[['','不设置封面'],...projectDraftMedia.filter(m=>m.kind==='image').map(m=>[m.id,m.title+' · '+new Date(m.created).toLocaleDateString('zh-CN')])]
  return '<div class="project-draft-page">'+row(btn('draftbox',icon('ArrowLeft')+' 返回草稿箱','link')+sp+badge(projectDraft.status==='published'?'已发布':'待发布草稿'))+
   '<h1>'+esc(b.name||'未填写项目名称')+'</h1>'+hint('项目草稿编号 '+esc(projectDraft.id)+' · 保存后可继续编辑。草稿不会自动发布。')+
-  form('projectDraft','<input type="hidden" name="id" value="'+esc(projectDraft.id)+'"><input type="hidden" name="rev" value="'+projectDraft.rev+'">'+
+  form('projectDraft','<input type="hidden" name="id" value="'+esc(projectDraft.id)+'"><input type="hidden" name="rev" value="'+projectDraft.rev+'"><input type="hidden" name="c" value="'+(b.c??0)+'">'+
    '<fieldset class="project-form-section"><legend>基本信息</legend>'+field('项目名称（必填，最多 26 字）','name',b.name||'','项目名称','required maxlength="26"')+
    field('当前版本（必填，最多 16 字）','version',b.version||'','例如 1.0','required maxlength="16"')+
    field('目标用户（必填，最多 60 字）','aud',b.aud||'','说明适用人群','required maxlength="60"')+
    field('一句话介绍（必填，最多 80 字）','tag',b.tag||'','描述主要价值','required maxlength="80"')+'</fieldset>'+
    '<fieldset class="project-form-section"><legend>项目介绍</legend>'+area('项目简介（必填，最多 2500 字）','desc',b.desc||'','项目能力与使用方式','required maxlength="2500"')+'<small class="field-count" data-counter="desc">0 / 2500</small></fieldset>'+
-   '<fieldset class="project-form-section"><legend>开发与版本信息</legend>'+select('项目阶段','s',stages.map((v,i)=>[i,v]),b.s??1)+select('项目分类','c',cats.map((v,i)=>[i,v]),b.c??0)+
+   '<fieldset class="project-form-section"><legend>开发与版本信息</legend>'+select('项目阶段','s',stages.map((v,i)=>[i,v]),b.s??1)+select('项目类型（筛选方向）','facet',[['','自动识别'],...(db.projectFilters||[]).map(x=>[x.id,x.label])],b.facet||'')+
    field('Demo 地址（可体验必填）','url',b.url||'','https://','type="url" maxlength="1000"')+
    field('仓库地址（选填）','repo',b.repo||'','https://','type="url" maxlength="1000"')+
    field('开发工具（选填）','tools',b.tools||'','最多 360 字','maxlength="360"')+
@@ -1115,7 +1118,7 @@ async function submitForm(f,a){
   }
   const pages=Array.from({length:5},(_,i)=>({title:a['pageTitle'+i]?.trim(),url:a['pageUrl'+i]?.trim(),type:a['pageType'+i]||undefined})).filter(p=>p.title||p.url)
   if(pages.some(p=>!p.title||!p.url))throw Error('宣传链接的名称和 URL 需要成对填写')
-  const data={name:a.name,version:a.version,aud:a.aud,tag:a.tag,desc:a.desc,s:+a.s,c:+a.c,f:1,url:a.url||'',repo:a.repo||'',tools:a.tools||'',model:a.model||'',duration:a.duration||'',change:a.change||'',p:projectDraft.body?.p,rev:projectDraft.body?.rev,editRev:projectDraft.body?.editRev,showcase:{...(projectDraft.body?.showcase||{}),cover,pages}}
+  const data={name:a.name,version:a.version,aud:a.aud,tag:a.tag,desc:a.desc,s:+a.s,c:+a.c,facet:a.facet||'',f:1,url:a.url||'',repo:a.repo||'',tools:a.tools||'',model:a.model||'',duration:a.duration||'',change:a.change||'',p:projectDraft.body?.p,rev:projectDraft.body?.rev,editRev:projectDraft.body?.editRev,showcase:{...(projectDraft.body?.showcase||{}),cover,pages}}
   if(+a.s===2){data.target=+a.target;data.promise=a.promise}
   projectLinkRows=pages
   const saved=await api('action',{op:'projectDraftSave',id:a.id,rev:+a.rev,data,key:crypto.randomUUID()})
@@ -1153,7 +1156,8 @@ async function submitForm(f,a){
   if(prev&&!save&&a.version===prev.version)throw Error('发布新版请填写新的版本号')
   delete a.intent
   pending={...a,...(draft.importShowcase!==undefined?{showcase:draft.importShowcase}:{}),op,f:draft.f??1,p:draft.id??null,rev:draft.rev,editRev:draft.editRev??0,save}
-  const summary=badge(stages[+a.s])+para(a.name+' · '+a.version)+para(a.tag)+para(a.aud+' · '+a.desc)+para(a.url||a.promise||'')+
+  const filterLabel=a.facet?(db.projectFilters||[]).find(item=>item.id===a.facet)?.label||'未知方向':'自动识别'
+  const summary=badge(stages[+a.s])+para(a.name+' · '+a.version)+para('项目类型（筛选方向）：'+filterLabel)+para(a.tag)+para(a.aud+' · '+a.desc)+para(a.url||a.promise||'')+
    (prev?hint('更新 #'+prev.id+' · '+esc(prev.version)+' → '+esc(a.version)+'，保留反馈与分成'):'')+
    (a.s==='2'?para(db.rules.众筹):'')+
    (pending.showcase?para(JSON.stringify(pending.showcase,null,2)):'')

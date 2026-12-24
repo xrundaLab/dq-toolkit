@@ -12,7 +12,7 @@ python3 scripts/mall.py cinema-show 内容UUID
 python3 scripts/mall.py opportunities
 ```
 
-`rules` 和素材限制须实时读取。`rules` 返回 `projectFilters` 十个搜索筛选方向及适用提示；这些方向不属于项目实际分类字段。`opportunities` 通过 `GET /api/opportunities` 查询凭证范围内、与本人有关的应用机会，需要项目查询权限；服务端按本人全部或指定项目范围过滤。`cinema-draft` 生成分析用本地 JSON；它不是线上保存，不应把该 JSON 交给用户自行导入作为完成结果。
+`rules` 和素材限制须实时读取。`rules` 返回 `projectFilters` 十个搜索筛选方向及适用提示；项目草稿/上架可选传 `facet`（方向 ID），它与历史项目实际分类 `c` 分开保存，省略时由平台按资料自动匹配。`opportunities` 通过 `GET /api/opportunities` 查询凭证范围内、与本人有关的应用机会，需要项目查询权限；服务端按本人全部或指定项目范围过滤。`cinema-draft` 生成分析用本地 JSON；它不是线上保存，不应把该 JSON 交给用户自行导入作为完成结果。
 
 ## 多权限上传与影院保存
 

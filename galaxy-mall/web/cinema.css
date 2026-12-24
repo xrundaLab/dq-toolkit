@@ -133,7 +133,7 @@
 .article-gallery-tools{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px;color:#6b5c7f;font-variant-numeric:tabular-nums}
 .gallery-arrow{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid #d8c9e4;border-radius:50%;background:#fff;box-shadow:0 2px #33264b}
 .detail-engagement{display:flex;align-items:center;gap:14px;min-height:52px;padding:8px 4px;color:#6b5c7f}
-.engagement-like{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #d8c9e4;border-radius:8px;background:#fff;color:#58466e;font-variant-numeric:tabular-nums}
+.engagement-like{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 17px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:#58466e;box-shadow:0 3px 0 var(--ink);font-size:.95rem;font-weight:750;font-variant-numeric:tabular-nums}
 .engagement-like.active{color:#7544df;background:#f3edff}
 .detail-view-count{display:inline-flex;align-items:center;gap:7px;padding:7px 6px;color:#6b5c7f;font-variant-numeric:tabular-nums}
 .detail-management{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:12px 14px;border:1px solid #dfd1e7;border-radius:10px;background:#fffaf5}
@@ -141,3 +141,32 @@
 .detail-summary-block+.cinema-person,.cinema-person+.detail-recommendation{margin-top:16px}
 .detail-source p{line-height:1.65;overflow-wrap:anywhere;color:#695679}
 @media(max-width:760px){.detail-hero.web-detail-hero{grid-template-columns:1fr}.detail-management{justify-content:flex-start}.detail-management>span{width:100%}}
+/* V0.5 detail layout follows the supplied three-format reference: one full-width
+   exhibit, type-specific content below it, and a separate management area. */
+.cinema-detail{max-width:1240px}
+.cinema-detail>.row:first-child{margin-bottom:10px}
+.cinema-detail>h1{margin-bottom:10px;overflow-wrap:anywhere}
+.cinema-detail>.cinema-person{margin:0 0 20px;padding:10px 0;border-bottom:1px solid #e5d9eb}
+.detail-stage{width:100%;min-width:0;margin:0}
+.detail-content{width:100%;min-width:0}
+.detail-content .detail-video,.detail-content .web-frame,.detail-content .article-gallery-main{width:100%;aspect-ratio:16/9}
+.detail-content .web-frame iframe{width:100%;height:100%}
+.detail-engagement{margin:0 0 18px;padding:10px 4px;border-bottom:1px solid #e5d9eb}
+.detail-below{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(260px,1fr);gap:20px;align-items:start}
+.detail-below-copy,.detail-below-meta{min-width:0}
+.detail-below-copy>.detail-section:first-child,.detail-below-meta>.detail-section:first-child{margin-top:0}
+.detail-below-copy .article-text{max-width:none;margin:0;line-height:1.85}
+.detail-article-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:16px;align-items:start}
+.detail-article-footer>.detail-section{min-width:0;margin:0}
+.detail-intro p,.detail-recommendation p{line-height:1.75;overflow-wrap:anywhere}
+.detail-links a{overflow-wrap:anywhere}
+.detail-gallery{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));margin:14px 0}
+@media(max-width:760px){.detail-below,.detail-article-footer{grid-template-columns:1fr;gap:12px}.detail-below-meta>.detail-section{margin-top:12px}.detail-content .detail-video,.detail-content .web-frame,.detail-content .article-gallery-main{aspect-ratio:16/10}.detail-management{margin-top:14px}}
+.detail-actions-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:10px 4px;border-bottom:0}
+.detail-actions-row .detail-engagement{min-height:42px;margin:0;padding:0;border-bottom:0}
+.detail-actions-row .detail-management{justify-content:flex-end;gap:8px;margin:0;padding:0;border:0;border-radius:0;background:transparent}
+.detail-actions-row .detail-management .secondary,.detail-actions-row .engagement-like{border:2px solid #292344;border-radius:10px;background:#fff;box-shadow:0 3px 0 #292344}
+.detail-actions-row .engagement-like.active{background:#f3edff;color:#7544df}
+.cinema-detail .detail-actions-row,.cinema-detail .detail-actions-row .detail-engagement{border-bottom:0!important;box-shadow:none}
+@media(max-width:760px){.detail-actions-row{align-items:flex-start}.detail-actions-row .detail-management{margin:0}.detail-actions-row .detail-management>span{display:none}}
+.cinema-detail .detail-section{background:#fff}

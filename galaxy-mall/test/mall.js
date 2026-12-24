@@ -21,6 +21,11 @@ test('项目筛选分类独立于历史项目分类字段',()=>{
  assert.deepEqual(projectFilters.map(item=>item.label),['效率工具','团队协作','开发工具','创意设计','内容创作','数据分析','教育学习','行业应用','趣味游戏','其他'])
  assert(projectFilters.every(item=>item.help&&Array.isArray(item.keywords)))
  assert(!projectFilters.some(item=>item.label==='AI'))
+ const {d,play}=fixture()
+ play(1).write('publish',{...base,facet:'development'})
+ assert.equal(d.projects[0].facet,'development')
+ assert.equal(categories[d.projects[0].c],'效率工具')
+ assert.throws(()=>play(1).write('publish',{...base,facet:'unknown'}))
 })
 function fixture(){
  const d=start(),lines=[]

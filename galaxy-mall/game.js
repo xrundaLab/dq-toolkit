@@ -121,7 +121,9 @@ export function game(d,uid,now,log,agent=false,findMedia=()=>null){
  function registry(a){
   const s=Number(a.s),c=Number(a.c),f=Number(a.f??1)
   check(types[s]&&categories[c]&&Number.isInteger(f)&&f>=0&&f<=9,'请选择分类、阶段和图标')
-  const out={name:str(a.name,26),version:str(a.version,16),tag:str(a.tag,80),aud:str(a.aud,60),desc:str(a.desc,2500),s,c,f,url:s===0?link(a.url):'',repo:link(a.repo)}
+  const facet=str(a.facet??'',32,false)
+  check(!facet||projectFilters.some(item=>item.id===facet),'请选择有效的项目筛选方向')
+  const out={name:str(a.name,26),version:str(a.version,16),tag:str(a.tag,80),aud:str(a.aud,60),desc:str(a.desc,2500),s,c,f,facet,url:s===0?link(a.url):'',repo:link(a.repo)}
   if(s===0)check(out.url,'可体验版必须提供 Demo 地址')
   for(const k of ['model','tools','duration','change'])out[k]=str(a[k]??'',360,false)
   if(s===2){

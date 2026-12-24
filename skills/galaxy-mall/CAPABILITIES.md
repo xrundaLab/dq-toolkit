@@ -3,7 +3,7 @@
 | 能力 | 入口 | 当前状态 |
 | --- | --- | --- |
 | 规则、项目、影院、素材和广告读取 | `rules`, `list`, `show`, `cinema`, `cinema-show`, `media-list`, `ads` | 已有，须验证对应 scope |
-| 项目集市筛选分类 | `/api/rules` 的 `projectFilters` | 已有十个筛选方向；仅在读取时辅助匹配，不写入项目实际分类字段 |
+| 项目集市筛选分类 | `/api/rules` 的 `projectFilters` 与可选 `facet` 字段 | 已有十个筛选方向；可在上架/编辑时指定独立筛选方向，不替代四种历史项目实际分类值 |
 | 本人相关应用机会 | `opportunities` / `GET /api/opportunities` | 项目查询 scope 内读取本人收到或推荐的机会；不能处理他人的机会 |
 | 多模块、多动作、本人全部/指定对象授权 | `GET /api/permissions`, `POST /api/grant`, `POST /api/revoke` | 服务端和授权页已实现；回归通过，待真实 Agent 人工验收 |
 | 个人素材上传 | `media-upload` / `POST /api/media/upload` | 新多权限 scope 可连续上传；旧凭证兼容 |
@@ -17,4 +17,4 @@
 
 ## 当前限制
 
-内容事实必须来自实际资料。Skill 不生成图像或视频服务；使用宿主已有能力。不能访问来源或生成素材时如实说明。项目/影院内容生产已通过真实 Agent 初步体验；反馈功能和全部 GUI 页面尚未完成最终人工验收。产品仍属于 V0.5 系列，最终版本号待验收后确定。
+内容事实必须来自实际资料。Skill 不生成图像或视频服务；使用宿主已有能力。不能访问来源或生成素材时如实说明。银河Mall V0.5.1 的 P0/P1 产品验收已通过；生产业务冒烟由 WorkBuddy 独立验证。店主名片 #30、全站 UI 巡检与 xRunS Design 规范融合 #31 保留在下一阶段。

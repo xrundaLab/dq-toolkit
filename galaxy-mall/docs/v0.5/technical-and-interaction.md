@@ -4,9 +4,9 @@
 
 远端 xrundaLab/dq-toolkit 的 codex/add-galaxy-mall 分支存在。当前本地目录不是该分支 checkout：根目录无 commit/remote，仅有空 main 与未跟踪的 V0.4.2、V0.4 第一轮、output 等目录。保留这些文件不动。核查以远端分支文件、Issues/PR/CHANGELOG，并与本地 V0.4.2 代码交叉参考。
 
-分支 package.json 为 0.5.0；CHANGELOG 将 V0.5.0 记录为影院 V0.1。#23 已将集市总资产与地图欢迎语改动合入；#21 旺铺重构独立于本轮。现有 #14、#16、#17 均含 Agent、素材、影院要求，避免重复创建同类任务。
+历史开发基线 package.json 为 0.5.0；正式交付版版本号为 0.5.1。#23 已将集市总资产与地图欢迎语改动合入；#21 旺铺重构独立于本轮。#30 店主名片、#31 全站 UI 巡检及 xRunS Design 规范融合留待下一阶段。
 
-开发前关系核对：远端分支发布提交为 bb71bfe（银河影院 V0.1 / Mall V0.5.0）；之后有 #23 合并记录 008be7b；#5 仍为开放 Draft PR，包含这条长期开发分支，本轮不合并或更新 PR 状态。#5 记录的 Coolify V0.4.2 发布提交为 7f4c03b，自动部署关闭，SQLite 与 media 配套备份已隔离恢复验证；V0.5.0 是否部署没有独立当前态证据，按未验证处理。PR #5 与 LIVE-ARCHIVE 是提交记录，不是可供本地测试的生产恢复库。
+开发前关系核对：远端分支发布提交为 bb71bfe（银河影院 V0.1 / Mall V0.5.0）；之后有 #23 合并记录 008be7b。PR #5 原为开放 Draft，既有发布记录记载 Coolify V0.4.2 提交为 7f4c03b、自动部署关闭及 SQLite/media 配套备份恢复方式；V0.5.1 的生产部署、备份与迁移结果以 [发布交接记录](release-handoff.md) 为准。
 
 本地 V0.4.2 源码快照与远端 bb71bfe 的 server.js、cinema.js、media.js、game.js、rules.js、backup.js、主要前端和 Skill 源码逐项 SHA-256 相同。V0.4.2 本地副本没有 web/galaxy-mall.zip；远端包中的 Skill 文件与仓库 SKILL.md SHA-256 相同，属于本地副本缺少生成包，不是未归档源代码差异。未复制 V0.4.2/output 下 SQLite 或媒体进入开发环境。
 
