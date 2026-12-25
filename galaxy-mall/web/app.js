@@ -911,6 +911,7 @@ async function act(str,source){
  if(a==='logout'){await api('logout',{});location.replace('/');return}
  if(a==='guest-login'){loginPage(false);return}
  if(a==='guest-market'){location.hash='#live/home/0/0';return}
+ if(guestMode&&a==='home'){location.hash='#live/home/0/0';return}
  if(guestMode&&a==='market'){location.hash='#live/public-market';return}
  if(guestMode&&a==='cinema'){location.hash='#live/public-cinema';return}
  if(guestMode&&a==='cinema-open'){location.hash='#live/cinema/'+j;return}
