@@ -634,7 +634,7 @@ function restoreLoginScroll(value){
  timer=setTimeout(stop,4000)
 }
 function loginPage(reset=false){
- if(page!=='login'&&db){saveLoginReturn();try{history.pushState({...state(),page:'login'},'',location.href)}catch{}}
+ if(page!=='login'&&db){saveLoginReturn();try{history.pushState({...state(),page:'login'},'',location.href);loginEntry=true}catch{}}
  guestMode=false;guestPayload=null;page='login';db=null;me={id:0};box.close();document.body.classList.remove('exploring')
  app.innerHTML='<main class="entry"><section class="ticket"><h1>'+pix(7,48)+'银河Mall</h1>'+
  hint(reset?'第一次入街，先设置自己的密码。':'银河商业街　·　团队成员入口')+
@@ -642,10 +642,10 @@ function loginPage(reset=false){
  field('密码','password','','首次登录请使用完整邮箱','type=password autocomplete=current-password required')+
  submit('进入商业街　→','gold')))+'</section></main>'
 }
-let leavingLogin=false
+let leavingLogin=false,loginEntry=false
 async function leaveLogin(){
  if(leavingLogin)return
- leavingLogin=true
+ leavingLogin=true;loginEntry=false
  try{
   try{await boot()}
   catch(error){
@@ -1292,7 +1292,7 @@ async function submitForm(f,a){
   const target=mediaProjectId||pid,payload={op,p:target,rev:mediaRev,editRev:mediaEditRev,showcase:mediaDraft}
   return transact(payload,()=>page==='publish'?render():go('project',target),'项目宣传资料已保存')
  }
- case 'login':await api('login',a);return boot()
+ case 'login':{await api('login',a);if(loginEntry){loginEntry=false;history.back();setTimeout(()=>{if(page==='login'&&!leavingLogin)boot().catch(bootError)},800);return}return boot()}
  case 'password':if(a.password!==a.again)throw Error('两次输入的密码不同');await api('password',a);box.close();return boot()
  case 'users':{const r=await api('users',a);await sync();admin();toast('新建 '+r.added.length+' 个账号');return}
  case 'relocate':case 'rent':{
