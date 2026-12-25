@@ -103,3 +103,18 @@ test('D1：新增链接默认不公开（前端 creator-add 推入 public:false�
  const d=world();creator(d,1,{public:true,bio:'',links:[{name:'x',url:'https://x.dev'}]})
  assert.equal(d.people.find(u=>u.id===1).links[0].public,false,'服务端缺省 public 必须为 false')
 })
+
+// PR #39 第二轮验收：主页 URL 长度上限统一为 500（规格 + 前端 maxlength=500）
+test('主页 URL 长度：500 字符接受、501 字符拒绝（与前端一致）',()=>{
+ const d=world()
+ const base='https://example.com/'
+ const ok=base+'a'.repeat(500-base.length), bad=base+'b'.repeat(501-base.length)
+ assert.equal(ok.length,500);assert.equal(bad.length,501)
+ assert.doesNotThrow(()=>creator(d,1,{public:true,bio:'',links:[{name:'ok',url:ok,public:true}]}))
+ assert.equal(d.people.find(u=>u.id===1).links[0].url.length>0,true)
+ assert.throws(()=>creator(d,2,{public:true,bio:'',links:[{name:'bad',url:bad,public:true}]}),/最长 500 字符/)
+ assert.equal(d.people.find(u=>u.id===2).links.length,0,'被拒绝的写入不得落库')
+ // 规范化后可能追加尾部斜杠；以原始输入长度为准，不以规范化结果判定
+ const noSlash='https://example.com'+'c'.repeat(500-'https://example.com'.length)
+ assert.equal(noSlash.length,500);assert.doesNotThrow(()=>creator(d,2,{public:true,bio:'',links:[{name:'x',url:noSlash,public:true}]}))
+})

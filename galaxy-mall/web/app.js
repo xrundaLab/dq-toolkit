@@ -910,7 +910,11 @@ async function api(path,a){
  return out
 }
 // Issue #37：创作者资料来自服务端。本人完整资料在 self.creator；他人仅公开部分（null = 未公开）。
-// self.creator 带 public 标记；公开投影（游客/他者）由服务端白名单生成、不带标记，出现即代表已公开。
+// 两种数据契约（Issue #37）：
+// 1) self.creator —— 本人完整资料：顶层与每条链接都带显式 public 标记（true/false），私有链接也会下发。
+// 2) people[i].creator / GET /api/public/profile —— 服务端 publicCreator() 的白名单公开投影：
+//    只有整体公开且单条公开的内容才会出现，且刻意不带 public 标记。因此这里 public 缺失（undefined）
+//    必须解释为 true（"出现即公开"），绝不能当成 false，否则登录居民会看不到已公开资料（PR #39 D2）。
 const fromServerCreator=c=>c?{bio:c.bio||'',public:c.public===true||c.public===undefined,links:(c.links||[]).map(l=>({name:l.name||'',url:l.url||'',public:l.public===true||l.public===undefined})),updatedAt:c.updatedAt||0}:null
 function load(d){
  db=d;me=U(d.pid);Object.assign(me,d.self,read('prefs'+me.id)||{})

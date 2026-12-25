@@ -19,7 +19,9 @@ export function link(s){
 export const start=()=>({people:[],projects:[],orders:[],invest:[],pending:[],fund:1000000,rev:0,issued:Date.now()})
 export const newUser=(id,name,w)=>({id,name,face:id%9,shop:null,wear:[],owns:[],cash:0,coins:0,refunds:[],xp:0,week:w-1,tasks:{},bio:'',creatorPublic:false,links:[],creatorUpdatedAt:0})
 // Issue #37：创作者资料默认值与惰性回填。旧库 people[] 没有这些字段，加载时补齐；仅首次补齐会改变 world。
-export const creatorLinkDefaults=l=>({name:str(l?.name??'',40,false),url:l?.url?link(l.url):'',public:l?.public===true})
+// Issue #37 规格：主页 URL 最长 500 字符（与前端 maxlength=500 一致）。先按原始输入校验长度，再做协议校验。
+export const creatorUrl=s=>{if(!s)return '';check(String(s).length<=500,'主页 URL 最长 500 字符');return link(s)}
+export const creatorLinkDefaults=l=>({name:str(l?.name??'',40,false),url:l?.url?creatorUrl(l.url):'',public:l?.public===true})
 export function migrateCreator(d){
  let changed=false
  for(const u of d.people){
