@@ -5,7 +5,7 @@ import {loadData} from '../data.js'
 import * as art from '../art.js'
 import {questionCard} from './question.js'
 
-export function knowledgeCard(item, data, {list = 'exploreRead'} = {}) {
+export function knowledgeCard(item, data, {list = 'exploreRead', onAnswered} = {}) {
   markRead(item.id, list)
   const head = h('div', {class: 'kcard-head'},
     h('h3', {class: 'kcard-title'}, h('span', {class: 'id'}, item.id), item.title),
@@ -18,7 +18,7 @@ export function knowledgeCard(item, data, {list = 'exploreRead'} = {}) {
     : null
   return h('article', {class: 'card kcard'}, head, artFor(item, data), h('p', {class: 'kid-text', style: {marginTop: '12px'}}, pinyinText(item.kid, data.knowledge.pinyin)),
     h('div', {class: 'clue'}, icon('eye'), h('div', {}, h('b', {}, '可见线索：'), item.clue)),
-    qaBlock(item), item.artNote ? h('p', {class: 'art-note'}, item.artNote) : null, quizLinks, sourcesBlock(item.sources))
+    qaBlock(item, onAnswered), item.artNote ? h('p', {class: 'art-note'}, item.artNote) : null, quizLinks, sourcesBlock(item.sources))
 }
 
 function openQuiz(q, data) {
@@ -94,7 +94,7 @@ function beastsInteractive(data) {
 }
 
 /** 点读问题：两个选项，选择后立即反馈；答错提示后可再选 */
-function qaBlock(item) {
+function qaBlock(item, onAnswered) {
   const opts = item.distractor ? [[item.answer, true], [item.distractor, false]] : [[item.answer, true]]
   if ((item.id.charCodeAt(2) || 0) % 2 === 1 && opts.length > 1) opts.reverse()
   let answered = false
@@ -107,6 +107,7 @@ function qaBlock(item) {
     feedback.replaceChildren(icon(ok ? 'check' : 'info'), h('div', {}, ok ? item.answer : item.wrong))
     feedback.className = `qa-feedback ${ok ? 'good' : 'bad'}`
     feedback.hidden = false
+    if (ok) onAnswered?.()
     if (!ok) setTimeout(() => {
       feedback.hidden = true; answered = false
       buttons.forEach((b) => { b.disabled = false; b.classList.remove('wrong', 'correct') })

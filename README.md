@@ -51,7 +51,7 @@ DQ 维护的 Skill、插件和小工具，供团队查阅、安装和追踪版�
 
 ## 故宫数字研学 · 前课 Demo
 
-**故宫小小探索家——出发前，先走进紫禁城。** 面向小学生的故宫研学前课 H5 Demo（V0.1）：研学地图、太和殿 Three.js 数字空间、建筑知识卡、研学挑战与现场探索任务卡。原生 HTML/CSS/JS + 本地化 Three.js，零运行时依赖；Node.js 24 静态服务，容器端口 3000，`GET /health` 健康检查，学习进度只保存在本机。
+**故宫小小探索家——出发前，先走进紫禁城。** 面向小学生的故宫研学前课 H5 Demo（V0.2）：五幕式线性研学旅程——进入故宫、沿中轴线行走、走进太和殿（Three.js 数字空间）、建筑细节探索、研学挑战与出发。场景是主角，完成一个动作才开放下一步；无 WebGL 时自动降级。原生 HTML/CSS/JS + 本地化 Three.js，零运行时依赖；Node.js 24 静态服务，容器端口 3000，`GET /health` 健康检查，学习进度只保存在本机。
 
 - [项目说明、本地启动与 Coolify 部署](forbidden-city-study/README.md) · [资料来源与素材授权](forbidden-city-study/CONTENT-SOURCES.md) · [更新记录](forbidden-city-study/CHANGELOG.md)
 

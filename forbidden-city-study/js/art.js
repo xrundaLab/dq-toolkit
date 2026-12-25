@@ -233,11 +233,15 @@ export function mapSVG(data) {
     <rect x="0" y="0" width="360" height="760" fill="url(#map-bg)"/>
     <rect x="18" y="18" width="324" height="724" rx="18" fill="none" stroke="#e4d7c2" stroke-width="2"/>
     <g class="north" transform="translate(42,52)"><path d="M0,-18 L7,8 L0,3 L-7,8z" fill="${INK}"/><text x="0" y="26" text-anchor="middle" font-size="12" fill="${INK}">北</text></g>
+    <g class="lm-river">
     <path d="M70,560 C110,598 150,598 180,576 C214,552 250,552 292,588" stroke="#9bbbd3" stroke-width="12" fill="none" stroke-linecap="round" opacity=".85"/>
     ${[150, 165, 180, 195, 210].map((x, i) => `<rect x="${x - 6}" y="${[580, 577, 574, 574, 577][i] - 12}" width="12" height="24" rx="2" fill="#fbf6ea" stroke="#b9a98a"/>`).join('')}
     <text x="180" y="614" text-anchor="middle" font-size="10" fill="#5f7f95">内金水河 · 五桥</text>
+    </g>
+    <g class="lm-santai">
     <path d="M100,350 h160 v-80 h-40 v-70 h-16 v-40 h-40 v40 h-16 v70 h-48z" fill="#efe7d8" stroke="#cdbf9f" stroke-width="1.5"/>
     <text x="254" y="344" text-anchor="end" font-size="9" fill="${MUTED}">三台</text>
+    </g>
     <g id="map-route">${segments.map(([a, b], i) => `<line class="route-seg" data-seg="${i}" x1="${a.u}" y1="${a.v}" x2="${b.u}" y2="${b.v}"/>`).join('')}</g>
     ${data.stations.map((s) => `<g class="station" data-id="${s.id}" role="button" tabindex="0" aria-label="${s.name}">${icon(s, 'st-art')}
       <circle class="st-pulse" cx="${s.u}" cy="${s.v - 10}" r="34" fill="url(#map-pulse)" opacity="0"/>

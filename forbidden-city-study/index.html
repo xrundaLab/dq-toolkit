@@ -6,19 +6,20 @@
   <meta name="theme-color" content="#9b2f2a">
   <meta name="format-detection" content="telephone=no">
   <title>故宫小小探索家 · 故宫数字研学游前课</title>
-  <meta name="description" content="出发前，先走进紫禁城。面向小学生的故宫研学前课：看地图、进太和殿、数走兽、找斗栱、读石雕，完成现场探索任务卡。">
+  <meta name="description" content="出发前，先走进紫禁城。面向小学生的故宫研学前课：沿中轴线走进太和殿，看屋顶、数走兽、找斗栱、读石雕，完成现场探索任务卡。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%239b2f2a'/%3E%3Cpolygon points='10,34 54,34 44,24 20,24' fill='%23f1cf86'/%3E%3Crect x='18' y='36' width='28' height='14' fill='%23f3ecdd'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/app.css">
+  <link rel="stylesheet" href="./css/journey.css">
 </head>
 <body>
-  <div id="app" class="app">
-    <header id="topbar" class="topbar"></header>
-    <main id="page" class="page" tabindex="-1"></main>
-    <nav id="bottom-nav" class="bottom-nav" aria-label="课程导航"></nav>
+  <div id="app" class="journey">
+    <header id="topbar" class="topbar journey-top"></header>
+    <div id="stage" class="stage"></div>
+    <div id="coach" class="coach" aria-live="polite"></div>
   </div>
   <div id="overlay-root"></div>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
   <noscript><div class="noscript">本课程需要开启 JavaScript 才能使用地图、三维场景和答题功能。</div></noscript>
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/journey/main.js"></script>
 </body>
 </html>

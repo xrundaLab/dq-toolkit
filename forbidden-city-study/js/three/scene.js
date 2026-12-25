@@ -58,9 +58,12 @@ export const FOCUS = {
 }
 
 export function detectWebGL() {
+  // Three.js r163+ 仅支持 WebGL2：只探测 webgl2，避免“探测通过但渲染器创建失败”的误报
   try {
-    const c = document.createElement('canvas')
-    return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')))
+    const gl = window.WebGL2RenderingContext && document.createElement('canvas').getContext('webgl2')
+    if (!gl) return false
+    gl.getExtension('WEBGL_lose_context')?.loseContext()   // 探测完立即释放，不占用浏览器的 WebGL 上下文配额
+    return true
   } catch { return false }
 }
 
@@ -354,7 +357,7 @@ export function createScene({container, markersLayer}) {
   const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'})
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap   // PCFSoftShadowMap 在当前 Three.js 版本已移除
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.0
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -372,6 +375,8 @@ export function createScene({container, markersLayer}) {
   controls.maxPolarAngle = Math.PI / 2 - 0.03
   controls.target.set(...PRESETS.hall.front.target)
   controls.enablePan = true; controls.screenSpacePanning = false
+  // 用户交互计量：只在拖动 / 双指 / 滚轮期间累计旋转角与缩放比例，供教学步骤判定“已完成观察动作”
+  const inter = {base: null, rotated: 0, zoomed: 0}
 
   scene.add(new THREE.HemisphereLight(0xeaf1f8, 0xb8a888, 0.95))
   const sun = new THREE.DirectionalLight(0xfff1d6, 1.7)
@@ -426,7 +431,7 @@ export function createScene({container, markersLayer}) {
     tween = {tick(now) {
       const k = Math.min(1, (now - start) / d), e = 1 - Math.pow(1 - k, 3)
       camera.position.lerpVectors(p0, p1, e); controls.target.lerpVectors(t0, t1, e)
-      if (k >= 1) tween = null
+      if (k >= 1) { tween = null; inter.base = null }
     }}
   }
 
@@ -444,6 +449,12 @@ export function createScene({container, markersLayer}) {
     raf = requestAnimationFrame(loop)
     tween?.tick(now)
     controls.update()
+    if (!tween) {   // 镜头动画期间不计入；以动画结束（或重置）时的方位 / 距离为基线
+      const az = controls.getAzimuthalAngle(), dist = camera.position.distanceTo(controls.target) || 1
+      if (!inter.base) inter.base = {az, dist}
+      inter.rotated = Math.max(inter.rotated, Math.abs(az - inter.base.az))
+      inter.zoomed = Math.max(inter.zoomed, (inter.base.dist - dist) / inter.base.dist)
+    }
     projectMarkers()
     renderer.render(scene, camera)
   }
@@ -469,8 +480,12 @@ export function createScene({container, markersLayer}) {
     focus(id, dur = 900) { if (FOCUS[id]) applyPreset(FOCUS[id], dur) },
     setView(v, dur = 900) { view = v; applyPreset(Object.values(PRESETS[v])[0], dur) },
     resize,
+    resetInteraction() { inter.rotated = 0; inter.zoomed = 0; inter.base = null },
+    getView() { return view },
+    interaction() { return {rotated: inter.rotated, zoomed: inter.zoomed} },
     dispose() {
-      disposed = true; cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); renderer.dispose()
+      disposed = true; cancelAnimationFrame(raf); ro.disconnect(); controls.dispose()
+      renderer.forceContextLoss()   // 立即释放 WebGL 上下文，避免反复进出页面后耗尽浏览器的上下文配额
       renderer.domElement.remove(); markerEls.forEach((el) => el.remove()); markerEls.clear()
     },
   }

@@ -36,7 +36,7 @@ test('根路径与无扩展名路径都返回 index.html', () => withServer(asyn
 }))
 
 test('静态资源带正确 MIME，文本资源支持 gzip', () => withServer(async (base) => {
-  const js = await fetch(base + '/js/app.js')
+  const js = await fetch(base + '/js/journey/main.js')
   assert.match(js.headers.get('content-type'), /javascript/)
   // fetch 会自动解压，这里用原始请求比较压缩前后字节
   const port = +new URL(base).port

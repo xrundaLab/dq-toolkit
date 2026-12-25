@@ -18,6 +18,8 @@ export function defaults() {
     taskMarks: {},       // {T01: 'seen'|'unseen'}
     openAnswer: '',
     cardAt: null,
+    journeyStep: 0,      // V0.2：当前步骤索引（线性旅程）
+    completed: [],       // V0.2：已完成的步骤 id
   }
 }
 
@@ -28,6 +30,8 @@ function merge(base, saved) {
   out.hotspotsRead = Array.isArray(saved.hotspotsRead) ? saved.hotspotsRead : []
   out.exploreRead = Array.isArray(saved.exploreRead) ? saved.exploreRead : []
   out.selectedTasks = Array.isArray(saved.selectedTasks) ? saved.selectedTasks.slice(0, 2) : []
+  out.completed = Array.isArray(saved.completed) ? saved.completed : []
+  out.journeyStep = Number.isInteger(saved.journeyStep) ? saved.journeyStep : 0
   if (!STATION_ORDER.includes(out.reached)) out.reached = 'S01'
   return out
 }
@@ -68,6 +72,12 @@ export const store = {
   resetQuiz() {
     Object.assign(store.state, {quiz: {}, selectedTasks: [], taskMarks: {}, openAnswer: '', cardAt: null})
     store.save()
+  },
+  completeStep(id) {
+    if (!store.state.completed.includes(id)) { store.state.completed.push(id); store.save() }
+  },
+  isCompleted(id) {
+    return store.state.completed.includes(id)
   },
   // ---- 派生状态 ----
   quizStatus(id) {

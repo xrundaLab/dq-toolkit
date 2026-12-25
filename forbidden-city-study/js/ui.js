@@ -24,13 +24,13 @@ export const icon = (name) => h('span', {class: 'icon', html: icons[name] || ''}
 
 // ---------- 底部抽屉 / 对话框 ----------
 let currentSheet = null
-export function sheet({title = '', content, subtitle = '', onClose, actions = null, className = ''}) {
+export function sheet({title = '', content, subtitle = '', onClose, actions = null, className = '', closable = true, closeLabel = '关闭'}) {
   closeSheet()
-  const backdrop = h('div', {class: 'sheet-backdrop', onclick: (e) => { if (e.target === backdrop) close() }})
+  const backdrop = h('div', {class: 'sheet-backdrop', onclick: (e) => { if (e.target === backdrop && closable) close() }})
   const panel = h('div', {class: `sheet ${className}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title})
   const head = h('div', {class: 'sheet-head'},
     h('div', {class: 'sheet-titles'}, h('div', {class: 'sheet-title'}, title), subtitle ? h('div', {class: 'sheet-subtitle'}, subtitle) : null),
-    h('button', {class: 'icon-btn sheet-close', type: 'button', 'aria-label': '关闭', onclick: close}, icon('close')))
+    closable ? h('button', {class: 'icon-btn sheet-close', type: 'button', 'aria-label': closeLabel, onclick: close}, icon('close')) : null)
   const body = h('div', {class: 'sheet-body'})
   for (const c of [].concat(content)) if (c) body.append(c)
   panel.append(head, body)
@@ -38,7 +38,7 @@ export function sheet({title = '', content, subtitle = '', onClose, actions = nu
   backdrop.append(panel)
   document.getElementById('overlay-root').append(backdrop)
   requestAnimationFrame(() => backdrop.classList.add('open'))
-  const onKey = (e) => { if (e.key === 'Escape') close() }
+  const onKey = (e) => { if (e.key === 'Escape' && closable) close() }
   document.addEventListener('keydown', onKey)
   let closed = false
   function close() {

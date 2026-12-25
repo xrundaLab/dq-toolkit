@@ -1,0 +1,156 @@
+/* V0.2 沉浸式线性旅程：场景是主角，UI 是辅助。常驻只有顶部进度、中央舞台、底部引导卡。 */
+html, body { height: 100%; }
+body { background: radial-gradient(1200px 700px at 50% -10%, #4a2a24, #2a1a16 70%); }
+.journey { position: relative; height: 100dvh; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; background: var(--paper); box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.45); overflow: hidden; }
+.journey-top { position: static; display: flex; align-items: center; gap: 10px; padding: 8px 12px calc(8px); padding-top: calc(8px + env(safe-area-inset-top, 0px)); background: rgba(247,242,232,.92); border-bottom: 1px solid var(--line); z-index: 5; }
+.journey-top .brand { display: grid; place-items: center; }
+.act-progress { flex: 1; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 6px 4px; cursor: pointer; color: var(--ink); font-family: inherit; }
+.act-dot i { display: block; width: 9px; height: 9px; border-radius: 50%; background: #d9cdb8; transition: all .4s ease; }
+.act-dot.on i { background: var(--red); box-shadow: 0 0 0 4px rgba(155,47,42,.18); }
+.act-dot.done i { background: var(--gold); }
+.act-label { font-size: 13px; font-weight: 700; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.journey-top .icon-btn { width: 36px; height: 36px; }
+
+/* ---------- 舞台 ---------- */
+.stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #e9e2d3; }
+.stage-layer { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .7s ease, visibility 0s linear .7s; }
+.stage-layer.active { opacity: 1; visibility: visible; transition: opacity .7s ease; }
+
+/* 英雄层 */
+.stage-hero { background: #3b241d; color: #fff; }
+.hero-photo, .hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-photo img { object-fit: cover; object-position: 50% 40%; animation: heroIn 2.4s ease-out both; }
+@keyframes heroIn { from { transform: scale(1.08); } to { transform: scale(1); } }
+.hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(30,18,12,.30) 0%, rgba(30,18,12,0) 35%, rgba(40,18,12,.82) 100%); }
+.hero-box { position: absolute; inset: 0; display: flex; align-items: flex-end; }
+.hero-inner { width: 100%; max-width: 640px; padding: 20px 20px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.hero-inner .eyebrow { color: var(--gold-light); }
+.hero-inner h1 { font-size: clamp(34px, 9vw, 56px); letter-spacing: .08em; text-shadow: 0 2px 14px rgba(0,0,0,.35); margin-top: 6px; }
+.hero-story { font-size: 16px; line-height: 1.7; margin: 12px 0 18px; max-width: 34em; color: rgba(255,255,255,.94); }
+.hero-inner .btn-lg { min-height: 54px; font-size: 18px; padding: 0 26px; }
+.hero-credit { font-size: 11px; color: rgba(255,255,255,.75); margin-top: 12px; }
+.hero-stamp { position: absolute; right: 18px; bottom: 190px; width: 120px; height: 120px; transform: rotate(-10deg); filter: drop-shadow(0 10px 20px rgba(0,0,0,.35)); animation: stampIn .6s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes stampIn { from { transform: rotate(-10deg) scale(1.6); opacity: 0; } to { transform: rotate(-10deg) scale(1); opacity: 1; } }
+.stage-hero.has-stamp .hero-inner { padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+
+/* 地图层 */
+.stage-map { background: linear-gradient(180deg, #f6efe2, #ece2cf); display: grid; place-items: center; }
+.map-paper { position: absolute; inset: 0; background: radial-gradient(900px 500px at 50% 20%, rgba(217,164,65,.14), transparent 60%); pointer-events: none; }
+.map-frame-j { height: 100%; width: 100%; display: grid; place-items: center; }
+.map-frame-j svg { height: 100%; width: auto; max-width: 100%; display: block; }
+.map-label-j { position: absolute; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); text-align: center; font-size: 10px; color: var(--muted); margin: 0; pointer-events: none; }
+.stage-map .station, .stage-map .station-rear { opacity: 0; pointer-events: none; transition: opacity .8s ease; }
+.stage-map .station.revealed, .stage-map .station-rear.revealed { opacity: 1; pointer-events: auto; }
+.stage-map .station.current .st-icon { filter: drop-shadow(0 0 8px rgba(217,164,65,.95)); }
+.stage-map .station.current .st-label { fill: var(--red); }
+.stage-map .st-pulse { opacity: 0; }
+.stage-map .station.current .st-pulse { opacity: 1; animation: pulseRing 2s ease-out infinite; }
+.stage-map .lm-river, .stage-map .lm-santai { opacity: 0; transition: opacity .9s ease .3s; }
+.stage-map.reveal-river .lm-river { opacity: 1; }
+.stage-map.reveal-santai .lm-santai { opacity: 1; }
+.stage-map .route-seg { transition: stroke .6s ease; }
+
+/* 太和殿层 */
+.stage-hall { background: linear-gradient(180deg, #e6eef6, #f3ede0); }
+.stage-hall canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; touch-action: none; }
+.stage-hall .hotspots { position: absolute; inset: 0; pointer-events: none; }
+.stage-hall .scene-fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px 18px 150px; }
+.stage-hall .scene-fallback svg { width: 100%; max-width: 460px; height: auto; }
+.stage-hall .fb-stack { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.stage-hall .fb-stone { max-width: 360px; }
+.stage-hall .scene-loading { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 14px; background: rgba(247,242,232,.72); z-index: 3; }
+.stage-hall .scene-loading .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--red); animation: spin 1s linear infinite; margin: 0 auto 10px; }
+.stage-hall .scene-badge { position: absolute; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); font-size: 10px; color: var(--red); background: rgba(255,255,255,.85); padding: 4px 10px; border-radius: 999px; pointer-events: none; }
+.hall-controls { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.hall-controls.show { opacity: 1; pointer-events: auto; }
+.hall-ctl { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.92); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow); }
+.hall-ctl:hover { border-color: var(--gold); }
+.hall-msg { position: absolute; top: 14px; left: 50%; transform: translate(-50%, -8px); font-size: 12px; color: var(--muted); background: rgba(255,255,255,.88); padding: 6px 12px; border-radius: 999px; opacity: 0; transition: all .4s ease; pointer-events: none; white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
+.hall-msg.show { opacity: 1; transform: translate(-50%, 0); }
+.hotspot .pin { animation: pinIn .5s cubic-bezier(.2,1.4,.4,1) both; }
+.hotspot.target .pin { background: var(--gold); color: var(--red-deep); box-shadow: 0 0 0 6px rgba(217,164,65,.35), 0 4px 14px rgba(0,0,0,.3); animation: targetPulse 1.4s ease-in-out infinite; }
+.hotspot.target .lbl { background: #fff5e0; border-color: var(--gold); color: var(--red-deep); }
+@keyframes targetPulse { 0%,100% { box-shadow: 0 0 0 6px rgba(217,164,65,.35), 0 4px 14px rgba(0,0,0,.3); } 50% { box-shadow: 0 0 0 14px rgba(217,164,65,.12), 0 4px 14px rgba(0,0,0,.3); } }
+@keyframes pinIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 挑战背景层 */
+.stage-backdrop { background: #2a1a16; }
+.stage-backdrop > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(14px) saturate(.85); transform: scale(1.08); opacity: .55; }
+.backdrop-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(40,22,16,.35), rgba(40,22,16,.75)); }
+.panel-host { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding: 16px 14px calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.panel { width: 100%; max-width: 640px; background: var(--card); border-radius: 20px; box-shadow: var(--shadow-lg); padding: 18px; animation: pageIn .4s ease both; }
+.panel-eyebrow { font-size: 12px; letter-spacing: .12em; color: var(--gold-deep); font-weight: 700; margin-bottom: 8px; }
+.panel .q-station { display: none; }
+.panel-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+.panel-actions .btn-primary { flex: 1 1 100%; }
+.panel-card .tcard { box-shadow: none; }
+.roof-card.static { cursor: default; }
+.roof-card.static.picked { border-color: var(--red-soft); }
+.review-row summary { list-style: none; cursor: pointer; }
+.review-row summary::-webkit-details-marker { display: none; }
+
+/* ---------- 引导卡 ---------- */
+.coach { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+.coach-card { pointer-events: auto; max-width: 720px; margin: 0 auto; background: rgba(255,253,248,.94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(232,223,208,.9); border-radius: 18px; padding: 12px 14px 12px; box-shadow: 0 -6px 30px rgba(60,30,20,.18); transition: opacity .3s ease, transform .3s ease; }
+.coach-card.hidden { opacity: 0; transform: translateY(20px); pointer-events: none; }
+.coach-eyebrow { font-size: 11px; letter-spacing: .1em; color: var(--gold-deep); font-weight: 700; margin-bottom: 6px; }
+.coach-text { font-size: 15px; line-height: 1.65; display: flex; gap: 8px; align-items: flex-start; }
+.coach-text .btn-speak { flex: none; margin-top: 2px; }
+.coach-card.collapsed .coach-text { display: none; }
+.coach-task { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: #fff5e0; border: 1px dashed #e4c98a; font-size: 14px; font-weight: 600; color: var(--gold-deep); }
+.coach-task[hidden] { display: none; }
+.coach-task .task-icon { display: grid; place-items: center; }
+.coach-task .task-icon .icon svg { width: 18px; height: 18px; }
+.coach-card.wait .coach-task .task-icon { animation: pulse 1.3s ease infinite; }
+.coach-card.done .coach-task { background: var(--jade-soft); border: 1px solid #cfe0d7; color: var(--jade); }
+.coach-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.coach-actions .coach-toggle { color: var(--muted); font-size: 13px; flex: none; }
+.coach-actions .coach-toggle .icon svg { transition: transform .25s; }
+.coach-card.collapsed .coach-toggle .icon svg { transform: rotate(180deg); }
+.coach-card.collapsed .coach-toggle span:last-child, .coach-card.collapsed .coach-toggle { font-size: 0; }
+.coach-card.collapsed .coach-toggle::after { content: '展开'; font-size: 13px; }
+.coach-actions .btn { flex: 1; min-height: 46px; }
+.coach-actions .btn.pop { animation: popIn .45s cubic-bezier(.2,1.4,.4,1); }
+@keyframes popIn { from { transform: scale(.92); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+
+/* 目录 */
+.outline-act { margin-top: 8px; }
+.outline-title { font-family: var(--serif); font-weight: 700; font-size: 15px; color: var(--red); margin: 10px 0 4px; }
+.outline-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-size: 14px; cursor: pointer; margin-top: 6px; }
+.outline-item .st { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); color: var(--muted); flex: none; }
+.outline-item .st .icon svg { width: 14px; height: 14px; }
+.outline-item.done .st { background: var(--jade); color: #fff; }
+.outline-item.current { border-color: var(--red); background: #fff3ee; }
+.outline-item.current .st { background: var(--red); color: #fff; }
+.outline-item:disabled { opacity: .5; cursor: not-allowed; }
+.outline-item .t { flex: 1; }
+.kcard-footer { margin-top: 14px; }
+
+/* 桌面端：舞台更宽，引导卡更紧凑 */
+@media (min-width: 760px) {
+  .journey-top { padding: 10px 16px; }
+  .act-label { font-size: 14px; }
+  .coach { padding: 0 24px 18px; }
+  .coach-card { padding: 14px 18px; }
+  .coach-text { font-size: 16px; }
+  .hero-inner { padding: 28px 36px 34px; }
+  .hero-stamp { right: 48px; bottom: 160px; width: 150px; height: 150px; }
+  .panel-host { padding: 28px 20px; }
+  .stage-hall .hotspot .pin { width: 34px; height: 34px; }
+}
+
+/* 打印：只输出任务卡 */
+@media print {
+  html, body { height: auto; background: #fff; }
+  .journey { height: auto; max-width: none; display: block; box-shadow: none; overflow: visible; background: #fff; }
+  .journey-top, .coach, .stage-layer:not(.active), .panel-actions, .no-print, .mark, .toast-root, .sheet-backdrop { display: none !important; }
+  .stage { position: static; overflow: visible; background: #fff; }
+  .stage-backdrop > img, .backdrop-shade { display: none; }
+  .panel-host { position: static; overflow: visible; padding: 0; display: block; }
+  .panel { box-shadow: none; max-width: none; padding: 0; }
+  .tcard { box-shadow: none; border-color: #ccc; }
+  .print-only { display: inline-block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-photo img, .hero-stamp, .hotspot .pin, .panel { animation: none !important; }
+}
