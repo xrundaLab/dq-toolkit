@@ -21,7 +21,7 @@ description: 理解银河Mall的像素风内部商业街、项目集市、店铺
 
 开始处理任务前先调用 `/api/rules` 和相关读取命令，依据服务端当下的数据、额度、广告档期和接口结果。以上文档说明产品概念和稳定规则；如果文档与服务端返回冲突，以服务端为准，并向用户说明观察到的冲突，不猜测。
 
-未登录或核对公开街区时，可用 `python3 scripts/mall.py public-market` 查看已开店铺、已发布项目和影院内容；也可用 `python3 scripts/mall.py public-read {cinema|project|shop} ID` 读取明确公开的对象。命令只发送 GALAXY_URL，不读取或发送 GALAXY_TOKEN；服务端只返回公开页面所需字段及素材引用。未发布、草稿、下架或无效对象由服务端拒绝。若使用受托凭证读取私有草稿或执行写入，继续使用现有 scope 与 owner 校验；分享链接不替代授权。
+未登录或核对公开街区时，可用 `python3 scripts/mall.py public-market` 查看游客可浏览的公开市场信息；也可用 `python3 scripts/mall.py public-read {cinema|project|shop} ID` 读取明确公开的对象。游客 GUI 可浏览地图、项目、店铺、影院、商报、公开广告价格和银河助手说明；写操作仍要求登录。命令只发送 GALAXY_URL，不读取或发送 GALAXY_TOKEN；服务端只返回公开页面所需字段及素材引用。未发布、草稿、下架或无效对象由服务端拒绝。应用机会记录属于主创/推荐人私有跟进信息，不能通过公开项目或分享 URL 获取。若使用受托凭证读取私有草稿或执行写入，继续使用现有 scope 与 owner 校验；分享链接不替代授权。
 
 ## 工作原则
 

@@ -43,9 +43,9 @@
 
 影院现有独立表，可复用内容 ID 并保留 owner/status/rev/字段/素材 ID，补全稳定 URL、修改记录与编辑权限。项目应增加独立 draft 存储（owner、draft ID、目标类型、字段 JSON、素材引用、rev、创建/更新时间），发布时调用现有项目规则和版本写入，不把未审核草稿写入正式项目/账本。只有在兼容边界清楚时才考虑统一草稿表。
 
-预览 URL 不携带凭证；默认要求登录并校验所有者和 scope。未登录时完成登录后直接回到该草稿，不要求再次签发凭证。URL 只定位对象，不授权编辑/发布；本轮不开发匿名草稿分享。读写用 rev 乐观并发；保存递增 rev 并记录修改。删除内容只解除引用，不删除媒体文件。
+草稿预览 URL 不携带凭证；默认要求登录并校验所有者和 scope。未登录时完成登录后直接回到该草稿，不要求再次签发凭证。URL 只定位对象，不授权编辑/发布。已发布公开的影院、项目、店铺另提供游客只读分享，详见 [Issue #33 实现记录](issue-33-implementation.md)。读写用 rev 乐观并发；保存递增 rev 并记录修改。删除内容只解除引用，不删除媒体文件。
 
-当前项目草稿 API：通过 `/api/action` 的 `projectDraftSave` 创建/更新，`projectDraftPublish` 发布；`GET /api/project-drafts` 与 `GET /api/project-drafts/{id}` 仅返回本人的内容，稳定地址为 `/#live/project-draft/{UUID}`。影院保存仍使用 `cinemaSave`，稳定地址为 `/#live/cinema/{UUID}`；该地址定位详情，可进入编辑页。预览不携带凭证；未登录保留 hash，登录后重新请求并校验 owner。反馈 API 尚未实现，属于第三批。
+当前项目草稿 API：通过 `/api/action` 的 `projectDraftSave` 创建/更新，`projectDraftPublish` 发布；`GET /api/project-drafts` 与 `GET /api/project-drafts/{id}` 仅返回本人的内容，稳定地址为 `/#live/project-draft/{UUID}`。影院保存仍使用 `cinemaSave`，稳定地址为 `/#live/cinema/{UUID}`；该地址定位详情，可进入编辑页。预览不携带凭证；未登录保留 hash，登录后重新请求并校验 owner。草稿地址不属于公开分享路由。
 
 ## 页面与表单规则
 

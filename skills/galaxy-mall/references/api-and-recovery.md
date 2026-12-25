@@ -72,4 +72,4 @@ python3 scripts/mall.py feedback-list
 - 网络超时：用完全相同参数、凭证和原 key 重试。先查对象和媒体列表，确认是否已有回执。
 - 保存后预览异常：保留 ID，重新 GET 内容与 revision；不能创建第二份草稿掩盖失败。
 
-`public-market` 和 `public-read` 仅匿名 GET 公开街区及已发布影院、项目和已开店铺的公开字段；不发送 GALAXY_TOKEN。服务端对草稿、下架或无效对象返回拒绝。分享页按标准 `#live/cinema/UUID`、`#live/project/ID`、`#live/shop/OWNER_ID` 路由定位，不含 token 或查询参数。草稿 URL 仍要求登录并核验对象归属，分享链接不改变 Agent scope。
+`public-market` 和 `public-read` 仅匿名 GET 游客可浏览的公开街区信息及已发布影院、公开项目和已开店铺的公开字段；不发送 GALAXY_TOKEN。服务端对草稿、下架或无效对象返回拒绝。分享页按标准 `#live/cinema/UUID`、`#live/project/ID`、`#live/shop/OWNER_ID` 路由定位，不含 token 或查询参数。项目应用机会是主创与推荐人的私有跟进记录，不在公开响应中；当前没有公开机会发布字段。草稿 URL 仍要求登录并核验对象归属，分享链接不改变 Agent scope。
