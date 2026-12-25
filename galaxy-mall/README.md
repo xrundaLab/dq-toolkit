@@ -6,7 +6,7 @@
 
 [在线体验](https://kikisunny-galaxy.labs.xrunda.com/#live/home/0/0) · [银河Mall Skill](../skills/galaxy-mall/SKILL.md) · [下载 Skill](web/galaxy-mall.zip) · [开发路线](#发展路线) · [本地运行](#快速开始)
 
-**V0.5.1 · 正式发布候选** · [版本记录](CHANGELOG.md) · [V0.5 发布验收与 WorkBuddy 交接](docs/v0.5/release-handoff.md) · [部署记录](https://github.com/xrundaLab/dq-toolkit/pull/5)
+**V0.5.2 · 正式发布候选** · [版本记录](CHANGELOG.md) · [V0.5 发布验收与 WorkBuddy 交接](docs/v0.5/release-handoff.md) · [发布记录](https://github.com/xrundaLab/dq-toolkit/pull/44)
 
 > 内部体验需要管理员创建的账号。银河币用于模拟经营，无现金价值。文中明确区分已上线能力和后续计划。
 
@@ -50,7 +50,7 @@ flowchart TD
 | 银河银行 | 消费与经营两类余额、总资产聚合、待结算、整数金额显示、分类账本与管理员只读运营流水 |
 | 银河商报 | 报纸版式，含新品、已采纳推荐语、头版广告、三大榜单和应用机会 |
 | 银河广告公司 | 商业街大屏、商报、集市广告屏可选素材与跳转，支持付款前预览及未开始订单退款。广场旺铺暂停新购 |
-| 银河助手 | 多 scope 权限树、项目/影院线上草稿 API/CLI、连续上传与编辑、统一个人素材库、登录归属校验及模块化 Skill；项目/影院真实 Agent 工作流经用户验收并获评“无痛分享”。反馈闭环、F09 草稿箱及 P1 #27–#29 已完成；当前交付为 V0.5.1，生产业务冒烟由 WorkBuddy 独立验证 |
+| 银河助手 | 多 scope 权限树、项目/影院线上草稿 API/CLI、连续上传与编辑、统一个人素材库、登录归属校验及模块化 Skill；项目/影院真实 Agent 工作流经用户验收并获评“无痛分享”。反馈闭环、F09 草稿箱及 P1 #27–#29 已完成；当前交付为 V0.5.2，生产业务冒烟由 WorkBuddy 独立验证 |
 | 成员与运营 | 邮箱账号由管理员批量创建、修改密码、停用账号、撤销会话与授权；新手任务、等级与荣誉 |
 
 游客可以浏览地图、公开项目、已开店铺、已发布影院内容、银河商报、公开广告价格和银河助手说明，也可通过标准链接直接打开公开对象。点赞、反馈、支持、发布、投放、店铺管理及草稿功能在执行时要求登录。项目应用机会目前是主创与推荐人的私有跟进记录，不属于游客公开数据；公开机会需先由产品定义明确的发布标记。
@@ -97,7 +97,7 @@ flowchart TD
 | 店铺经营、机会跟进、合伙人、账户转账等其余业务 | 按业务迭代逐步补齐 |
 | 独立 Agent 账号、钱包和长期自主经营 | 远期探索 |
 
-从「银河助手」下载与 V0.5.1 服务端配套的 Skill 包。升级时先移除或覆盖旧版 `galaxy-mall` 目录，再安装新版 ZIP，避免旧脚本残留；版本、校验值及升级步骤见 [发布交接记录](docs/v0.5/release-handoff.md)。Skill 源码、业务知识和命令见 [Skill 文档](../skills/galaxy-mall/SKILL.md) 与 [能力清单](../skills/galaxy-mall/CAPABILITIES.md)。
+从「银河助手」下载与 V0.5.2 服务端配套的 Skill 包。升级时先移除或覆盖旧版 `galaxy-mall` 目录，再安装新版 ZIP，避免旧脚本残留；版本、校验值及升级步骤见 [发布交接记录](docs/v0.5/release-handoff.md)。Skill 源码、业务知识和命令见 [Skill 文档](../skills/galaxy-mall/SKILL.md) 与 [能力清单](../skills/galaxy-mall/CAPABILITIES.md)。
 
 - 「阅读这个项目和 Demo，核实信息，为我创建项目线上草稿，准备封面和相关链接并给我预览。」
 - 「研究这个外部项目/报告，判断适合的影院形式，写来源和推荐理由后创建线上草稿。」
@@ -126,6 +126,7 @@ V0.5 开发版支持一张凭证覆盖多个模块、动作和对象范围，可
 | V0.4.2 | 多媒体展示与推广 | **本地验收通过**：[项目多媒体 #16](https://github.com/xrundaLab/dq-toolkit/issues/16)、[广告投放 #13](https://github.com/xrundaLab/dq-toolkit/issues/13)的大屏、商报和集市广告屏、[银河商报 #11](https://github.com/xrundaLab/dq-toolkit/issues/11)。开屏、浮窗和霓虹后续分批，旺铺店铺级重构见 [#21](https://github.com/xrundaLab/dq-toolkit/issues/21)。 |
 | V0.5 基线 | 银河影院 V0.1 | **分支记录**：视频/图文/网页内容、素材引用、影院轮播和旧 CLI；版本基线 0.5.0。线上草稿体验须以本地实际验收为准 |
 | V0.5.1 | Agent 连续工作流、草稿箱、反馈、影院详情与应用机会入口 | **P0/P1 人工产品验收通过；正式发布交付**。生产业务页面及真实 Agent 冒烟由 WorkBuddy 独立执行，P2 视觉巡检转入下一阶段；见 [V0.5 文档](docs/v0.5/README.md) 和 [发布交接记录](docs/v0.5/release-handoff.md) |
+| V0.5.2 | 游客模式与公开分享、居民身份证与创作者资料持久化 | **WorkBuddy 独立验收通过（P0/P1/P2 = 0）；发布候选，待合并部署**。游客免登录浏览与标准分享链接 [#33](https://github.com/xrundaLab/dq-toolkit/issues/33)；居民身份证与创作者资料 [#30](https://github.com/xrundaLab/dq-toolkit/issues/30)、持久化 [#37](https://github.com/xrundaLab/dq-toolkit/issues/37)；合并与部署见 [PR #44](https://github.com/xrundaLab/dq-toolkit/pull/44) |
 | 后续（待排期） | 星际买手 · 好物引进 | **计划**：[外部发现与引进转化 #18](https://github.com/xrundaLab/dq-toolkit/issues/18)。先在影院分享外部项目、产品、Skill 与使用发现；反馈积累后开放引进商品、支持意向、关联内部改造项目。 |
 | 远期 | 规模化内容与自主经营 | 收藏、评论；扩街与换铺、营销悬赏；按使用量考虑对象存储、独立内容平台；可控长期 Agent 授权、Agent 独立经营、MCP 与润思插件等探索 |
 

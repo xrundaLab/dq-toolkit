@@ -1,6 +1,6 @@
 # 银河Mall V0.5 后续迭代基线
 
-状态：V0.5.1 发布收口中。用户已确认本轮 P0/P1 产品验收通过；P2 全站视觉巡检不阻塞本次发布，生产业务页面及真实 Agent 业务冒烟由 WorkBuddy 独立执行。技术部署完成不等于生产业务验收通过。测试、备份、迁移与 WorkBuddy 交接状态见 [发布交接记录](release-handoff.md)。
+状态：V0.5.2 发布候选（[PR #44](https://github.com/xrundaLab/dq-toolkit/pull/44)，待合并与部署）。V0.5.2 已通过 WorkBuddy 独立验收（无 P0/P1/P2），在 V0.5.1 之上交付游客模式与公开分享 [#33](https://github.com/xrundaLab/dq-toolkit/issues/33)、居民身份证与创作者资料 [#30](https://github.com/xrundaLab/dq-toolkit/issues/30) 及其持久化 [#37](https://github.com/xrundaLab/dq-toolkit/issues/37)；P2 全站视觉巡检 #31 不阻塞本次发布，生产业务页面及真实 Agent 业务冒烟由 WorkBuddy 独立执行。技术部署完成不等于生产业务验收通过。测试、备份、迁移与 WorkBuddy 交接状态见 [发布交接记录](release-handoff.md)。
 
 ## 目标与范围
 
