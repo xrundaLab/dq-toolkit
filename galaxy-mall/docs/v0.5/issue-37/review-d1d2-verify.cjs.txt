@@ -1,0 +1,48 @@
+const pw=require('/Users/dq/.npm/_npx/e41f203b7505f1fb/node_modules/playwright');
+const B='http://127.0.0.1:4204',PW='D2Test2026!Pass';const R=[];const rec=(id,ok,d='')=>R.push({id,ok,d:String(d).slice(0,110)});
+const click=async(p,a)=>{await p.evaluate(x=>{const e=[...document.querySelectorAll('[data-act="'+x+'"]')].find(e=>e.offsetParent!==null)||document.querySelector('[data-act="'+x+'"]');e&&e.click()},a);await p.waitForTimeout(600)};
+async function login(p,email){await p.goto(B+'/#live/home/0/0');await p.waitForTimeout(500);if(!(await p.locator('form[data-form=login]').count())){await click(p,'profile');await click(p,'guest-login')}await p.fill('form[data-form=login] [name=email]',email);await p.fill('form[data-form=login] [name=password]',PW);await p.click('form[data-form=login] button[type=submit]');await p.waitForTimeout(1200)}
+const card=p=>p.evaluate(()=>{const c=document.querySelector('.rc-card');return c?{bio:c.querySelector('.rc-bio')?.textContent.trim()||'',links:[...c.querySelectorAll('.rc-link-row')].map(e=>e.innerText.replace(/\s+/g,' ').trim()),pub:c.querySelector('.rc-toggle')?.getAttribute('aria-checked'),acct:c.querySelectorAll('.rc-footer button').length}:null});
+(async()=>{const b=await pw.chromium.launch({channel:'chrome',args:['--no-sandbox']});const errs=[];
+// ---- A (owner): reset profile to known state via UI ----
+let c=await b.newContext({viewport:{width:1440,height:900}}),p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));
+await login(p,'owner@example.test');await click(p,'profile');
+// D1: add a link → checkbox must be unchecked by default
+await click(p,'creator-edit');const before=await p.evaluate(()=>document.querySelectorAll('.rc-link-edit').length);
+await click(p,'creator-add');
+const d1=await p.evaluate(()=>{const rows=[...document.querySelectorAll('.rc-link-edit')];const last=rows[rows.length-1];return {count:rows.length,checked:last?.querySelector('[name^=creatorLinkPublic]')?.checked}});
+rec('D1-new-link-default-private',d1.count===before+1&&d1.checked===false,JSON.stringify(d1));
+// fill it, keep private, save; then edit → state preserved
+await p.fill('[name="creatorName'+before+'"]','PrivateLink');await p.fill('[name="creatorUrl'+before+'"]','https://private.example.com');await click(p,'creator-save');await p.waitForTimeout(1200);
+await click(p,'creator-edit');const kept=await p.evaluate(i=>document.querySelector('[name="creatorLinkPublic'+i+'"]')?.checked,before);
+rec('D1-edit-keeps-private-state',kept===false,'checked='+kept);
+// now explicitly make it public, save, reopen → still public
+await p.locator('[name="creatorLinkPublic'+before+'"]').check();await click(p,'creator-save');await p.waitForTimeout(1200);
+await click(p,'creator-edit');const pubNow=await p.evaluate(i=>document.querySelector('[name="creatorLinkPublic'+i+'"]')?.checked,before);await click(p,'creator-cancel');
+rec('D1-explicit-public-persists',pubNow===true,'checked='+pubNow);
+// ensure overall public ON with a public link (Pub) + a private one for the matrix
+const st=await card(p);rec('setup-A-public',st&&st.pub==='true'&&st.links.length>=1,JSON.stringify(st));await c.close();
+// ---- B (logged-in other): must see exactly the public subset ----
+c=await b.newContext({viewport:{width:1440,height:900}});p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));await login(p,'b@example.test');await p.goto(B+'/#live/shop/1');await p.waitForTimeout(1000);await click(p,'bio:1');await p.waitForTimeout(800);
+let bc=await card(p);const privShown=bc&&bc.links.some(l=>l.includes('PrivateLink')||l.includes('private.example'));
+rec('D2-logged-in-other-sees-public',bc&&bc.bio==='公开简介'||bc&&bc.links.length>=1,JSON.stringify(bc));rec('D2-other-cannot-see-private',!privShown&&bc&&bc.acct===0,JSON.stringify(bc));await c.close();
+// ---- guest: same subset ----
+c=await b.newContext({viewport:{width:1440,height:900}});p=await c.newPage();await p.goto(B+'/#live/shop/1');await p.waitForTimeout(1000);await click(p,'bio:1');await p.waitForTimeout(800);const gc=await card(p);
+rec('D2-guest-equals-other',JSON.stringify(gc?.links)===JSON.stringify(bc?.links)&&gc?.bio===bc?.bio,JSON.stringify({guest:gc?.links,other:bc?.links}));await c.close();
+// ---- A turns overall OFF → B and guest see nothing ----
+c=await b.newContext({viewport:{width:1440,height:900}});p=await c.newPage();await login(p,'owner@example.test');await click(p,'profile');await click(p,'creator-edit');await p.locator('[data-creator-public]').uncheck();await click(p,'creator-save');await p.waitForTimeout(1200);await c.close();
+c=await b.newContext({viewport:{width:1440,height:900}});p=await c.newPage();await login(p,'b@example.test');await p.goto(B+'/#live/shop/1');await p.waitForTimeout(1000);await click(p,'bio:1');await p.waitForTimeout(800);const bo=await card(p);
+rec('D2-off-other-sees-none',bo&&bo.links.length===0&&(bo.bio===''||bo.bio==='还没有创作者资料。'),JSON.stringify(bo));await c.close();
+c=await b.newContext({viewport:{width:1440,height:900}});p=await c.newPage();await p.goto(B+'/#live/shop/1');await p.waitForTimeout(1000);await click(p,'bio:1');await p.waitForTimeout(800);const go=await card(p);
+rec('D2-off-guest-sees-none',go&&go.links.length===0,JSON.stringify(go));await c.close();
+// ---- A turns back ON; single link OFF → disappears for others ----
+c=await b.newContext({viewport:{width:1440,height:900}});p=await c.newPage();await login(p,'owner@example.test');await click(p,'profile');await click(p,'creator-edit');await p.locator('[data-creator-public]').check();await click(p,'creator-save');await p.waitForTimeout(1000);
+await click(p,'creator-edit');await p.locator('[name="creatorLinkPublic'+before+'"]').uncheck();await click(p,'creator-save');await p.waitForTimeout(1000);const selfStill=await card(p);
+rec('D2-self-still-sees-own-private',selfStill&&selfStill.links.some(l=>l.includes('PrivateLink')),JSON.stringify(selfStill));await c.close();
+c=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});p=await c.newPage();p.on('pageerror',e=>errs.push('m:'+e.message));await login(p,'b@example.test');await p.goto(B+'/#live/shop/1');await p.waitForTimeout(1000);await click(p,'bio:1');await p.waitForTimeout(800);const mo=await card(p);
+rec('D2-mobile-other-link-off-hidden',mo&&!mo.links.some(l=>l.includes('PrivateLink'))&&mo.acct===0,JSON.stringify(mo));await p.screenshot({path:'/Users/dq/Documents/银河mall/output/i37-acceptance/D2-mobile-other-card.png'});await c.close();
+// ---- API parity: guest public == logged-in state people[].creator ----
+c=await b.newContext();p=await c.newPage();await p.goto(B+'/#live/home/0/0');await p.waitForTimeout(400);const api=await p.evaluate(async()=>{const g=await (await fetch('/api/public/profile/1')).json();return {guest:g.creator}});
+rec('API-guest-public',api.guest&&api.guest.links.length>=1,JSON.stringify(api.guest));await c.close();
+rec('no-pageerror',errs.length===0,errs.join('|'));
+await b.close();console.log(JSON.stringify(R));console.log('SUMMARY',R.filter(x=>x.ok).length+'/'+R.length)})().catch(e=>{console.error('ERR',e.message);process.exit(1)});
