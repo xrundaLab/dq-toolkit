@@ -80,3 +80,26 @@ test('Agent 权限：creatorProfile 映射到 profile.edit，不新增高危权�
  assert.ok(tree.includes('"edit"'),'profile 模块应含 edit 动作')
  assert.ok(!tree.includes('"creatorProfile"'),'不新增独立高危动作')
 })
+
+// PR #39 WorkBuddy 验收缺陷回归
+test('D2：游客公开接口与登录居民 he者视角的公开资料一致（统一白名单投影）',()=>{
+ const d=world();creator(d,1,{public:true,bio:'公开简介',links:[{name:'Pub',url:'https://pub.dev',public:true},{name:'Priv',url:'https://priv.dev',public:false}]})
+ const u=d.people.find(x=>x.id===1)
+ const viaState=game(d,2,now,()=>{}).view().people.find(x=>x.id===1).creator
+ assert.deepEqual(viaState,publicCreator(u),'登录居民 he者视角必须等于公开投影')
+ // 公开投影不携带 public 标记：客户端必须把"出现即公开"作为唯一规则（见 app.js fromServerCreator）
+ for(const l of viaState.links)assert.ok(!('public' in l))
+ assert.equal(viaState.links.length,1)
+})
+
+test('D1：新增链接默认不公开（前端 creator-add 推入 public:false）',async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const app=await readFile(new URL('../web/app.js',import.meta.url),'utf8')
+ const m=app.match(/case 'creator-add':[^\n]*links\.push\(\{[^}]*\}\)/)
+ assert.ok(m,'缺少 creator-add 分支')
+ assert.ok(m[0].includes('public:false'),'新增链接必须默认 public:false')
+ assert.ok(!m[0].includes('public:true'),'新增链接不得默认公开')
+ // 服务端默认值保持 false
+ const d=world();creator(d,1,{public:true,bio:'',links:[{name:'x',url:'https://x.dev'}]})
+ assert.equal(d.people.find(u=>u.id===1).links[0].public,false,'服务端缺省 public 必须为 false')
+})

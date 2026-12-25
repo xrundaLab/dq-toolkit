@@ -910,7 +910,8 @@ async function api(path,a){
  return out
 }
 // Issue #37：创作者资料来自服务端。本人完整资料在 self.creator；他人仅公开部分（null = 未公开）。
-const fromServerCreator=c=>c?{bio:c.bio||'',public:c.public===true,links:(c.links||[]).map(l=>({name:l.name||'',url:l.url||'',public:l.public===true||l.public===undefined})),updatedAt:c.updatedAt||0}:null
+// self.creator 带 public 标记；公开投影（游客/他者）由服务端白名单生成、不带标记，出现即代表已公开。
+const fromServerCreator=c=>c?{bio:c.bio||'',public:c.public===true||c.public===undefined,links:(c.links||[]).map(l=>({name:l.name||'',url:l.url||'',public:l.public===true||l.public===undefined})),updatedAt:c.updatedAt||0}:null
 function load(d){
  db=d;me=U(d.pid);Object.assign(me,d.self,read('prefs'+me.id)||{})
  if(d.self?.creator)creatorDrafts[me.id]=fromServerCreator(d.self.creator)
@@ -1070,7 +1071,7 @@ async function act(str,source){
   const payload={op:'creatorProfile',bio:creatorEditing.bio,public:creatorEditing.public,links:creatorEditing.links.map(l=>({name:l.name,url:l.url,public:l.public}))}
   await transact(payload,r=>{creatorDrafts[me.id]=fromServerCreator(r.creator);profile(me)},'创作者资料已保存');break
  }
- case 'creator-add':readCreatorEditor();if(creatorEditing.links.length<5)creatorEditing.links.push({name:'',url:'',public:true});profile(me,false,true);break
+ case 'creator-add':readCreatorEditor();if(creatorEditing.links.length<5)creatorEditing.links.push({name:'',url:'',public:false});profile(me,false,true);break
  case 'creator-remove':readCreatorEditor();creatorEditing.links.splice(+j,1);profile(me,false,true);break
  case 'creator-up':case 'creator-down':{
   readCreatorEditor();const rows=creatorEditing.links,i=+j,n=i+(a==='creator-up'?-1:1)
