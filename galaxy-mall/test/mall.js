@@ -103,7 +103,7 @@ test('旺铺暂停新购，已有订单按原价退款和展示',()=>{
 test('16 间铺、289 条路径和主要页面可生成',()=>{
  const {play}=fixture()
  play(1).write('publish',base)
- const elem={classList:{toggle(){},remove(){}},close(){},showModal(){}}
+ const elem={classList:{toggle(){},remove(){}},close(){},showModal(){},addEventListener(){}}
  const ctx={window:{addEventListener(){}},document:{querySelector:()=>elem,querySelectorAll:()=>[],addEventListener(){},body:elem},location:{origin:'http://localhost'},setInterval(){},localStorage:{getItem(){}},assert,view:{...play(1).view(),grants:[],log:[],permissions:permissionCatalog,promotions:{placements}}}
  const source=readFileSync('web/art.js','utf8')+';\n'+readFileSync('web/round-two.js','utf8')+';\n'+readFileSync('web/cinema-ui.js','utf8')+';\n'+readFileSync('web/app.js','utf8').split('\nboot().catch')[0]
  vm.runInNewContext(source+`
