@@ -800,7 +800,7 @@ let locked=false,retry=null
 async function api(path,a){
  const res=await fetch('/api/'+path,a?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)}:{})
  const out=await res.json()
- if(res.status===401&&path!=='login'&&!shareOpening)loginPage(false)
+ if(res.status===401&&path!=='login'&&!shareOpening&&!guestMode)loginPage(false)
  if(!res.ok){const error=Error(out.error||'请求失败');error.status=res.status;throw error}
  return out
 }
@@ -817,11 +817,11 @@ function shareRoute(hash){
  if(!match||match[1]!=='cinema'&&!/^\d+$/.test(match[2])||match[1]==='cinema'&&!/^[a-f0-9-]{36}$/.test(match[2]))return null
  return {type:match[1],id:match[2],tab:+match[3]||0}
 }
-function publicMarketRoute(hash){if(!hash||hash==='#live/home'||/^#live\/home(?:\/\d+){0,2}$/.test(hash))return {type:'market',view:'map'};if(hash==='#live/public-market'||hash==='#live/market')return {type:'market',view:'market'};if(hash==='#live/public-cinema'||hash==='#live/cinema')return {type:'market',view:'cinema'};if(hash==='#live/news')return {type:'market',view:'news'};if(hash==='#live/ad')return {type:'market',view:'ad'};if(hash==='#live/screen')return {type:'market',view:'screen'};return null}
+function publicMarketRoute(hash){if(!hash||hash==='#live/home'||/^#live\/home(?:\/\d+){0,2}$/.test(hash))return {type:'market',view:'map'};if(hash==='#live/public-market'||hash==='#live/market')return {type:'market',view:'market'};if(hash==='#live/public-cinema'||hash==='#live/cinema')return {type:'market',view:'cinema'};if(hash==='#live/news')return {type:'market',view:'news'};if(hash==='#live/ad')return {type:'market',view:'ad'};if(hash==='#live/screen')return {type:'market',view:'screen'};if(hash==='#live/agent')return {type:'market',view:'agent'};return null}
 function guestWorld(data){
  const visitor={id:-1,name:'游客',face:0,wear:[],xp:0,cash:0,coins:0,refunds:[],owns:[],tasks:{},hideQuest:true},publicPerson={id:0,name:'公开居民',face:0,wear:[],shop:null}
  const teamIds=data.projects.flatMap(p=>p.team||[]).map(t=>t.id).filter(id=>id!==0&&!data.shops.some(s=>s.id===id)),people=[visitor,publicPerson,...data.shops.map(s=>({id:s.id,name:'店铺店主',face:0,wear:[],xp:0,cash:0,coins:0,refunds:[],owns:[],tasks:{},shop:s})),...new Set(teamIds)].map(x=>typeof x==='number'?{id:x,name:'合作成员',face:0,wear:[],shop:null}:x)
- me=visitor;db={people,projects:data.projects.map(p=>({...p,owner:p.shopId,visits:[],funds:0,hold:0,budget:0,votes:[],reviews:[],pitches:[],leads:[]})),orders:[],pending:[],invest:[],log:[],news:data.news||{newest:[],pitches:[],wealth:[],ambassadors:[],reputation:[],opportunities:[],ads:[]},cinema:data.cinema,cinemaConfig:{naturalSlots:2},promotions:data.promotions||{placements:[]},rules:data.rules,ruleVersion:data.ruleVersion,projectFilters:data.projectFilters,version:'0.5.1',issued:Date.now(),fund:0,admin:false,pid:-1}
+ me=visitor;db={people,projects:data.projects.map(p=>({...p,owner:p.shopId,visits:[],funds:0,hold:0,budget:0,votes:[],reviews:[],pitches:[],leads:[]})),orders:[],pending:[],invest:[],log:[],news:data.news||{newest:[],pitches:[],wealth:[],ambassadors:[],reputation:[],opportunities:[],ads:[]},cinema:data.cinema,cinemaConfig:{naturalSlots:2},promotions:data.promotions||{placements:[]},permissions:data.permissions||{tree:[]},grants:[],rules:data.rules,ruleVersion:data.ruleVersion,projectFilters:data.projectFilters,version:'0.5.1',issued:Date.now(),fund:0,admin:false,pid:-1}
 }
 function loginRequired(label='此操作'){
  modal('登录后操作','<p>'+esc(label)+'需要登录后操作，公开内容仍可继续浏览。</p>'+row(btn('close','继续浏览','secondary')+btn('guest-login','登录银河Mall','purple'),'wraprow'))
@@ -842,6 +842,7 @@ async function openGuestShare(route){
   if(route.view==='news'){page='news';tab=0;render();return}
   if(route.view==='ad'){page='ad';tab=0;render();return}
   if(route.view==='screen'){page='screen';tab=0;render();return}
+  if(route.view==='agent'){page='agent';tab=0;render();return}
   page='market';tab=0;render();return
  }
  const data=await api('public/'+route.type+'/'+route.id)
@@ -921,7 +922,7 @@ async function act(str,source){
   return
  }
  if(guestMode&&a==='bio'){const u=U(x);if(u?.shop){location.hash='#live/shop/'+u.id;return}loginRequired('个人资料');return}
- if(guestMode&&['profile','bank','my','agent','quests','publish','decor','editprofile','open-rent-selector','rent','support','pay','feedback','pitch','lead','accept','decline','adopt','invite','progress','verify','stop','bookslot','placead','cinemaSave','cinema-withdraw','cinema-promote','cinema-cancel','library','draftbox','pitchbox','feedback-open','showcase'].includes(a)){loginRequired(({profile:'居民证',bank:'账本',my:'个人店铺',agent:'银河助手',quests:'新手任务',publish:'上架项目',decor:'店铺装修',editprofile:'编辑资料',support:'支持项目',feedback:'提交反馈',pitch:'提交推广语',lead:'推荐应用机会',bookslot:'选择广告版位'}[a]||'此操作'));return}
+ if(guestMode&&['profile','bank','my','quests','publish','decor','editprofile','open-rent-selector','rent','support','pay','feedback','pitch','lead','accept','decline','adopt','invite','progress','verify','stop','bookslot','placead','grant-issue','cinemaSave','cinema-withdraw','cinema-promote','cinema-cancel','library','draftbox','pitchbox','feedback-open','showcase'].includes(a)){loginRequired(({profile:'居民证',bank:'账本',my:'个人店铺',quests:'新手任务',publish:'上架项目',decor:'店铺装修',editprofile:'编辑资料',support:'支持项目',feedback:'提交反馈',pitch:'提交推广语',lead:'推荐应用机会',bookslot:'选择广告版位','grant-issue':'签发工作流凭证'}[a]||'此操作'));return}
  if(page==='login')return
  if(a==='share-copy'){
   const url=location.origin+'/#live/'+j+'/'+k
@@ -1326,7 +1327,7 @@ document.addEventListener('change',async e=>{
  }
 })
 setInterval(async()=>{
- if(locked||document.hidden||moving||box.open||!['home','market','shop','news','bank','screen'].includes(page)||document.activeElement.matches('input,select,textarea,button'))return
+ if(guestMode||locked||document.hidden||moving||box.open||!['home','market','shop','news','bank','screen'].includes(page)||document.activeElement.matches('input,select,textarea,button'))return
  const v=db?.rev
  try{
   const d=await api('state')
@@ -1340,7 +1341,7 @@ setInterval(()=>{
 },1000)
 setInterval(()=>{if(page==='news'&&!pitchPaused&&!document.hidden&&!$('#pitch-quote')?.contains(document.activeElement))nextPitch()},8500)
 setInterval(async()=>{
- if(page!=='cinema'||locked||document.hidden||box.open)return
+ if(guestMode||page!=='cinema'||locked||document.hidden||box.open)return
  try{const d=await api('state');if(page==='cinema'&&!locked&&!d.reset&&d.rev!==db.rev){load(d);cinemaUI.refreshData()}}catch{}
 },15000)
 boot().catch(bootError)

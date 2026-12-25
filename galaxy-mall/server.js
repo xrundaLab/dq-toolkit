@@ -78,7 +78,7 @@ function publicMarket(d){
  const publicReputation=projects.map(p=>({id:p.id,score:new Set((d.projects.find(x=>x.id===p.id)?.reviews||[]).filter(r=>!r.machine).map(r=>r.by)).size})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score)
  const publicOrders=d.orders.filter(o=>[1,2,3].includes(o.type)&&orderState(o,Date.now())==='active').map(o=>({id:o.id,p:o.p,type:o.type,start:o.start,end:o.end,creative:o.creative,target:o.target,copy:o.copy}))
  const news={newest:projects.slice(-6).reverse().map(p=>p.id),pitches:publicPitches,wealth:[],ambassadors:[],reputation:publicReputation,opportunities:[],ads:publicOrders.filter(o=>o.type===3)}
- return {type:'market',shops,projects,cinema:publishedCinema,orders:publicOrders,news,rules,ruleVersion,projectFilters,promotions:{placements}}
+ return {type:'market',shops,projects,cinema:publishedCinema,orders:publicOrders,news,rules,ruleVersion,projectFilters,permissions:{tree:permissionCatalog.tree},promotions:{placements}}
 }
 function publicMediaAllowed(d,id){
  const item=one('select * from media where id=?',id);if(!item)return false
