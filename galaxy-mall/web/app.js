@@ -55,6 +55,7 @@ function livePath(hash){
  return ['home',0,0]
 }
 window.addEventListener('popstate',e=>{
+ if(page==='login'){leaveLogin();return}
  if(guestMode){boot().catch(bootError);return}
  if(page!=='login'&&!openPath(e.state)){
   restoring=true;const hash=location.hash;go(...livePath(hash));restoring=false
@@ -633,13 +634,29 @@ function restoreLoginScroll(value){
  timer=setTimeout(stop,4000)
 }
 function loginPage(reset=false){
- if(page!=='login'&&db)saveLoginReturn()
+ if(page!=='login'&&db){saveLoginReturn();try{history.pushState({...state(),page:'login'},'',location.href)}catch{}}
  guestMode=false;guestPayload=null;page='login';db=null;me={id:0};box.close();document.body.classList.remove('exploring')
  app.innerHTML='<main class="entry"><section class="ticket"><h1>'+pix(7,48)+'银河Mall</h1>'+
  hint(reset?'第一次入街，先设置自己的密码。':'银河商业街　·　团队成员入口')+
  (reset?passwordForm(true)+btn('logout','返回登录','link'):form('login',field('邮箱','email','','团队分配的邮箱','type=email autocomplete=username required')+
  field('密码','password','','首次登录请使用完整邮箱','type=password autocomplete=current-password required')+
  submit('进入商业街　→','gold')))+'</section></main>'
+}
+let leavingLogin=false
+async function leaveLogin(){
+ if(leavingLogin)return
+ leavingLogin=true
+ try{
+  try{await boot()}
+  catch(error){
+   if(shareRoute(location.hash)||publicMarketRoute(location.hash))return bootError(error)
+   try{history.replaceState(null,'','#live/home/0/0')}catch{location.hash='#live/home/0/0'}
+   await boot();return
+  }
+  const back=takeLoginReturn(location.hash)
+  if(back)restoreLoginScroll(back)
+ }catch(error){bootError(error)}
+ finally{leavingLogin=false}
 }
 const passwordForm=first=>form('password',(first?'':field('原密码','old','','','type=password required autocomplete=current-password'))+
  field('新密码','password','','至少 10 位','type=password autocomplete=new-password minlength=10 required')+
