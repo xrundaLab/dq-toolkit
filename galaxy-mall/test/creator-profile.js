@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {game,start,newUser,migrateCreator,publicCreator,monday,week} from '../game.js'
+import {game,start,newUser,migrateCreator,publicCreator,monday,week,link} from '../game.js'
 import {permissionCatalog} from '../permissions.js'
 
 // Issue #37：创作者资料持久化。世界数据保存在 world.json 的 people[]，默认不公开。
@@ -104,17 +104,31 @@ test('D1：新增链接默认不公开（前端 creator-add 推入 public:false�
  assert.equal(d.people.find(u=>u.id===1).links[0].public,false,'服务端缺省 public 必须为 false')
 })
 
-// PR #39 第二轮验收：主页 URL 长度上限统一为 500（规格 + 前端 maxlength=500）
-test('主页 URL 长度：500 字符接受、501 字符拒绝（与前端一致）',()=>{
+// PR #39 第二轮验收 + PR39-R3-D1：主页 URL 原始输入上限 500；规范化幂等，回填再保存不失败
+test('主页 URL：500 字符无尾斜杠首次保存成功，回填原样再提交仍成功且结果一致；501 新输入拒绝且不落库',()=>{
  const d=world()
- const base='https://example.com/'
- const ok=base+'a'.repeat(500-base.length), bad=base+'b'.repeat(501-base.length)
- assert.equal(ok.length,500);assert.equal(bad.length,501)
- assert.doesNotThrow(()=>creator(d,1,{public:true,bio:'',links:[{name:'ok',url:ok,public:true}]}))
- assert.equal(d.people.find(u=>u.id===1).links[0].url.length>0,true)
+ const raw='https://example.com'+'c'.repeat(500-'https://example.com'.length)
+ assert.equal(raw.length,500)
+ // 1) 首次保存（新输入，无 stored 标记）
+ assert.doesNotThrow(()=>creator(d,1,{public:true,bio:'',links:[{name:'site',url:raw,public:true}]}))
+ // 2) 读取库中规范化结果（可能因补尾斜杠变为 501 字符）
+ const stored=d.people.find(u=>u.id===1).links[0].url
+ assert.equal(stored,link(raw));assert.ok(stored.length===500||stored.length===501)
+ // 3) 回填值原样再次提交（客户端对未改动链接带 stored:true）
+ assert.doesNotThrow(()=>creator(d,1,{public:true,bio:'',links:[{name:'site',url:stored,public:true,stored:true}]}))
+ // 4) 再次读取与首次保存一致
+ assert.equal(d.people.find(u=>u.id===1).links[0].url,stored)
+ // 5) 501 字符的新输入仍然拒绝（无 stored 标记）
+ const bad='https://example.com/'+'b'.repeat(501-'https://example.com/'.length);assert.equal(bad.length,501)
  assert.throws(()=>creator(d,2,{public:true,bio:'',links:[{name:'bad',url:bad,public:true}]}),/最长 500 字符/)
- assert.equal(d.people.find(u=>u.id===2).links.length,0,'被拒绝的写入不得落库')
- // 规范化后可能追加尾部斜杠；以原始输入长度为准，不以规范化结果判定
- const noSlash='https://example.com'+'c'.repeat(500-'https://example.com'.length)
- assert.equal(noSlash.length,500);assert.doesNotThrow(()=>creator(d,2,{public:true,bio:'',links:[{name:'x',url:noSlash,public:true}]}))
+ // 6) 被拒绝的写入不产生数据变化
+ const u2=d.people.find(u=>u.id===2);assert.equal(u2.bio,'');assert.deepEqual(u2.links,[])
+ // 7) stored 路径仍受协议校验，且只接受 link() 的幂等结果（非规范的长值被拒绝）
+ assert.throws(()=>creator(d,2,{public:true,bio:'',links:[{name:'js',url:'javascript:alert(1)',public:true,stored:true}]}),/网页链接/)
+ const nonNormalized='HTTPS://EXAMPLE.COM/'+'x'.repeat(480)   // link() 会把它改成小写 host，故不是幂等结果
+ assert.throws(()=>creator(d,2,{public:true,bio:'',links:[{name:'nn',url:nonNormalized,public:true,stored:true}]}),/已保存的规范值/)
+ // 8) 改动过的回填链接（stored 缺失）按新输入处理：≤500 才接受
+ assert.doesNotThrow(()=>creator(d,2,{public:true,bio:'',links:[{name:'edited',url:'https://edited.example.com/path'}]}))
+ // 9) 服务端缺省 public 仍为 false
+ assert.equal(d.people.find(u=>u.id===2).links[0].public,false)
 })

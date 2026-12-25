@@ -679,6 +679,7 @@ function profile(u,guest=false,editing=false){
  // Structure edits stay in a working copy until Save.
  if(!editing)creatorEditing=null
  const d=editing?(creatorEditing??=structuredClone(saved)):saved
+ if(editing)for(const l of d.links)l.storedUrl=l.storedUrl??l.url??''
  const bioVisible=own||d.public,links=(own?d.links:d.public?d.links.filter(v=>v.public):[])
  const safeUrl=value=>/^https?:\/\//i.test(value||'')
  const scene='<div class="rc-town" aria-hidden="true"></div>'
@@ -710,7 +711,7 @@ function readCreatorEditor(){
  const d=creatorEditing;if(!d)return
  d.bio=$('[data-creator-bio]')?.value.slice(0,120)||''
  d.public=!!$('[data-creator-public]')?.checked
- d.links=d.links.map((v,i)=>({name:$('[name="creatorName'+i+'"]')?.value.trim()||'',url:$('[name="creatorUrl'+i+'"]')?.value.trim()||'',public:!!$('[name="creatorLinkPublic'+i+'"]')?.checked}))
+ d.links=d.links.map((v,i)=>{const url=$('[name="creatorUrl'+i+'"]')?.value.trim()||'';return {name:$('[name="creatorName'+i+'"]')?.value.trim()||'',url,public:!!$('[name="creatorLinkPublic'+i+'"]')?.checked,stored:v.storedUrl!==''&&url===v.storedUrl}})
 }
 function admin(){
  modal('团队成员管理',form('users',area('批量导入邮箱和昵称','csv','','每行一位，例如 user@example.org,新店长','required')+'<label>或选择 CSV 文件<input id="userscsv" type="file" accept=".csv,text/csv"></label>'+hint('已存在的邮箱不会重置密码。请提醒新成员用完整小写邮箱首次登录并改密。')+submit('创建新账号'))+'<hr>'+
@@ -1072,7 +1073,7 @@ async function act(str,source){
  case 'creator-save':{
   readCreatorEditor();const invalid=creatorEditing.links.find(v=>v.url&&!/^https?:\/\//i.test(v.url))
   if(invalid){toast('主页 URL 请以 http:// 或 https:// 开头');return}
-  const payload={op:'creatorProfile',bio:creatorEditing.bio,public:creatorEditing.public,links:creatorEditing.links.map(l=>({name:l.name,url:l.url,public:l.public}))}
+  const payload={op:'creatorProfile',bio:creatorEditing.bio,public:creatorEditing.public,links:creatorEditing.links.map(l=>({name:l.name,url:l.url,public:l.public,...(l.stored?{stored:true}:{})}))}
   await transact(payload,r=>{creatorDrafts[me.id]=fromServerCreator(r.creator);profile(me)},'创作者资料已保存');break
  }
  case 'creator-add':readCreatorEditor();if(creatorEditing.links.length<5)creatorEditing.links.push({name:'',url:'',public:false});profile(me,false,true);break

@@ -19,9 +19,20 @@ export function link(s){
 export const start=()=>({people:[],projects:[],orders:[],invest:[],pending:[],fund:1000000,rev:0,issued:Date.now()})
 export const newUser=(id,name,w)=>({id,name,face:id%9,shop:null,wear:[],owns:[],cash:0,coins:0,refunds:[],xp:0,week:w-1,tasks:{},bio:'',creatorPublic:false,links:[],creatorUpdatedAt:0})
 // Issue #37：创作者资料默认值与惰性回填。旧库 people[] 没有这些字段，加载时补齐；仅首次补齐会改变 world。
-// Issue #37 规格：主页 URL 最长 500 字符（与前端 maxlength=500 一致）。先按原始输入校验长度，再做协议校验。
-export const creatorUrl=s=>{if(!s)return '';check(String(s).length<=500,'主页 URL 最长 500 字符');return link(s)}
-export const creatorLinkDefaults=l=>({name:str(l?.name??'',40,false),url:l?.url?creatorUrl(l.url):'',public:l?.public===true})
+// Issue #37 规格：主页 URL 原始输入最长 500 字符（与前端 maxlength=500 一致）。
+// 两个数据契约要分清：
+//  - 新输入：按原始长度校验 ≤500，再经 link() 规范化（可能补尾斜杠，使结果达 501 字符）。
+//  - 已规范化值（首次保存后从库里回填、再次提交）：必须是 link() 对自身的幂等结果，才算合法，直接放行。
+// 这样规范化过程幂等，首次保存后再次编辑/保存不会失败；新输入也不可能借此绕过 500 的限制。
+export const creatorUrl=(s,stored=false)=>{
+ if(!s)return ''
+ const raw=String(s)
+ // 回填值（首次保存后从库里读出、未经改动的 URL）：只要求是 link() 的幂等结果，不受 500 原始长度限制。
+ if(stored){const normalized=link(raw);check(normalized===raw,'主页 URL 不是已保存的规范值');return normalized}
+ check(raw.length<=500,'主页 URL 最长 500 字符')
+ return link(raw)
+}
+export const creatorLinkDefaults=l=>({name:str(l?.name??'',40,false),url:l?.url?creatorUrl(l.url,l?.stored===true):'',public:l?.public===true})
 export function migrateCreator(d){
  let changed=false
  for(const u of d.people){
