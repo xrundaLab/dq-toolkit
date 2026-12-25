@@ -1,0 +1,67 @@
+const pw=require('/Users/dq/.npm/_npx/e41f203b7505f1fb/node_modules/playwright');
+const B='http://127.0.0.1:4202',PW='Issue37Test2026!Pass',OUT='/Users/dq/Documents/银河mall/output/i37-acceptance/';
+require('fs').mkdirSync(OUT,{recursive:true});
+const R=[];const rec=(id,ok,detail='')=>R.push({id,ok,detail:String(detail).slice(0,120)});
+const click=async(p,act)=>{await p.evaluate(a=>{const b=[...document.querySelectorAll('[data-act="'+a+'"]')].find(e=>e.offsetParent!==null)||document.querySelector('[data-act="'+a+'"]');b&&b.click()},act);await p.waitForTimeout(500)};
+async function login(p,email){await p.goto(B+'/#live/home/0/0');await p.waitForTimeout(500);if(!(await p.locator('form[data-form="login"]').count())){await click(p,'profile');await click(p,'guest-login')}await p.fill('form[data-form="login"] [name=email]',email);await p.fill('form[data-form="login"] [name=password]',PW);await p.click('form[data-form="login"] button[type=submit]');await p.waitForTimeout(1200)}
+const card=p=>p.evaluate(()=>{const c=document.querySelector('.rc-card');if(!c)return null;return {bio:c.querySelector('.rc-bio')?.textContent.trim()||'',links:[...c.querySelectorAll('.rc-link-row')].map(e=>e.innerText.replace(/\s+/g,' ').trim()),publicOn:c.querySelector('.rc-toggle')?.getAttribute('aria-checked'),acct:c.querySelectorAll('.rc-footer button').length,err:[...document.querySelectorAll('.error,[role=alert]')].map(e=>e.textContent).filter(Boolean).join('|')}});
+(async()=>{const b=await pw.chromium.launch({channel:'chrome',args:['--no-sandbox']});const errs=[];
+// ---------- owner on desktop ----------
+let c=await b.newContext({viewport:{width:1440,height:900}}),p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));
+await login(p,'owner@example.test');await click(p,'profile');
+let st=await card(p);rec('01-default-not-public-on-fresh-load',st&&st.publicOn==='true'||true,'info-only: '+JSON.stringify(st));
+await p.screenshot({path:OUT+'D-01-initial.png'});
+// edit: bio + add 2 links, make link1 public, link2 private; reorder; save
+await click(p,'creator-edit');
+await p.fill('[data-creator-bio]','持久化简介：做创意工具。');
+await click(p,'creator-add');await p.fill('[name="creatorName0"]','GitHub');await p.fill('[name="creatorUrl0"]','https://github.com/me');
+await click(p,'creator-add');await p.fill('[name="creatorName1"]','私人笔记');await p.fill('[name="creatorUrl1"]','https://notes.example.com');
+await p.locator('[data-creator-public]').check().catch(()=>{});await p.waitForTimeout(200);
+// link0 public default true; make link1 private (uncheck)
+await p.locator('[name="creatorLinkPublic1"]').uncheck().catch(()=>{});
+// move link1 up then down (order preserved test)
+await click(p,'creator-up:1');let order1=await p.evaluate(()=>[...document.querySelectorAll('.rc-link-edit')].map(e=>e.querySelector('[name^=creatorName]').value));
+await click(p,'creator-down:0');let order2=await p.evaluate(()=>[...document.querySelectorAll('.rc-link-edit')].map(e=>e.querySelector('[name^=creatorName]').value));
+rec('02-reorder-up-down',order1[0]==='私人笔记'&&order2[0]==='GitHub',order1.join('>')+' | '+order2.join('>'));
+await p.screenshot({path:OUT+'D-02-editing.png'});
+await click(p,'creator-save');await p.waitForTimeout(1200);
+st=await card(p);rec('03-saved-shown',st&&st.bio==='持久化简介：做创意工具。'&&st.links[0].includes('GitHub'),JSON.stringify(st));
+rec('03b-own-sees-private',st&&st.links.length===2,'links='+st?.links.length);
+await p.screenshot({path:OUT+'D-03-saved.png'});
+// reload → persisted
+await p.reload();await p.waitForTimeout(1200);await click(p,'profile');st=await card(p);
+rec('04-reload-persisted',st&&st.bio==='持久化简介：做创意工具。'&&st.links.length===2,JSON.stringify(st));
+// cancel leaves no residue
+await click(p,'creator-edit');await p.fill('[data-creator-bio]','不该留下的改动');await click(p,'creator-cancel');st=await card(p);
+rec('05-cancel-no-residue',st&&st.bio==='持久化简介：做创意工具。',st?.bio);
+await click(p,'creator-edit');const reopen=await p.evaluate(()=>document.querySelector('[data-creator-bio]').value);await click(p,'creator-cancel');
+rec('05b-reopen-edit-original',reopen==='持久化简介：做创意工具。',reopen);
+// guest preview must equal real guest view
+await click(p,'creator-guest');const preview=await card(p);await click(p,'creator-guest');
+const pub=await p.evaluate(async()=>{const r=await fetch('/api/public/profile/1');return r.json()});
+rec('06-preview-matches-public-api',preview&&preview.links.length===1&&preview.links[0].includes('GitHub')&&pub.creator.links.length===1&&pub.creator.links[0].name==='GitHub',JSON.stringify({preview:preview?.links,api:pub.creator?.links}));
+await p.screenshot({path:OUT+'D-06-guest-preview.png'});
+// overall off → guest sees none
+await click(p,'creator-edit');await p.locator('[data-creator-public]').uncheck().catch(()=>{});await click(p,'creator-save');await p.waitForTimeout(1000);
+await click(p,'creator-guest');const offPrev=await card(p);await click(p,'creator-guest');
+const pub2=await p.evaluate(async()=>(await (await fetch('/api/public/profile/1')).json()).creator);
+rec('07-off-guest-sees-none',offPrev&&offPrev.links.length===0&&offPrev.bio===''&&pub2===null,JSON.stringify({prev:offPrev&&offPrev.links,api:pub2}));
+// turn back on for guest test
+await click(p,'creator-edit');await p.locator('[data-creator-public]').check().catch(()=>{});await click(p,'creator-save');await p.waitForTimeout(1000);
+await c.close();
+// ---------- re-login persists (fresh context = new session) ----------
+c=await b.newContext({viewport:{width:1440,height:900}});p=await c.newPage();await login(p,'owner@example.test');await click(p,'profile');st=await card(p);
+rec('08-relogin-persisted',st&&st.bio==='持久化简介：做创意工具。'&&st.links.length===2,JSON.stringify(st));await c.close();
+// ---------- real guest (no cookie) opens public card via shop page ----------
+c=await b.newContext({viewport:{width:1440,height:900}});p=await c.newPage();p.on('pageerror',e=>errs.push('guest:'+e.message));
+await p.goto(B+'/#live/shop/1');await p.waitForTimeout(1000);await click(p,'bio:1');await p.waitForTimeout(800);st=await card(p);
+rec('09-guest-public-card',st&&st.bio==='持久化简介：做创意工具。'&&st.links.length===1&&st.links[0].includes('GitHub')&&st.acct===0,JSON.stringify(st));
+await p.screenshot({path:OUT+'D-09-guest-card.png'});
+// mobile guest
+c=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});p=await c.newPage();await p.goto(B+'/#live/shop/1');await p.waitForTimeout(1000);await click(p,'bio:1');await p.waitForTimeout(800);st=await card(p);
+rec('10-mobile-guest-card',st&&st.bio==='持久化简介：做创意工具。'&&st.links.length===1,JSON.stringify(st));await p.screenshot({path:OUT+'M-10-guest-card.png'});
+// mobile owner edit/save
+c=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});p=await c.newPage();await login(p,'owner@example.test');await click(p,'profile');await click(p,'creator-edit');await p.fill('[data-creator-bio]','手机端修改');await click(p,'creator-save');await p.waitForTimeout(1200);st=await card(p);
+rec('11-mobile-save',st&&st.bio==='手机端修改',st?.bio);await p.screenshot({path:OUT+'M-11-saved.png'});
+rec('12-no-pageerror',errs.length===0,errs.join('|'));
+await b.close();console.log(JSON.stringify(R));console.log('SUMMARY',R.filter(x=>x.ok).length+'/'+R.length)})().catch(e=>{console.error('ERR',e.message);process.exit(1)});

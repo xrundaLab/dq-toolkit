@@ -1,0 +1,48 @@
+const B='http://127.0.0.1:4202',O=B,PW='Issue37Test2026!Pass';
+const j=async(r)=>({status:r.status,json:await r.json().catch(()=>null),cookie:r.headers.get('set-cookie')?.split(';')[0]});
+const post=(path,body,cookie,extra={})=>fetch(B+'/'+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:O,...(cookie?{Cookie:cookie}:{}),...extra},body:JSON.stringify(body)}).then(j);
+const get=(path,cookie,extra={})=>fetch(B+'/'+path,{headers:{...(cookie?{Cookie:cookie}:{}),...extra}}).then(j);
+const results=[];const rec=(id,ok,detail)=>results.push({id,ok,detail});
+// admin login (+ first-login password), resident2 create + login
+let r=await post('api/login',{email:'owner@example.test',password:'owner@example.test'});let adminCookie=r.cookie;
+if(r.json?.reset){r=await post('api/password',{password:PW,again:PW},adminCookie);adminCookie=r.cookie||adminCookie}
+r=await post('api/users',{csv:'resident2@example.test,居民二'},adminCookie);rec('setup-create-resident2',r.status===200,r.json);
+r=await post('api/login',{email:'resident2@example.test',password:'resident2@example.test'});let c2=r.cookie;
+if(r.json?.reset){r=await post('api/password',{password:PW,again:PW},c2);c2=r.cookie||c2}
+// A. default: not public, empty
+r=await get('api/state',adminCookie);rec('A-default-not-public',r.json.self.creator.public===false&&r.json.self.creator.links.length===0,r.json.self.creator);
+// B. write with validation errors
+const key=()=>crypto.randomUUID();
+r=await post('api/action',{op:'creatorProfile',public:true,bio:'',links:[{name:'a',url:'javascript:alert(1)',public:true}],key:key()},adminCookie);rec('B-reject-bad-url',r.status>=400,r.json?.error);
+r=await post('api/action',{op:'creatorProfile',public:true,bio:'',links:Array.from({length:6},(_,i)=>({name:'l'+i,url:'https://x'+i+'.dev',public:true})),key:key()},adminCookie);rec('B-reject-6-links',r.status>=400,r.json?.error);
+r=await post('api/action',{op:'creatorProfile',public:'yes',bio:'',links:[],key:key()},adminCookie);rec('B-reject-bad-public',r.status>=400,r.json?.error);
+r=await post('api/action',{op:'creatorProfile',public:true,bio:'x'.repeat(121),links:[],key:key()},adminCookie);rec('B-reject-bio-121',r.status>=400,r.json?.error);
+// C. valid write: order preserved, per-link public, updatedAt set
+r=await post('api/action',{op:'creatorProfile',public:true,bio:'  做创意工具  ',links:[{name:'GitHub',url:'https://github.com/me',public:true},{name:'私人笔记',url:'https://notes.example.com',public:false},{name:'作品集',url:'http://portfolio.example.com',public:true}],key:key()},adminCookie);
+rec('C-write-ok',r.status===200&&r.json.creator.links.length===3&&r.json.creator.links[1].name==='私人笔记'&&r.json.creator.updatedAt>0,r.json);
+// D. self view sees all incl private; public endpoint sees only public links; market shops has no creator leak
+r=await get('api/state',adminCookie);rec('D-self-sees-private',r.json.self.creator.links.some(l=>!l.public),r.json.self.creator.links.map(l=>l.name+':'+l.public));
+r=await get('api/public/profile/1');rec('D-public-whitelist',r.status===200&&r.json.creator&&r.json.creator.links.length===2&&!('public' in r.json.creator.links[0])&&r.json.creator.bio==='做创意工具'&&!('email' in r.json)&&!('cash' in r.json),r.json);
+r=await get('api/public/market');rec('D-market-no-leak',!JSON.stringify(r.json).includes('做创意工具')&&!JSON.stringify(r.json.shops).includes('creator'),r.json.shops.map(s=>Object.keys(s)));
+// E. other resident: public read ok, write must not touch admin (can only write self)
+r=await get('api/state',c2);const adminPub=r.json.people.find(u=>u.id===1).creator;rec('E-other-sees-public-only',adminPub&&adminPub.links.length===2,adminPub);
+r=await post('api/action',{op:'creatorProfile',public:true,bio:'试图改别人',links:[],uid:1,id:1,p:1,key:key()},c2);rec('E-other-write-only-self',r.status===200,r.json?.creator);
+r=await get('api/state',adminCookie);rec('E-admin-untouched',r.json.self.creator.bio==='做创意工具',r.json.self.creator.bio);
+r=await get('api/state',c2);rec('E-other-wrote-self',r.json.self.creator.bio==='试图改别人',r.json.self.creator.bio);
+// F. overall off → public endpoint returns null, other residents see null
+r=await post('api/action',{op:'creatorProfile',public:false,bio:'隐藏',links:[{name:'x',url:'https://x.dev',public:true}],key:key()},adminCookie);
+r=await get('api/public/profile/1');rec('F-off-public-null',r.json.creator===null&&!JSON.stringify(r.json).includes('隐藏'),r.json);
+r=await get('api/state',c2);rec('F-off-other-null',r.json.people.find(u=>u.id===1).creator===null,null);
+r=await get('api/public/profile/999');rec('F-unknown-404',r.status===404,r.json?.error);
+// G. guest write blocked
+r=await post('api/action',{op:'creatorProfile',public:true,bio:'g',links:[],key:key()});rec('G-guest-write-401',r.status===401,r.json?.error);
+// H. Agent: grant with profile.read only → read ok, write 403; grant with profile.edit → write self ok
+r=await post('api/grant',{scopes:[{module:'profile',actions:['read'],range:'own',ids:[]}],expiresInMs:3600000},adminCookie);const ro=r.json.token;
+r=await post('api/action',{op:'creatorProfile',public:true,bio:'agent',links:[],key:key()},null,{Authorization:'Bearer '+ro});rec('H-agent-read-only-write-403',r.status===403,r.json?.error);
+r=await post('api/grant',{scopes:[{module:'profile',actions:['edit'],range:'own',ids:[]}],expiresInMs:3600000},adminCookie);const rw=r.json.token;
+r=await post('api/action',{op:'creatorProfile',public:true,bio:'agent 写入',links:[{name:'A',url:'https://a.dev',public:true}],key:key()},null,{Authorization:'Bearer '+rw});rec('H-agent-edit-writes-self',r.status===200&&r.json.creator.bio==='agent 写入',r.json?.creator);
+// I. idempotency: same key same params → same response; same key different params → 409
+const k=key(),payload={op:'creatorProfile',public:true,bio:'幂等',links:[],key:k};
+const r1=await post('api/action',payload,adminCookie),r2=await post('api/action',payload,adminCookie);rec('I-idempotent-same',r1.status===200&&r2.status===200&&r1.json.creator.bio===r2.json.creator.bio,[r1.status,r2.status]);
+const r3=await post('api/action',{...payload,bio:'改了'},adminCookie);rec('I-idempotent-conflict-409',r3.status===409,r3.json?.error);
+console.log(JSON.stringify(results,null,1));console.log('SUMMARY',results.filter(x=>x.ok).length+'/'+results.length);
