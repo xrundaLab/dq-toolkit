@@ -834,6 +834,7 @@ function publicMarketPage(data){
  return '<main class="share-public public-market wrap"><section class="public-market-intro"><div><small>银河Mall · 公开街区</small><h1>逛逛商业街</h1><p>地图、已开店铺和已发布项目均可直接浏览。</p></div></section><section class="public-market-map" aria-label="银河商业街地图"><div class="sceneryMap" aria-hidden="true"></div>'+pins+'<span class="public-map-caption">点选地图上的店铺，查看公开店铺与项目</span></section><section class="public-market-section"><h2>已发布项目</h2>'+(projects?'<div class="share-shop-projects">'+projects+'</div>':'<p class="hint">当前没有公开项目。</p>')+'</section>'+(cinema?'<section class="public-market-section"><h2>银河影院公开内容</h2><div class="public-cinema-list">'+cinema+'</div></section>':'')+'</main>'
 }
 async function openGuestShare(route){
+ box.close()
  if(route.type==='market'){
   const data=await api('public/market');guestMode=true;guestPayload=data;guestWorld(data);pid=0
   if(route.view==='map'){page='home';app.innerHTML=world();startMap();document.title='银河商业街 · 银河Mall';return}
