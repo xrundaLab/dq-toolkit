@@ -24,15 +24,17 @@ export const newUser=(id,name,w)=>({id,name,face:id%9,shop:null,wear:[],owns:[],
 //  - 新输入：按原始长度校验 ≤500，再经 link() 规范化（可能补尾斜杠，使结果达 501 字符）。
 //  - 已规范化值（首次保存后从库里回填、再次提交）：必须是 link() 对自身的幂等结果，才算合法，直接放行。
 // 这样规范化过程幂等，首次保存后再次编辑/保存不会失败；新输入也不可能借此绕过 500 的限制。
-export const creatorUrl=(s,stored=false)=>{
+// 主页 URL 原始输入上限 500（Issue #37 规格 / 前端 maxlength=500）。
+// 历史规范值例外：首次保存的 500 字符无尾斜杠 URL 经 link() 补 '/' 后以 501 字符存库，回填后再次提交必须仍可保存。
+// 是否属于历史规范值**只能由服务端依据当前用户自己的持久化 me.links 判定**（提交 URL 与本人原有链接完全相等）；
+// 客户端传入的任何标记一律不信任，否则可伪造绕过长度限制（PR39-R4-S1）。
+export const creatorUrl=(s,ownedUrls=[])=>{
  if(!s)return ''
  const raw=String(s)
- // 回填值（首次保存后从库里读出、未经改动的 URL）：只要求是 link() 的幂等结果，不受 500 原始长度限制。
- if(stored){const normalized=link(raw);check(normalized===raw,'主页 URL 不是已保存的规范值');return normalized}
+ if(ownedUrls.includes(raw)){const normalized=link(raw);check(normalized===raw,'主页 URL 不是已保存的规范值');return normalized}
  check(raw.length<=500,'主页 URL 最长 500 字符')
  return link(raw)
 }
-export const creatorLinkDefaults=l=>({name:str(l?.name??'',40,false),url:l?.url?creatorUrl(l.url,l?.stored===true):'',public:l?.public===true})
 export function migrateCreator(d){
  let changed=false
  for(const u of d.people){
@@ -223,7 +225,9 @@ export function game(d,uid,now,log,agent=false,findMedia=()=>null){
    const bio=str(a.bio??'',120,false)
    const links=Array.isArray(a.links)?a.links:[]
    check(links.length<=5,'外部主页最多 5 条')
-   const next=links.map(creatorLinkDefaults)
+   // 写入前快照本人原有 URL（仅本人持久化数据，用于识别未修改的历史规范值）
+   const ownedUrls=me.links.map(l=>l.url)
+   const next=links.map(l=>({name:str(l?.name??'',40,false),url:l?.url?creatorUrl(l.url,ownedUrls):'',public:l?.public===true}))
    check(next.every(l=>!l.url||l.name),'请填写主页名称')
    me.bio=bio;me.creatorPublic=a.public===true;me.links=next;me.creatorUpdatedAt=now
    return {profile:uid,creator:{bio:me.bio,public:me.creatorPublic,links:me.links,updatedAt:me.creatorUpdatedAt}}
