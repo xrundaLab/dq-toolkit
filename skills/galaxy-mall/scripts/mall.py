@@ -106,6 +106,27 @@ def api(path, data=None, binary=None):
         raise ValueError("银河Mall 请求失败（HTTP "+str(exc.code)+"). "+detail) from None
 
 
+def public_api(path):
+    root = os.environ.get("GALAXY_URL","").rstrip("/")
+    if not root:
+        raise ValueError("请设置 GALAXY_URL；公开内容只读查询不需要登录凭证")
+    url = parse.urlsplit(root)
+    if not url.hostname or url.username or url.password or url.path or url.query or url.fragment or not (
+        url.scheme == "https" or url.scheme == "http" and url.hostname in ("127.0.0.1","localhost")
+    ):
+        raise ValueError("GALAXY_URL 应为助手页显示的根地址")
+    req = request.Request(root+"/api/"+path, headers={"Accept":"application/json"})
+    try:
+        with request.build_opener(NoRedirect()).open(req,timeout=15) as res:
+            return json.load(res)
+    except error.HTTPError as exc:
+        try:
+            detail=json.load(exc).get("error","")
+        except Exception:
+            detail=""
+        raise ValueError("公开内容查询失败（HTTP "+str(exc.code)+"). "+detail) from None
+
+
 def package(doc):
     def string(key):
         v = doc.get(key)
@@ -207,6 +228,9 @@ def main():
     ledger = sub.add_parser("ledger")
     ledger.add_argument("--before", type=int)
     sub.add_parser("rules")
+    public = sub.add_parser("public-read", help="匿名只读查询明确公开的已发布影院、项目或店铺")
+    public.add_argument("type", choices=["cinema","project","shop"])
+    public.add_argument("id")
     sub.add_parser("media-list")
     sub.add_parser("ads")
     sub.add_parser("news")
@@ -279,6 +303,12 @@ def main():
             cmd.add_argument("text")
             cmd.add_argument("--machine",action="store_true")
     a = parser.parse_args()
+    if a.op == "public-read":
+        if a.type == "cinema" and not re.fullmatch(r"[a-f0-9-]{36}",a.id):
+            raise ValueError("影院内容 ID 格式无效")
+        if a.type != "cinema" and not a.id.isdigit():
+            raise ValueError("项目或店铺 ID 必须为数字")
+        return show(public_api("public/"+a.type+"/"+parse.quote(a.id,safe="")))
     if a.op == "cinema-draft":
         doc = dict(op="cinemaSave", type=a.type, title=a.title, summary=a.summary,
                    project=a.project, status="draft")

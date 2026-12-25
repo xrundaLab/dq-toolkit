@@ -6,7 +6,7 @@ import {promisify} from 'node:util'
 import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import {mediaDirectory,mediaLimits,mediaType,htmlType,videoDuration,streamMedia} from './media.js'
 import {cinemaStore,cinemaNaturalSlots} from './cinema.js'
-import {showcaseLimits,showcaseUses,validateShowcase} from './showcase.js'
+import {showcaseLimits,showcaseUses,projectShowcase,validateShowcase} from './showcase.js'
 import {placements,placement,orderState} from './placements.js'
 import {game,start,newUser,week,day,check,str} from './game.js'
 import {normalizeGrant,allows,grantAction,permissionCatalog} from './permissions.js'
@@ -52,6 +52,27 @@ const mediaUses=(d,id)=>cinema.referenced(id)||!!one('select 1 from feedback_med
  d.orders.some(o=>o.creative?.id===id||o.creative?.poster===id)
 const canStream=(d,uid,item,now)=>item.uid===uid||d.projects.some(p=>showcaseUses(p,item.id))||
  d.orders.some(o=>(o.owner===uid||orderState(o,now)==='active')&&(o.creative?.id===item.id||o.creative?.poster===item.id))
+const publicProject=p=>!!p&&p.public!==false&&p.visibility!=='private'&&!['draft','unpublished','withdrawn','blocked'].includes(p.status)
+const publicProjectData=p=>({id:p.id,name:p.name,tag:p.tag,desc:p.desc,version:p.version,s:p.s,c:p.c,aud:p.aud,facet:p.facet||'',url:p.url||'',repo:p.repo||'',tools:p.tools||'',model:p.model||'',duration:p.duration||'',change:p.change||'',showcase:projectShowcase(p)})
+function publicShare(d,type,id){
+ if(type==='cinema'){
+  const c=cinema.get(id);check(c?.status==='published','公开内容不存在或当前不可访问',404)
+  const {owner,...content}=c
+  return {type,content:{...content,likes:one('select count(*) n from cinema_like where id=?',id).n,views:one('select count(*) n from cinema_view where id=?',id).n}}
+ }
+ if(type==='project'){
+  const p=d.projects.find(x=>x.id===Number(id));check(publicProject(p),'公开项目不存在或当前不可访问',404)
+  const relatedCinema=cinema.view(0,false).filter(c=>c.status==='published'&&c.project===p.id).map(c=>({id:c.id,title:c.title,type:c.type}))
+  return {type,project:publicProjectData(p),relatedCinema}
+ }
+ const u=d.people.find(x=>x.id===Number(id));check(u?.shop,'公开店铺不存在或当前不可访问',404)
+ const projects=d.projects.filter(p=>publicProject(p)&&(p.owner===u.id||p.team?.some(t=>t.id===u.id&&t.ok))).map(publicProjectData)
+ return {type,shop:{id:u.id,name:u.shop.name,tag:u.shop.tag,pos:u.shop.pos,mark:u.shop.mark},projects}
+}
+function publicMediaAllowed(d,id){
+ const item=one('select * from media where id=?',id);if(!item)return false
+ return d.projects.some(p=>publicProject(p)&&showcaseUses(p,id))||cinema.view(0,false).some(c=>c.status==='published'&&(c.cover===id||c.file===id||c.images?.includes(id)))
+}
 const stable=value=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?
  Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value
 const binding=a=>digest(encode(stable(Object.fromEntries(Object.entries(a).filter(([k])=>k!=='key')))))
@@ -266,8 +287,24 @@ async function handler(req,res){
  }
  const hash=digest(bearer?req.headers.authorization.slice(7):req.headers.cookie?.split('; ').find(k=>k.startsWith(name+'='))?.slice(name.length+1)||'')
  const t=lookup(hash)
+ const publicMatch=get&&/^\/api\/public\/(cinema|project|shop)\/([a-f0-9-]+|\d+)$/.exec(path)
+ if(publicMatch&&!bearer)return send(res,publicShare(JSON.parse(one('select json from world').json),publicMatch[1],publicMatch[2]))
+ if(get&&path.startsWith('/media/')&&!bearer&&(!t||!t.secret)){
+  const id=path.slice(7),item=/^[a-f0-9]{64}$/.test(id)?one('select * from media where id=?',id):null
+  const d=JSON.parse(one('select json from world').json)
+  if(item&&publicMediaAllowed(d,id)){
+   if(item.kind==='html')res.setHeader('Content-Security-Policy',"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
+   return streamMedia(req,res,mediaDir+'/'+id,item)
+  }
+ }
  check(t&&!!t.grantData===!!bearer,'请重新登录',401)
  const uid=t.uid,isAdmin=!bearer&&t.email===admin,g=bearer?JSON.parse(t.grantData):null
+ if(publicMatch&&bearer){
+  const d=JSON.parse(one('select json from world').json),type=publicMatch[1],id=publicMatch[2],owner=type==='cinema'?cinema.get(id)?.owner:type==='project'?d.projects.find(p=>p.id===Number(id))?.owner:type==='shop'?Number(id):null
+  const allowed=type!=='shop'&&g?.version===1&&g.scopes.some(s=>s.module===(type==='cinema'?'cinema':'projects')&&s.actions.includes('read')&&(s.range==='own'?owner===uid:s.ids.includes(type==='cinema'?id:Number(id))))
+  check(allowed,'委托未包含此公开对象的读取范围',403)
+  return send(res,publicShare(d,type,id))
+ }
  if(g?.op==='ledger'){
   check(t.email===admin&&get&&path==='/api/ledger','仅可读取运营流水',403)
   const q=new URL(req.url,origin).searchParams

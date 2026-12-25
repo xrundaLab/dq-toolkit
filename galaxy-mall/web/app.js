@@ -16,7 +16,7 @@ const stages=['可体验','制作中','灵感众筹'],cats=['效率工具','创�
 const addr=n=>streets[Math.floor(n/4)]+' '+String(n%4+1).padStart(2,'0')+' 号',local='galaxy_live_',read=k=>{try{return JSON.parse(localStorage.getItem(local+k))}catch{return null}},set=(k,v)=>{try{localStorage.setItem(local+k,JSON.stringify(v))}catch{volatile=true}}
 let volatile=false,mode='live',stamp=()=>new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}),sound=false,night=read('night')??false
 
-let db,me={id:0},page='login',pid=0,street=0,shift=0,cell=0,tab=0,cat='all',filter=-1,query='',prev='home',prevId=0,draft={},pending,projectDraft=null,projectDraftMedia=[],draftRows=[],feedbackRows=[],feedbackLoading=false,feedbackFrom='#live/home',feedbackKind='全部',draftKind='全部',pitchScope='all',feedbackFiles=[]
+let db,me={id:0},page='login',pid=0,street=0,shift=0,cell=0,tab=0,cat='all',filter=-1,query='',prev='home',prevId=0,draft={},pending,projectDraft=null,projectDraftMedia=[],draftRows=[],feedbackRows=[],feedbackLoading=false,feedbackFrom='#live/home',feedbackKind='全部',draftKind='全部',pitchScope='all',feedbackFiles=[],guestMode=false,guestPayload=null,shareOpening=false
 let projectLinkRows=[],projectLinkDraftId=''
 const P=id=>db.projects.find(p=>p.id===+id),U=id=>db.people.find(u=>u.id===+id),owner=i=>db.people.find(u=>u.shop?.pos===i),mine=(u=me)=>db.projects.filter(p=>p.owner===u.id)
 const save=()=>{let {visiting,target,hideQuest,finishRead}=me;set('prefs'+me.id,{visiting,target,hideQuest,finishRead})}
@@ -55,11 +55,13 @@ function livePath(hash){
  return ['home',0,0]
 }
 window.addEventListener('popstate',e=>{
+ if(guestMode){boot().catch(bootError);return}
  if(page!=='login'&&!openPath(e.state)){
   restoring=true;const hash=location.hash;go(...livePath(hash));restoring=false
   if(hash.startsWith('#live/ad?draft=')){syncPath(true);safe(()=>openAdDraft(hash))}
  }
 })
+window.addEventListener('hashchange',()=>{if(guestMode)boot().catch(bootError)})
 function go(k,id=0,t=0){
  if(page==='cinema'&&k!=='cinema')cinemaUI.leave()
  if(page==='home'&&moving)stopWalk();if(k==='my'){k='shop';id=me.id}if(k==='plots')k='home'
@@ -438,7 +440,7 @@ function rent(n){if(me.shop)return modal('已拥有一家店铺','<p>每人限�
 function shop(u){
  const own=u===me,q=u.shop,arr=mine(u).concat(db.projects.filter(p=>p.team.some(t=>t.id===u.id&&t.ok)))
  if(own&&!q)return '<main class="wrap my-shop-page">'+title('Store','我的店铺',btn('open-rent-selector',icon('Plus')+'开设店铺','purple'))+panel('还没有开店','<p>你仍可在这里管理与本人相关的应用机会。开店后，项目和经营入口也会汇集在此。</p>'+btn('open-rent-selector','去选择店铺','secondary'))+applicationOpportunities()+'</main>'
- return '<section class="inside '+(u.wear.includes(2)?'glow':'')+'" aria-label="店铺内景"><div class="room"></div>'+btn('home',icon('ArrowLeft',15)+'出店','exitshop')+''+[0,1,2].map((i)=>btn(i===0?'bio:'+u.id:i===1?arr.length?'project:'+arr[0].id:own?'publish':'shelf':own?'bank:0:1':'honor:'+u.id,'<span>'+(i===0?'店长 · '+esc(u.name):i===1?arr.length?'招牌 · '+esc(arr[0].name):own?'上架第一个项目':'商品货架':own?'收银机':'荣誉墙')+'</span>','door d'+i)).join('')+decorView(u.wear)+'</section><main class="wrap">'+title('Store',esc(q.name)+(own?'<span class="shopAssets">经营资产 '+coin(me.cash,18)+'</span>':''),own?btn('decor',icon('WandSparkles')+'装修','secondary')+btn('ad',icon('Megaphone')+'推广','secondary')+btn('publish',icon('Plus')+'上架','purple'):btn('bio:'+u.id,'查看店长','secondary'))+
+ return '<section class="inside '+(u.wear.includes(2)?'glow':'')+'" aria-label="店铺内景"><div class="room"></div>'+btn('home',icon('ArrowLeft',15)+'出店','exitshop')+''+[0,1,2].map((i)=>btn(i===0?'bio:'+u.id:i===1?arr.length?'project:'+arr[0].id:own?'publish':'shelf':own?'bank:0:1':'honor:'+u.id,'<span>'+(i===0?'店长 · '+esc(u.name):i===1?arr.length?'招牌 · '+esc(arr[0].name):own?'上架第一个项目':'商品货架':own?'收银机':'荣誉墙')+'</span>','door d'+i)).join('')+decorView(u.wear)+'</section><main class="wrap">'+title('Store',esc(q.name)+(own?'<span class="shopAssets">经营资产 '+coin(me.cash,18)+'</span>':''),(own?btn('decor',icon('WandSparkles')+'装修','secondary')+btn('ad',icon('Megaphone')+'推广','secondary')+btn('publish',icon('Plus')+'上架','purple'):btn('bio:'+u.id,'查看店长','secondary'))+btn('share-copy:shop:'+u.id,'复制链接','secondary'))+
  row((Number.isInteger(q.mark)?assetIcon('shops',q.mark,36):'')+badge('店主 · '+esc(u.name))+badge(addr(q.pos))+badge('周租 '+rents[q.pos]+' 币',3)+hint(esc(q.tag))+(own?btn('edit','编辑店铺','link'):'')+sp+btn('honor:'+u.id,icon('Trophy',18)+'店内荣誉','link'),'wraprow')+'<h2 id="shelf" class="mt">商品货架 '+badge(arr.length+' 件')+'</h2>'+showCards(arr,own?'shop':'other')+(own?applicationOpportunities()+panel('经营手账',row(btn('bank','查看经营流水')+btn('agent',icon('Bot')+'银河助手')+btn('news:0:1','查看话术库'),'wraprow')+hint('店铺收入和支出可在收银机查询。')):'')+'</main>'
 }
 function applicationOpportunities(){
@@ -597,7 +599,7 @@ function nextPitch(){
 }
 const username=id=>esc(U(id)?.name||'居民')+' #'+id
 function loginPage(reset=false){
- page='login';db=null;me={id:0};box.close();document.body.classList.remove('exploring')
+ guestMode=false;guestPayload=null;page='login';db=null;me={id:0};box.close();document.body.classList.remove('exploring')
  app.innerHTML='<main class="entry"><section class="ticket"><h1>'+pix(7,48)+'银河Mall</h1>'+
  hint(reset?'第一次入街，先设置自己的密码。':'银河商业街　·　团队成员入口')+
  (reset?passwordForm(true)+btn('logout','返回登录','link'):form('login',field('邮箱','email','','团队分配的邮箱','type=email autocomplete=username required')+
@@ -636,7 +638,7 @@ function proj(p){
  const crowd=p.phase?panel('众筹 · '+p.phase,para(p.promise)+row(badge('目标 '+p.target+' 币')+badge('已筹 '+Math.min(p.target,p.funds)+' 币')+badge('托管 '+money(p.hold))+badge('可用经费 '+money(p.budget))+
  badge(p.phase==='募集中'?'募集至 '+time(p.deadline):p.phase==='已终止'?'已按剩余金额退款':p.phase==='已交付'?'已验收':(Date.now()>p.delivery?'已逾期 · ':'')+'交付期限 '+time(p.delivery)),'wraprow')+
  (p.phase==='待验收'?btn('verify','确认交付 · '+p.votes.length+'/2'):'')+(mine&&!['已交付','已终止'].includes(p.phase)?btn('stop','终止并退余款','link'):'')+hint('达标和交付各释放一半推广费。两名众筹出资人试用反馈后可验收。')):''
- return '<section class="lead">'+row(tile(p.f,48)+'<div class="grow"><h1>'+esc(p.name)+'</h1>'+btn('shop:'+u.id,esc(u.shop.name),'link')+' #'+n+' · '+esc(p.version)+'</div>'+badge(stages[p.s])+btn('export:'+n,'导出资料')+(mine?btn('publish:'+n,'编辑项目资料','purple'):''),
+ return '<section class="lead">'+row(tile(p.f,48)+'<div class="grow"><h1>'+esc(p.name)+'</h1>'+btn('shop:'+u.id,esc(u.shop.name),'link')+' #'+n+' · '+esc(p.version)+'</div>'+badge(stages[p.s])+btn('export:'+n,'导出资料')+btn('share-copy:project:'+n,'复制链接','secondary')+(mine?btn('publish:'+n,'编辑项目资料','purple'):''),
  'wraprow')+'<p>'+esc(p.tag)+'</p>'+row((p.s===0?btn('demo:'+n,'免费体验 Demo ↗','purple'):'')+btn('support:'+n,p.s===2?'参与众筹':'支持项目','gold')+btn('tab:2','帮忙吆喝')+btn('tab:3','推荐机会'),'wraprow')+'</section>'+crowd+tabs(['项目资料','反馈 '+p.reviews.length,'推广语 '+p.pitches.length,'应用机会'])+body+(tab===0?cinemaUI.projectLinks(p):'')
 }
 function support(p,v){
@@ -797,8 +799,8 @@ let locked=false,retry=null
 async function api(path,a){
  const res=await fetch('/api/'+path,a?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)}:{})
  const out=await res.json()
- if(res.status===401&&path!=='login')loginPage(false)
- if(!res.ok)throw Error(out.error||'请求失败')
+ if(res.status===401&&path!=='login'&&!shareOpening)loginPage(false)
+ if(!res.ok){const error=Error(out.error||'请求失败');error.status=res.status;throw error}
  return out
 }
 function load(d){
@@ -809,8 +811,45 @@ async function sync(){
  if(d.reset){loginPage(true);return false}
  load(d);return true
 }
+function shareRoute(hash){
+ const match=hash.match(/^#live\/(cinema|project|shop)\/([a-f0-9-]+|\d+)$/)
+ if(!match||match[1]!=='cinema'&&!/^\d+$/.test(match[2])||match[1]==='cinema'&&!/^[a-f0-9-]{36}$/.test(match[2]))return null
+ return {type:match[1],id:match[2]}
+}
+function shareBanner(label='公开内容'){
+ return '<aside class="share-readonly-banner"><span><b>公开只读</b> · '+label+'；点赞、反馈、支持和编辑请登录</span>'+btn('guest-login','登录银河Mall','secondary')+'</aside>'
+}
+async function openGuestShare(route){
+ const data=await api('public/'+route.type+'/'+route.id)
+ guestMode=true;guestPayload=data;me={id:-1,shop:null};page='publicShare';pid=route.id
+ if(data.type==='cinema'){
+  const content={...data.content,owner:0,liked:false}
+  db={cinema:[content],people:[{id:0,name:'内容发布者',face:0,wear:[],shop:null}],projects:[],orders:[],cinemaConfig:{naturalSlots:2},admin:false}
+  page='cinemaDetail';app.innerHTML='<main class="share-public cinema-public">'+shareBanner('银河影院内容')+cinemaUI.detail()+'</main>';return
+ }
+ if(data.type==='project'){
+  const p=data.project,s=p.showcase||{},images=[...new Set([s.cover,...(s.images||[]).map(x=>x.id)].filter(Boolean))]
+  const gallery=images.length?'<section class="share-project-gallery">'+images.map((id,i)=>'<img src="/media/'+encodeURIComponent(id)+'" alt="'+esc(p.name)+' 图片 '+(i+1)+'" loading="lazy">').join('')+'</section>':''
+  const links=(p.url?refLink(p.url,'体验 Demo ↗'):'')+(p.repo?refLink(p.repo,'查看仓库 ↗'):'')+(s.pages||[]).map(x=>refLink(x.url,esc(x.title)+' ↗')).join('')
+  app.innerHTML='<main class="share-public wrap">'+shareBanner('公开项目')+'<article class="share-project"><div class="share-public-heading"><div><small>项目详情 · '+esc(stages[p.s]||'')+'</small><h1>'+esc(p.name)+'</h1><p>'+esc(p.tag||'')+'</p></div>'+btn('share-copy:project:'+p.id,'复制链接','secondary')+'</div>'+gallery+'<section class="share-project-copy"><h2>项目介绍</h2>'+projectRichText(p.desc||'暂无项目介绍')+'<div class="share-project-meta">'+(p.aud?'<span>适合 '+esc(p.aud)+'</span>':'')+(p.version?'<span>版本 '+esc(p.version)+'</span>':'')+(p.tools?'<span>工具 '+esc(p.tools)+'</span>':'')+(p.model?'<span>模型 '+esc(p.model)+'</span>':'')+'</div>'+links+'</section>'+(data.relatedCinema?.length?'<section class="share-related"><h2>关联影院内容</h2>'+data.relatedCinema.map(c=>'<a href="#live/cinema/'+encodeURIComponent(c.id)+'" data-share-route>'+esc(c.title)+' · '+esc(({video:'视频',article:'图文',web:'网页'})[c.type]||'内容')+' ↗</a>').join('')+'</section>':'')+'</article></main>';return
+ }
+ const store=data.shop
+ app.innerHTML='<main class="share-public wrap">'+shareBanner('公开店铺')+'<article class="share-shop"><div class="share-public-heading"><div><small>银河Mall 店铺</small><h1>'+esc(store.name)+'</h1><p>'+esc(store.tag||'')+'</p></div>'+btn('share-copy:shop:'+store.id,'复制链接','secondary')+'</div><p class="share-shop-address">'+esc(addr(store.pos))+' · 周租 '+rents[store.pos]+' 币</p><h2>公开项目</h2>'+(data.projects.length?'<div class="share-shop-projects">'+data.projects.map(p=>'<a class="share-shop-project" href="#live/project/'+p.id+'" data-share-route>'+(p.showcase?.cover?'<img src="/media/'+encodeURIComponent(p.showcase.cover)+'" alt="">':'')+'<b>'+esc(p.name)+'</b><span>'+esc(p.tag||'')+'</span></a>').join('')+'</div>':'<p class="hint">店铺目前没有公开项目。</p>')+'</article></main>'
+}
+function showGuestShareError(error){
+ guestMode=true;me={id:-1};db=null
+ const missing=error.status===404
+ app.innerHTML='<main class="entry"><section class="ticket"><h1>银河Mall 分享页</h1><p>'+ (missing?'此链接对应的内容不存在、尚未公开或已下架。':'暂时无法读取此公开内容。')+'</p>'+btn('guest-login','登录后查看本人内容','gold')+'</section></main>'
+}
+function bootError(error){if(guestMode)showGuestShareError(error);else app.innerHTML='<main class="entry"><section class="ticket"><h1>银河Mall</h1>'+para(error.message||'暂时无法打开分享页')+btn('guest-login','登录银河Mall','gold')+'</section></main>'}
 async function boot(){
- if(!(await sync()))return
+ const route=shareRoute(location.hash)
+ shareOpening=!!route
+ try{if(!(await sync()))return}catch(error){
+  if(route&&error.status===401){try{return await openGuestShare(route)}catch(publicError){return showGuestShareError(publicError)}}
+  throw error
+ }finally{shareOpening=false}
+ guestMode=false;guestPayload=null
  resetCamera()
  const hash=location.hash
  const [destination,id,view]=livePath(hash)
@@ -846,9 +885,17 @@ async function transact(a,after,msg='已保存'){
 }
 const onProject=(op,extra={},after,msg)=>transact({op,p:pid,rev:P(pid).rev,...extra},after,msg)
 async function act(str,source){
- const [a,j,k]=str.split(':'),x=+j||0,y=+k||0,p=P(pid)
+ const [a,j,k]=str.split(':'),x=+j||0,y=+k||0
  if(a==='logout'){await api('logout',{});location.replace('/');return}
+ if(a==='guest-login'){loginPage(false);return}
  if(page==='login')return
+ if(a==='share-copy'){
+  const url=location.origin+'/#live/'+j+'/'+k
+  try{await navigator.clipboard.writeText(url);toast('公开链接已复制')}
+  catch{const input=document.createElement('textarea');input.value=url;input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();const copied=document.execCommand('copy');input.remove();toast(copied?'公开链接已复制':'复制失败，请从地址栏复制当前链接')}
+  return
+ }
+ const p=P(pid)
  if(a.startsWith('cinema-'))return cinemaUI.act(a,j,source)
  if(a==='mainquest'){me.visiting=false;me.finishRead=false;save();update();return questBook()}
  if(a==='achieved'){me.finishRead=true;save();update('徽章已收好');return}
@@ -1261,4 +1308,4 @@ setInterval(async()=>{
  if(page!=='cinema'||locked||document.hidden||box.open)return
  try{const d=await api('state');if(page==='cinema'&&!locked&&!d.reset&&d.rev!==db.rev){load(d);cinemaUI.refreshData()}}catch{}
 },15000)
-boot().catch(e=>{if(e.message!=='请重新登录')app.innerHTML='<main class="entry"><section class="ticket">'+para(e.message)+refLink('/','重新进入')+'</section></main>'})
+boot().catch(bootError)

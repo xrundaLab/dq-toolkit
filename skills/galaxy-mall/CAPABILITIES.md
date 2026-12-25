@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | 规则、项目、影院、素材和广告读取 | `rules`, `list`, `show`, `cinema`, `cinema-show`, `media-list`, `ads` | 已有，须验证对应 scope |
 | 项目集市筛选分类 | `/api/rules` 的 `projectFilters` 与可选 `facet` 字段 | 已有十个筛选方向；可在上架/编辑时指定独立筛选方向，不替代四种历史项目实际分类值 |
+| 公开分享对象只读查询 | `public-read cinema|project|shop ID` / `GET /api/public/{type}/{id}` | 只返回已发布影院、公开项目和公开店铺所需字段；命令不发送 GALAXY_TOKEN，私有草稿与非公开对象由服务端拒绝 |
 | 本人相关应用机会 | `opportunities` / `GET /api/opportunities` | 项目查询 scope 内读取本人收到或推荐的机会；不能处理他人的机会 |
 | 多模块、多动作、本人全部/指定对象授权 | `GET /api/permissions`, `POST /api/grant`, `POST /api/revoke` | 服务端和授权页已实现；回归通过，待真实 Agent 人工验收 |
 | 个人素材上传 | `media-upload` / `POST /api/media/upload` | 新多权限 scope 可连续上传；旧凭证兼容 |
