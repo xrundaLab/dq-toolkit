@@ -40,7 +40,7 @@ export function taskCardEl(data) {
 
   const card = h('article', {class: 'tcard', id: 'task-card'},
     h('div', {class: 'tcard-head'},
-      h('div', {}, h('div', {class: 'eyebrow'}, '故宫数字研学游 · 前课'), h('h2', {}, '现场探索任务卡'), h('p', {class: 'sub'}, `故宫小小探索家 · 生成于 ${dateStr}`)),
+      h('div', {}, h('div', {class: 'eyebrow'}, '故宫研学 · 数字游前课'), h('h2', {}, '现场探索任务卡'), h('p', {class: 'sub'}, `故宫小小探索家 · 生成于 ${dateStr}`)),
       h('div', {class: 'stamp'}, h('div', {html: art.stampSVG(data.course.completionStamp, data.course.completionStampSub, {size: 96})}))),
     h('p', {class: 'small', style: {marginTop: '10px'}}, '小小探索家：', h('span', {class: 'write-line'}, '\u00a0'), '　同行家人：', h('span', {class: 'write-line short'}, '\u00a0')),
     h('section', {class: 'tcard-section'}, h('h3', {}, '本次学习成果'),
@@ -88,7 +88,7 @@ export function saveTaskCardImage(data) {
   }
   const section = (title) => { y += 18; ctx.fillStyle = '#9b2f2a'; ctx.font = `700 22px ${serif}`; ctx.fillText(title, 60, y); y += 8; ctx.strokeStyle = '#e8dfd0'; ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(W - 60, y); ctx.stroke(); y += 30 }
   ctx.font = `700 40px ${serif}`; ctx.fillStyle = '#2b2522'; ctx.fillText('现场探索任务卡', 60, y); y += 30
-  ctx.font = `16px ${sans}`; ctx.fillStyle = '#7d7369'; ctx.fillText(`故宫小小探索家 · 故宫数字研学游前课 · 生成于 ${new Date(s.cardAt || Date.now()).toLocaleDateString('zh-CN')}`, 60, y); y += 40
+  ctx.font = `16px ${sans}`; ctx.fillStyle = '#7d7369'; ctx.fillText(`故宫小小探索家 · 故宫研学 · 数字游前课 · 生成于 ${new Date(s.cardAt || Date.now()).toLocaleDateString('zh-CN')}`, 60, y); y += 40
   ctx.save(); ctx.translate(W - 120, 100); ctx.rotate(-0.16)
   ctx.fillStyle = 'rgba(155,47,42,.92)'; ctx.beginPath(); ctx.arc(0, 0, 56, 0, Math.PI * 2); ctx.fill()
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2); ctx.stroke()
@@ -111,7 +111,7 @@ export function saveTaskCardImage(data) {
   if (s.openAnswer) wrap(`我的回答：${s.openAnswer}`, 60, W - 120, 28, `17px ${sans}`, '#3e6b5a')
   y = Math.max(y, H - 120)
   ctx.strokeStyle = '#9b2f2a'; ctx.lineWidth = 2; ctx.strokeRect(60, y - 26, 220, 40)
-  ctx.fillStyle = '#9b2f2a'; ctx.font = `700 18px ${serif}`; ctx.fillText('小小探索家 · 前课完成', 76, y)
+  ctx.fillStyle = '#9b2f2a'; ctx.font = `700 18px ${serif}`; ctx.fillText('小小探索家 · 数字游前课完成', 76, y)
   ctx.fillStyle = '#7d7369'; ctx.font = `13px ${sans}`; ctx.fillText('教学示意，非测绘复原 · 照片 Gisling (CC BY 3.0) via Wikimedia Commons', 60, y + 40)
   const url = canvas.toDataURL('image/png')
   const a = document.createElement('a'); a.href = url; a.download = `故宫小小探索家-任务卡-${new Date(s.cardAt || Date.now()).toISOString().slice(0, 10)}.png`

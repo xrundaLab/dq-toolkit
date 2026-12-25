@@ -83,7 +83,7 @@ export async function startJourney() {
     switch (s.type) {
       case 'hero':
         coach.hide()
-        stage.hero({eyebrow: '故宫数字研学游 · 前课 · 约 15 分钟', title: data.course.title, story: s.story, button: s.button, onButton: () => { store.completeStep(s.id); next() }})
+        stage.hero({eyebrow: '故宫研学 · 数字游前课 · 约 15 分钟', title: data.course.title, story: s.story, button: s.button, onButton: () => { store.completeStep(s.id); next() }})
         break
       case 'roof-guess':
         stage.map.show(); stage.map.reveal(null)

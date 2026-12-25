@@ -1,8 +1,8 @@
 {
   "name": "forbidden-city-study",
   "private": true,
-  "version": "0.1.0",
-  "description": "故宫数字研学游前课 · 可演示 H5 Demo V0.1（Three.js + 原生 H5，零运行时依赖）",
+  "version": "0.2.0",
+  "description": "故宫研学 · 数字游前课 · 可演示 H5 Demo V0.2（Three.js + 原生 H5，零运行时依赖）",
   "type": "module",
   "engines": {
     "node": ">=24"

@@ -26,7 +26,6 @@ const MIME = {
   '.md': 'text/plain; charset=utf-8',
 }
 const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.txt'])
-const CACHE_LONG = new Set(['.js', '.mjs', '.css', '.jpg', '.jpeg', '.png', '.webp', '.glb', '.woff2', '.svg'])
 
 function send(res, status, body, headers = {}) {
   res.writeHead(status, {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers})
@@ -82,9 +81,16 @@ export function createApp() {
 
       const ext = extname(target).toLowerCase()
       const useGzip = COMPRESSIBLE.has(ext) && stat.size > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')
+      // 协商缓存：文件一更新浏览器立刻拿到新版本（Demo 迭代期间避免旧 JS/CSS 卡住新页面）
+      const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}${useGzip ? '-gz' : ''}"`
+      if (req.headers['if-none-match'] === etag) {
+        res.writeHead(304, {'etag': etag, 'cache-control': 'no-cache', vary: 'Accept-Encoding'})
+        return res.end()
+      }
       const headers = {
         'content-type': MIME[ext] || 'application/octet-stream',
-        'cache-control': CACHE_LONG.has(ext) ? 'public, max-age=86400' : 'no-cache',
+        'cache-control': 'no-cache',
+        'etag': etag,
         'x-content-type-options': 'nosniff',
       }
       if (useGzip) {

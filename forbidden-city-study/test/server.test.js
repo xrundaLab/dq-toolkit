@@ -46,7 +46,10 @@ test('静态资源带正确 MIME，文本资源支持 gzip', () => withServer(as
   assert.ok(gz.body.length < plain.body.length / 3, `gzip 后 ${gz.body.length} 应显著小于原始 ${plain.body.length}`)
   const img = await fetch(base + '/assets/img/taihedian-front.jpg')
   assert.equal(img.headers.get('content-type'), 'image/jpeg')
-  assert.equal(img.headers.get('cache-control'), 'public, max-age=86400')
+  assert.equal(img.headers.get('cache-control'), 'no-cache')
+  assert.ok(img.headers.get('etag'), '应返回 ETag 供协商缓存')
+  const again = await fetch(base + '/assets/img/taihedian-front.jpg', {headers: {'if-none-match': img.headers.get('etag')}})
+  assert.equal(again.status, 304)
 }))
 
 test('目录穿越请求被拒绝，缺失文件返回 404', () => withServer(async (base) => {
