@@ -673,7 +673,9 @@ const pxLink='<svg class="rc-link" viewBox="0 0 24 24" aria-hidden="true"><path 
 function profile(u,guest=false,editing=false){
  const self=me===u,own=self&&!guest,id=u.id
  if(self)creatorGuest=guest
- const saved=creatorDrafts[id]||(creatorDrafts[id]={bio:'让好点子在这里发光。',public:true,links:[{name:'GitHub',url:'https://github.com/',public:true},{name:'个人网站',url:'https://example.com/',public:false}]})
+ // 本人首次打开且服务端尚无资料时，给空资料（不再预置示例数据）；他人未公开时为 null。
+ const saved=self?(creatorDrafts[id]||(creatorDrafts[id]={bio:'',public:false,links:[],updatedAt:0})):(creatorDrafts[id]??null)
+ if(!saved)return modal(pxCard+'居民身份证','<section class="rc-card"><div class="rc-identity"><div class="rc-avatar">'+avatar(u,100)+'</div><div class="rc-name"><span>'+esc(u.name)+'</span><small>#'+id+'</small></div><div class="rc-role">'+pxStar+(mine(u).length?'银河居民 · 创作者':'银河居民')+'</div></div><div class="rc-line"></div>'+(u.shop?'<div class="rc-shops"><button type="button" class="rc-btn rc-primary" data-act="shop:'+id+'">'+pxShop+'<span>'+esc(u.shop.name)+'</span></button><button type="button" class="rc-btn" data-act="honor:'+id+'">'+pxCup+'店内荣誉</button></div>':'')+'</section>')
  // Structure edits stay in a working copy until Save.
  if(!editing)creatorEditing=null
  const d=editing?(creatorEditing??=structuredClone(saved)):saved
@@ -907,8 +909,12 @@ async function api(path,a){
  if(!res.ok){const error=Error(out.error||'请求失败');error.status=res.status;throw error}
  return out
 }
+// Issue #37：创作者资料来自服务端。本人完整资料在 self.creator；他人仅公开部分（null = 未公开）。
+const fromServerCreator=c=>c?{bio:c.bio||'',public:c.public===true,links:(c.links||[]).map(l=>({name:l.name||'',url:l.url||'',public:l.public===true||l.public===undefined})),updatedAt:c.updatedAt||0}:null
 function load(d){
  db=d;me=U(d.pid);Object.assign(me,d.self,read('prefs'+me.id)||{})
+ if(d.self?.creator)creatorDrafts[me.id]=fromServerCreator(d.self.creator)
+ for(const u of d.people)if(u.id!==me.id)creatorDrafts[u.id]=u.creator?fromServerCreator(u.creator):null
 }
 async function sync(){
  const d=await api('state')
@@ -1034,7 +1040,7 @@ async function act(str,source){
   return
  }
  // 游客可查看公开居民身份证：profile() 对非本人只渲染 public 的创作者资料，不含账户操作与私有字段。
- if(guestMode&&a==='bio'){const u=U(x);if(!u){toast('居民不存在');return}profile(u,true);return}
+ if(guestMode&&a==='bio'){const pub=await api('public/profile/'+x).catch(()=>null);if(!pub){toast('居民不存在');return}creatorDrafts[x]=pub.creator?{bio:pub.creator.bio,public:true,links:pub.creator.links.map(l=>({name:l.name,url:l.url,public:true})),updatedAt:0}:null;const u=U(x)||{id:+x,name:pub.name,face:pub.face,xp:pub.xp,shop:pub.shop?{...pub.shop}:null,wear:[],owns:[],cash:0,coins:0,refunds:[],tasks:{}};if(!U(x))db.people.push(u);profile(u,true);return}
  if(guestMode&&['profile','bank','my','quests','publish','decor','editprofile','open-rent-selector','rent','support','pay','feedback','pitch','lead','accept','decline','adopt','invite','progress','verify','stop','bookslot','placead','grant-issue','cinemaSave','cinema-withdraw','cinema-promote','cinema-cancel','library','draftbox','pitchbox','feedback-open','showcase'].includes(a)){loginRequired(({profile:'居民证',bank:'账本',my:'个人店铺',quests:'新手任务',publish:'上架项目',decor:'店铺装修',editprofile:'编辑资料',support:'支持项目',feedback:'提交反馈',pitch:'提交推广语',lead:'推荐应用机会',bookslot:'选择广告版位','grant-issue':'签发工作流凭证'}[a]||'此操作'));return}
  if(page==='login')return
  if(a==='share-copy'){
@@ -1061,7 +1067,8 @@ async function act(str,source){
  case 'creator-save':{
   readCreatorEditor();const invalid=creatorEditing.links.find(v=>v.url&&!/^https?:\/\//i.test(v.url))
   if(invalid){toast('主页 URL 请以 http:// 或 https:// 开头');return}
-  creatorDrafts[me.id]=creatorEditing;profile(me);toast('创作者资料已在本次原型会话中保存');break
+  const payload={op:'creatorProfile',bio:creatorEditing.bio,public:creatorEditing.public,links:creatorEditing.links.map(l=>({name:l.name,url:l.url,public:l.public}))}
+  await transact(payload,r=>{creatorDrafts[me.id]=fromServerCreator(r.creator);profile(me)},'创作者资料已保存');break
  }
  case 'creator-add':readCreatorEditor();if(creatorEditing.links.length<5)creatorEditing.links.push({name:'',url:'',public:true});profile(me,false,true);break
  case 'creator-remove':readCreatorEditor();creatorEditing.links.splice(+j,1);profile(me,false,true);break

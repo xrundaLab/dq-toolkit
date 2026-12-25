@@ -17,7 +17,24 @@ export function link(s){
  return u.href
 }
 export const start=()=>({people:[],projects:[],orders:[],invest:[],pending:[],fund:1000000,rev:0,issued:Date.now()})
-export const newUser=(id,name,w)=>({id,name,face:id%9,shop:null,wear:[],owns:[],cash:0,coins:0,refunds:[],xp:0,week:w-1,tasks:{}})
+export const newUser=(id,name,w)=>({id,name,face:id%9,shop:null,wear:[],owns:[],cash:0,coins:0,refunds:[],xp:0,week:w-1,tasks:{},bio:'',creatorPublic:false,links:[],creatorUpdatedAt:0})
+// Issue #37：创作者资料默认值与惰性回填。旧库 people[] 没有这些字段，加载时补齐；仅首次补齐会改变 world。
+export const creatorLinkDefaults=l=>({name:str(l?.name??'',40,false),url:l?.url?link(l.url):'',public:l?.public===true})
+export function migrateCreator(d){
+ let changed=false
+ for(const u of d.people){
+  if(typeof u.bio!=='string'){u.bio='';changed=true}
+  if(typeof u.creatorPublic!=='boolean'){u.creatorPublic=false;changed=true}
+  if(!Array.isArray(u.links)){u.links=[];changed=true}
+  if(!Number.isInteger(u.creatorUpdatedAt)){u.creatorUpdatedAt=0;changed=true}
+ }
+ return changed
+}
+// 公开投影使用白名单：只输出允许公开的字段，未公开时返回 public:false 且不含内容。
+export function publicCreator(u){
+ if(!u||u.creatorPublic!==true)return null
+ return {bio:u.bio||'',links:(u.links||[]).filter(l=>l&&l.public===true&&/^https?:\/\//i.test(l.url||'')).map(l=>({name:l.name,url:l.url}))}
+}
 const weights=[1,1.5,2],costs=[10,20,30],thresholds={50:3,100:4,150:5,200:7}
 export function split(total,weights){
  const sum=weights.reduce((a,b)=>a+b,0)
@@ -187,6 +204,17 @@ export function game(d,uid,now,log,agent=false,findMedia=()=>null){
    me.name=str(a.name,18);me.avatar=avatar
    return {profile:uid}
   }
+  if(op==='creatorProfile'){
+   // Issue #37：本人写入创作者资料。uid 由会话/凭证决定，调用方无法指定他人。
+   check(a.public===undefined||typeof a.public==='boolean','公开状态无效')
+   const bio=str(a.bio??'',120,false)
+   const links=Array.isArray(a.links)?a.links:[]
+   check(links.length<=5,'外部主页最多 5 条')
+   const next=links.map(creatorLinkDefaults)
+   check(next.every(l=>!l.url||l.name),'请填写主页名称')
+   me.bio=bio;me.creatorPublic=a.public===true;me.links=next;me.creatorUpdatedAt=now
+   return {profile:uid,creator:{bio:me.bio,public:me.creatorPublic,links:me.links,updatedAt:me.creatorUpdatedAt}}
+  }
   if(op==='rent'||op==='edit'){
    let pos=op==='edit'?me.shop?.pos:Number(a.pos)
    check(prices[pos]&&(op==='edit'||(!me.shop&&!d.people.some(x=>x.shop?.pos===pos))),'铺位已占用或无效，请刷新地图',409)
@@ -346,9 +374,9 @@ export function game(d,uid,now,log,agent=false,findMedia=()=>null){
   }
  }
  function view(){
-  const people=d.people.map(u=>({id:u.id,name:u.name,shop:u.shop,face:u.face,avatar:u.avatar,wear:u.wear,xp:u.xp,cash:u.cash/100}))
+  const people=d.people.map(u=>({id:u.id,name:u.name,shop:u.shop,face:u.face,avatar:u.avatar,wear:u.wear,xp:u.xp,cash:u.cash/100,creator:publicCreator(u)}))
   const projects=d.projects.map(p=>({...p,showcase:projectShowcase(p),terms:terms(p),leads:agent?[]:p.leads.filter(x=>x.by===uid||p.owner===uid)}))
-  return {people,projects,orders:d.orders.filter(o=>o.owner===uid||orderState(o,now)==='active'),news:news(),projectFilters,rev:d.rev,pid:uid,week:w,next:monday(w+1),fund:d.fund/100,rules,ruleVersion,issued:d.issued,invest:d.invest.filter(x=>x.by===uid),pending:d.pending.filter(x=>x.id===uid),self:{coins:amount(me)/100,owns:me.owns,tasks:me.tasks,refunds:me.refunds}}
+  return {people,projects,orders:d.orders.filter(o=>o.owner===uid||orderState(o,now)==='active'),news:news(),projectFilters,rev:d.rev,pid:uid,week:w,next:monday(w+1),fund:d.fund/100,rules,ruleVersion,issued:d.issued,invest:d.invest.filter(x=>x.by===uid),pending:d.pending.filter(x=>x.id===uid),self:{coins:amount(me)/100,owns:me.owns,tasks:me.tasks,refunds:me.refunds,creator:{bio:me.bio||'',public:me.creatorPublic===true,links:(me.links||[]).map(l=>({name:l.name,url:l.url,public:l.public===true})),updatedAt:me.creatorUpdatedAt||0}}}
  }
  return {write,settle,view,terms,adQuote,news}
 }

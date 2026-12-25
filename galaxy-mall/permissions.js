@@ -51,6 +51,7 @@ export function grantAction(a){
  if(a.op==='cancel')return {module:'ads',action:'cancel'}
  if(a.op==='support')return {module:'economy',action:'support'}
  if(a.op==='profile')return {module:'profile',action:'edit'}
+ if(a.op==='creatorProfile')return {module:'profile',action:'edit'}
  if(a.op==='feedbackSubmit')return {module:'feedback',action:'submit'}
  return null
 }
