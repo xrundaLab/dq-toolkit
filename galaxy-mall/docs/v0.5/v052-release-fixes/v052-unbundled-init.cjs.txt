@@ -1,0 +1,20 @@
+const pw=require('/Users/dq/.npm/_npx/e41f203b7505f1fb/node_modules/playwright');
+const fs=require('fs');
+(async()=>{
+ const b=await pw.chromium.launch();const p=await b.newPage({viewport:{width:1200,height:900}});
+ const errors=[];p.on('pageerror',e=>errors.push(String(e.message)));
+ await p.goto('http://127.0.0.1:4201/');
+ await p.waitForSelector('textarea',{timeout:15000});
+ // feed the 30 pinned files exactly as the init page expects: parts joined by '.', each part = base64 of the file bytes
+ const loader=fs.readFileSync('/tmp/v052-fix/galaxy-mall/assets-loader.js','utf8');
+ const pins=[...loader.matchAll(/\["([^"]+)", "([0-9a-f]{64})", (\d+)\]/g)].map(m=>m[1]);
+ const parts=pins.map(n=>fs.readFileSync('/tmp/v052-fix/galaxy-mall/web/'+n).toString('base64'));
+ await p.fill('textarea',parts.join('.'));
+ await p.click('button');
+ await p.waitForFunction(()=>{const o=document.querySelector('output');return o&&(/已完成|校验|不匹配|失败/.test(o.textContent))},{timeout:120000});
+ await p.waitForTimeout(1500);
+ const out=await p.evaluate(()=>({out:document.querySelector('output')?.textContent,url:location.href,title:document.title,hasApp:!!document.querySelector('#app, main, .entry'),body:document.body.innerText.slice(0,120).replace(/\s+/g,' ')}));
+ console.log(JSON.stringify({...out,errors}));
+ await p.screenshot({path:'/Users/dq/Documents/银河mall/output/v052-fix-regression/UNBUNDLED-after-init.png'});
+ await b.close();
+})().catch(e=>{console.error('ERR',e.message);process.exit(1)});

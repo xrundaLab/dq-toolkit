@@ -686,7 +686,7 @@ function profile(u,guest=false,editing=false){
  const creator=editing?'<section class="rc-section rc-editing"><h2 class="rc-tab">'+pxStar+'创作者资料</h2>'+toggle+
   '<label class="rc-bio-edit">个人简介<textarea rows="2" name="creatorBio" maxlength="120" data-creator-bio placeholder="介绍你的创作方向、兴趣或正在做的事">'+esc(d.bio)+'</textarea><small data-creator-count>'+d.bio.length+' / 120</small></label>'+
   '<div class="rc-links-title"><b>外部主页</b><span>'+d.links.length+' / 5</span></div>'+
-  d.links.map((l,i)=>'<div class="rc-link-edit"><div class="rc-link-edit-head"><span>主页 '+(i+1)+'</span><div class="rc-link-tools">'+btn('creator-up:'+i,'↑','rc-iconbtn','上移链接',i?'':'disabled')+btn('creator-down:'+i,'↓','rc-iconbtn','下移链接',i<d.links.length-1?'':'disabled')+btn('creator-remove:'+i,'删除','rc-iconbtn rc-remove','删除此主页')+'</div></div>'+
+  d.links.map((l,i)=>'<div class="rc-link-edit"><div class="rc-link-edit-head"><span>主页 '+(i+1)+'</span><div class="rc-link-tools">'+btn('creator-up:'+i,'↑','rc-iconbtn','上移链接',i?'':'disabled')+btn('creator-down:'+i,'↓','rc-iconbtn','下移链接',i<d.links.length-1?'':'disabled')+btn('creator-remove:'+i,icon('Trash2',15),'rc-iconbtn rc-remove','删除此主页')+'</div></div>'+
    '<div class="rc-link-fields">'+field('名称','creatorName'+i,l.name,'GitHub、个人网站','maxlength="40"')+field('URL','creatorUrl'+i,l.url,'https://','type="url" maxlength="500"')+'</div>'+
    '<label class="rc-mini-switch"><input type="checkbox" name="creatorLinkPublic'+i+'" '+(l.public?'checked':'')+'>对外公开</label></div>').join('')+
   (d.links.length<5?btn('creator-add','＋ 添加主页','rc-add'):hint('已达到 5 条主页上限。'))+
@@ -702,6 +702,13 @@ function profile(u,guest=false,editing=false){
   '<div class="rc-stats">'+badge('Lv.'+level(u))+badge(u.xp+' XP')+badge(mine(u).length+' 件主创项目')+'</div>'+
   '<div class="rc-role">'+pxStar+role+'</div></div>'
  modal(pxCard+'居民身份证','<section class="rc-card">'+identity+'<div class="rc-line"></div>'+store+creator+account+'</section>')
+}
+function readCreatorEditor(){
+ // 把编辑态 DOM 的当前值读回工作副本；只在编辑态存在 creatorEditing 时有效。
+ const d=creatorEditing;if(!d)return
+ d.bio=$('[data-creator-bio]')?.value.slice(0,120)||''
+ d.public=!!$('[data-creator-public]')?.checked
+ d.links=d.links.map((v,i)=>({name:$('[name="creatorName'+i+'"]')?.value.trim()||'',url:$('[name="creatorUrl'+i+'"]')?.value.trim()||'',public:!!$('[name="creatorLinkPublic'+i+'"]')?.checked}))
 }
 function admin(){
  modal('团队成员管理',form('users',area('批量导入邮箱和昵称','csv','','每行一位，例如 user@example.org,新店长','required')+'<label>或选择 CSV 文件<input id="userscsv" type="file" accept=".csv,text/csv"></label>'+hint('已存在的邮箱不会重置密码。请提醒新成员用完整小写邮箱首次登录并改密。')+submit('创建新账号'))+'<hr>'+
@@ -1026,7 +1033,8 @@ async function act(str,source){
   loginRequired('点赞')
   return
  }
- if(guestMode&&a==='bio'){const u=U(x);if(u?.shop){location.hash='#live/shop/'+u.id;return}loginRequired('个人资料');return}
+ // 游客可查看公开居民身份证：profile() 对非本人只渲染 public 的创作者资料，不含账户操作与私有字段。
+ if(guestMode&&a==='bio'){const u=U(x);if(!u){toast('居民不存在');return}profile(u,true);return}
  if(guestMode&&['profile','bank','my','quests','publish','decor','editprofile','open-rent-selector','rent','support','pay','feedback','pitch','lead','accept','decline','adopt','invite','progress','verify','stop','bookslot','placead','grant-issue','cinemaSave','cinema-withdraw','cinema-promote','cinema-cancel','library','draftbox','pitchbox','feedback-open','showcase'].includes(a)){loginRequired(({profile:'居民证',bank:'账本',my:'个人店铺',quests:'新手任务',publish:'上架项目',decor:'店铺装修',editprofile:'编辑资料',support:'支持项目',feedback:'提交反馈',pitch:'提交推广语',lead:'推荐应用机会',bookslot:'选择广告版位','grant-issue':'签发工作流凭证'}[a]||'此操作'));return}
  if(page==='login')return
  if(a==='share-copy'){
@@ -1288,7 +1296,8 @@ async function submitForm(f,a){
  if(guestMode){loginRequired(({feedback:'提交反馈',pitch:'提交推广语',lead:'提交应用机会',cinemaEdit:'编辑影院内容',ad:'投放广告'}[op]||'此操作'));return}
  if(op.startsWith('cinema'))return cinemaUI.submit(op,a)
  switch(op){
- case 'feedback':{
+ // 通用产品反馈（表单 data-form="feedback"，无项目 id）。项目体验反馈为 feedback:<pid>，走下方 onProject 分支。
+ case 'feedback':if(!j){
   const files=Array.from($('#feedback-images')?.files||[])
   if(files.length>5)throw Error('反馈图片最多 5 张')
   const attachments=[]
@@ -1306,6 +1315,7 @@ async function submitForm(f,a){
   await api('feedback',{category:a.category,text:a.text,attachments,page:feedbackFrom,objectType,objectId,key:crypto.randomUUID()})
   feedbackFiles=[];feedbackRows=(await api('feedback')).items||[];render();toast('反馈已提交');return
  }
+ case 'feedback':return onProject(op,a)
  case 'feedbackAdmin':{
   const id=j,r=await api('feedback/'+id,{status:a.status,publicNote:a.publicNote||'',internalNote:a.internalNote||''})
   feedbackRows=(await api('feedback')).items||[];box.close();render();toast('处理结果已保存');return r
