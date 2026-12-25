@@ -126,7 +126,7 @@ V0.5 开发版支持一张凭证覆盖多个模块、动作和对象范围，可
 | V0.4.2 | 多媒体展示与推广 | **本地验收通过**：[项目多媒体 #16](https://github.com/xrundaLab/dq-toolkit/issues/16)、[广告投放 #13](https://github.com/xrundaLab/dq-toolkit/issues/13)的大屏、商报和集市广告屏、[银河商报 #11](https://github.com/xrundaLab/dq-toolkit/issues/11)。开屏、浮窗和霓虹后续分批，旺铺店铺级重构见 [#21](https://github.com/xrundaLab/dq-toolkit/issues/21)。 |
 | V0.5 基线 | 银河影院 V0.1 | **分支记录**：视频/图文/网页内容、素材引用、影院轮播和旧 CLI；版本基线 0.5.0。线上草稿体验须以本地实际验收为准 |
 | V0.5.1 | Agent 连续工作流、草稿箱、反馈、影院详情与应用机会入口 | **P0/P1 人工产品验收通过；正式发布交付**。生产业务页面及真实 Agent 冒烟由 WorkBuddy 独立执行，P2 视觉巡检转入下一阶段；见 [V0.5 文档](docs/v0.5/README.md) 和 [发布交接记录](docs/v0.5/release-handoff.md) |
-| V0.5.2 | 游客模式与公开分享、居民身份证与创作者资料持久化 | **WorkBuddy 独立验收通过（P0/P1/P2 = 0）；发布候选，待合并部署**。游客免登录浏览与标准分享链接 [#33](https://github.com/xrundaLab/dq-toolkit/issues/33)；居民身份证与创作者资料 [#30](https://github.com/xrundaLab/dq-toolkit/issues/30)、持久化 [#37](https://github.com/xrundaLab/dq-toolkit/issues/37)；合并与部署见 [PR #44](https://github.com/xrundaLab/dq-toolkit/pull/44) |
+| V0.5.2 | 游客模式与公开分享、居民身份证与创作者资料持久化 | **WorkBuddy 独立验收通过（P0/P1/P2 = 0）；已合并至 main（PR #44），待部署**。游客免登录浏览与标准分享链接 [#33](https://github.com/xrundaLab/dq-toolkit/issues/33)；居民身份证与创作者资料 [#30](https://github.com/xrundaLab/dq-toolkit/issues/30)、持久化 [#37](https://github.com/xrundaLab/dq-toolkit/issues/37)；合并与部署见 [PR #44](https://github.com/xrundaLab/dq-toolkit/pull/44) |
 | 后续（待排期） | 星际买手 · 好物引进 | **计划**：[外部发现与引进转化 #18](https://github.com/xrundaLab/dq-toolkit/issues/18)。先在影院分享外部项目、产品、Skill 与使用发现；反馈积累后开放引进商品、支持意向、关联内部改造项目。 |
 | 远期 | 规模化内容与自主经营 | 收藏、评论；扩街与换铺、营销悬赏；按使用量考虑对象存储、独立内容平台；可控长期 Agent 授权、Agent 独立经营、MCP 与润思插件等探索 |
 

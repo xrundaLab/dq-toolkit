@@ -1,13 +1,13 @@
 # 银河Mall 发布与 WorkBuddy 交接记录
 
-## V0.5.2 · 2026-12-26 · 发布候选（待合并、待部署）
+## V0.5.2 · 2026-12-26 · 已合并至 main（待部署）
 
 ### 发布边界
 
 - 独立验收基准：`codex/add-galaxy-mall` @ `9aacd986142abae65a9f48b627da9ad51f04728e`（WorkBuddy《银河Mall V0.5.2 最终发布候选验收报告》，2026-12-25：可以发布，P0/P1/P2 = 0）。
-- 本版在验收基准之上仅追加 V0.5.2 版本号、发布说明、Skill 包重建与静态资源 pin 同步；不修改业务功能、不改变数据库结构。新增提交需经 WorkBuddy 定向复验后方可请求合并批准。
-- 合并目标：`main`（[PR #44](https://github.com/xrundaLab/dq-toolkit/pull/44)），merge commit，不 squash、不 rebase，保留原始提交历史；合并后不删除任何分支。
-- 生产当前仍为 V0.5.1（`f85f040`），本记录不代表已部署。
+- 本版在验收基准之上仅追加 V0.5.2 版本号、发布说明、Skill 包重建与静态资源 pin 同步（升版提交 `4cb6351`）；不修改业务功能、不改变数据库结构。升版提交已通过 WorkBuddy 定向复验（`output/pr44-acceptance/PR44-独立复验报告.md`：单元测试 33/33、双视口业务回归 148/148、API 权限 133/133、迁移幂等 16/16，新发现问题 0 项）。
+- **已合并**：产品负责人批准后，[PR #44](https://github.com/xrundaLab/dq-toolkit/pull/44) 于 2026-12-26 01:00（Asia/Shanghai）以 merge commit 合并至 `main`，**合并提交 `c202cfea0e799d755a92294bf4144613578ae641`**（父提交 `f85f040` + `4cb6351`）。35 个原始提交与 5 个合并节点全部保留，未 squash / rebase，`codex/add-galaxy-mall` 分支保留。
+- 生产当前仍为 V0.5.1（`f85f040`），本次仅批准合并，**未批准、未执行部署**。
 
 ### 版本与交付件
 
@@ -22,6 +22,7 @@
 - 自动化测试：Node v22.22.0 执行 `node --test test/*.js`，33 项通过、0 失败（含 Dockerfile 本地模块依赖清单、pin 一致性、身份证编辑分支回归）。
 - 验收基准 `9aacd98` 的独立验收结果继续有效：90 项冒烟 90/90、API 权限与安全 133/133、迁移与持久化 36/36；本次改动不触及业务代码路径。
 - 合并预演：`main`（`f85f040`）← `codex/add-galaxy-mall` 无冲突；`main` 相对公共祖先无文件差异。
+- 合并后核对（在 `c202cfe` 上）：`node --test test/*.js` 33/33；pin 30/30 一致；`main` 树与集成分支树一致（`f626b0c`）；版本 `0.5.2`，`app.js` `fd95191b…`、`galaxy-mall.zip` `05b7f4bb…` 与上文一致。
 
 ### 部署目标与配置变更
 
@@ -50,10 +51,11 @@
 
 ### 发布状态（部署后填写）
 
-- 生产版本 / 部署时间 / 线上地址：待部署。
-- 镜像 / Git 提交 / Tag / GitHub Release：待合并后创建 Tag `galaxy-mall-v0.5.2`。
+- 合并：`main` @ `c202cfea0e799d755a92294bf4144613578ae641`（2026-12-26 01:00 Asia/Shanghai，PR #44）。
+- 生产版本 / 部署时间 / 线上地址：待部署（当前线上 V0.5.1）。
+- 镜像 / Git 提交 / Tag / GitHub Release：部署提交 `c202cfe`；Tag `galaxy-mall-v0.5.2` 与 Release 待部署验收后创建。
 - 生产备份与恢复检查：待执行。
-- 业务验收：待 WorkBuddy 独立验证。
+- 业务验收：部署后由 WorkBuddy 独立验证。
 
 ---
 
