@@ -142,7 +142,7 @@ function toon(){
 }
 const nodeStyle=(x,y)=>'left:'+x/16.72+'%;top:'+y/9.41+'%'
 function facade(n){
- let u=owner(n),isNpc=!!npc[n],label=isNpc?npc[n][0]:u?u.shop.name:'招租 · '+rents[n]+' 币', status=isNpc?'NPC 服务':u?'店长'+u.name:'空铺，周租 '+rents[n]+' 币'
+ let u=owner(n),isNpc=!!npc[n],label=isNpc?npc[n][0]:u?u.shop.name:'招租 · '+rents[n]+' 币', status=isNpc?'NPC 服务':u?(guestMode?'已开店':'店长'+u.name):'空铺，周租 '+rents[n]+' 币'
  return btn('door:'+n,'<span class="shopSign">'+(u===me?icon('Star',13):'')+'<b>'+esc(label)+'</b></span>','facade '+(isNpc?'publicShop':u===me?'myDoor':u?'human':'available'),addr(n)+' · '+shopKinds[n]+(u?' · '+u.shop.name:'')+' · '+status,'id="house'+n+'" style="'+nodeStyle(xx[n],n<8?273:648)+'" title="'+esc(targetName(n)+' · '+status)+'"')
 }
 function streetSign(i){
@@ -158,7 +158,7 @@ function world(){
  '<div id="walker" style="'+nodeStyle(...stand)+'"><div class="mePin"></div><div class="boots">'+toon()+'</div></div></div>'+
  '<div class="hudTop"><div class="idbar">'+btn('profile',avatar(me,33),'idface','我的居民证 · '+me.name)+'<div><strong>'+esc(me.name)+'</strong><small>Lv.'+level(me)+' · '+(mode==='demo'?'演示街':'银河居民')+'</small></div>'+btn('bank','<span>总资产</span>'+coin(totalAssets(),22),'cashBtn','银河银行 · 总资产 '+totalAssets()+' 银河币')+'</div>'+
  '<div class="mapOps">'+btn('light',icon(night?'Sun':'Moon',20),'toolbtn',night?'切换日景':'切换夜景')+btn('sound',icon(sound?'Volume2':'VolumeX',20),'toolbtn',sound?'关闭音效':'开启音效')+btn('gamemenu',icon('LayoutGrid',20)+'<span>菜单</span>','toolbtn menuGame','银河菜单')+'</div></div>'+
- '<div class="hudTask">'+taskChip()+'</div>'+
+ '<div class="hudTask">'+(guestMode?'':taskChip())+'</div>'+
  '<div id="mapBottom"><div class="keyhint"><kbd>↑ ↓ ← →</kbd> 走动　<kbd>E</kbd> 进店</div><div id="interact"></div>'+row(btn('maphelp',icon('CircleHelp',20),'toolbtn','操作说明')+btn('mapzoom',icon('Map',19)+'<span id="zoomName">街区</span>','toolbtn widebtn','全景与街区切换'),'zoomtools')+'</div>'+
  '<div class="streetrail">'+btn('around:-1',icon('ChevronLeft'),'toolbtn','上一条街')+btn('streets','<span id="streetWord">选择街道</span>'+icon('ChevronDown',15),'toolbtn widebtn','街道列表')+btn('around:1',icon('ChevronRight'),'toolbtn','下一条街')+'</div>'+
  '<div class="sr" role="status" id="mapLive"></div></main>'
@@ -278,6 +278,7 @@ function walk(n,enter=false,look=false){
 function enterHome(n){
  if(npc[n]){act(npc[n][1]);return}
  let u=owner(n)
+ if(guestMode){if(u){location.hash='#live/shop/'+u.id;return}loginRequired('开店');return}
  if(u){go('shop',u.id);return}
  if(me.shop){modal(pix(9)+'空铺 · '+shopKinds[n],'<p>'+addr(n)+'，周租 '+rents[n]+' 币。你已在'+addr(me.shop.pos)+'开店，每人限租一间。</p>'+row(btn('my','我的店铺','purple')+btn('close','继续逛街')));return}
  rent(n)
@@ -450,7 +451,7 @@ function applicationOpportunities(){
 }
 function card(p){
  let u=U(p.owner)
- return '<article class="card" aria-label="'+esc(u.shop.name+' · '+p.name)+'">'+round.cardCover(p)+row(tile(p.f)+'<div class="grow">'+btn('project:'+p.id,esc(p.name),'plain')+btn('shop:'+u.id,(Number.isInteger(u.shop.mark)?assetIcon('shops',u.shop.mark,20):'')+esc(u.shop.name),'hint seller')+(page==='market'&&p.owner===me.id?badge('我的项目',2):'')+'</div>'+badge(stages[p.s],p.s===0?2:p.s===1?1:3))+'<p>'+esc(p.tag)+'</p>'+row('<span class="stat">'+icon('Eye',17)+p.visits.length+'</span><span class="stat">'+coin(p.funds,18)+'</span>'+sp+btn('project:'+p.id,p.s===2?'参与众筹':'查看项目','primary','查看项目 · '+u.shop.name+' · '+p.name),'foot')+'</article>'
+ return '<article class="card" aria-label="'+esc(u.shop.name+' · '+p.name)+'">'+round.cardCover(p)+row(tile(p.f)+'<div class="grow">'+btn('project:'+p.id,esc(p.name),'plain')+btn('shop:'+u.id,(Number.isInteger(u.shop.mark)?assetIcon('shops',u.shop.mark,20):'')+esc(u.shop.name),'hint seller')+(page==='market'&&p.owner===me.id?badge('我的项目',2):'')+'</div>'+badge(stages[p.s],p.s===0?2:p.s===1?1:3))+'<p>'+esc(p.tag)+'</p>'+row((guestMode?'':'<span class="stat">'+icon('Eye',17)+p.visits.length+'</span><span class="stat">'+coin(p.funds,18)+'</span>')+sp+btn('project:'+p.id,p.s===2?'参与众筹':'查看项目','primary','查看项目 · '+u.shop.name+' · '+p.name),'foot')+'</article>'
 }
 const tile=(f,w=38)=>'<div class="icon" style="background:'+themes[f]+'">'+pix(f,w)+'</div>'
 function showCards(a,where=''){return a.length?'<div class="grid">'+a.map(card).join('')+'</div>':empty(where==='other'?'店长正在备货':where==='shop'?'货架还空着':db.projects.length?'没找到符合条件的项目':'第一个项目，等你上架',where==='other'?'':db.projects.length&&where!=='shop'?btn('clear','清除筛选'):btn('publish',icon('Plus')+'上架项目','purple')+(mode==='fresh'?btn('switch','体验多人互动','link'):''))}
@@ -627,7 +628,7 @@ function proj(p){
  let body=''
  if(tab===0)body=round.gallery(p)+'<div class="split"><div>'+panel('能做什么',para(p.desc)+row(badge(cats[p.c])+badge('适合 '+p.aud,2),'wraprow')+(p.repo?refLink(p.repo,'查看仓库'):'')+hint(esc([p.tools,p.model,p.duration?p.duration+' 分钟':''].filter(Boolean).join(' · '))))+
  panel('历史版本',p.history.map(h=>'<details><summary>'+esc(h.version)+' · '+time(h.time)+(h.agent?' · 助手代办':'')+'</summary>'+para(h.change||h.tag)+para(h.desc)+(h.url?refLink(h.url,'此版 Demo'):'')+'</details>').join(''))+'</div><aside>'+
- panel('经营概况',row(coin(p.funds)+' 累计支持'+sp+badge(p.visits.length+' 人打开此版'))+para(t.reason||'你可以支持 '+t.options.join(' / ')+' 币。')+btn('rules','查看分润规则','link'))+
+ (guestMode?panel('公开项目状态',para(p.phase||stages[p.s])+(p.promise?para(p.promise):'')+btn('rules','查看分润规则','link')):panel('经营概况',row(coin(p.funds)+' 累计支持'+sp+badge(p.visits.length+' 人打开此版'))+para(t.reason||'你可以支持 '+t.options.join(' / ')+' 币。')+btn('rules','查看分润规则','link')))+
  panel('创作团队',para(U(p.owner).name+' · 主创 '+(100-p.team.filter(x=>x.ok).reduce((s,x)=>s+x.pct,0))+'%')+
  p.team.map(x=>row(username(x.id)+' '+x.pct+'%'+sp+(x.ok?badge('合伙人',2):x.id===me.id?btn('accept','接受')+btn('decline','拒绝'):badge('待确认')),'record')).join('')+(mine?btn('invite','邀请合伙人','link'):'')+hint('主创维护，接受邀请后按比例分享新增创作收入。'))+'</aside></div>'
  if(tab===1)body=panel('体验反馈',(p.visits.includes(me.id)?form('feedback:'+n,area('实际效果或问题','text','','试了哪一步？结果如何？请去掉敏感资料。','required maxlength=1000')+submit('提交反馈')):hint('请先打开当前版本 Demo，再填写反馈。'))+notes(p.reviews))
@@ -635,9 +636,9 @@ function proj(p){
  if(tab===3)body=panel('推荐应用机会 '+btn('opportunity-help','?','section-help','推荐应用机会说明','aria-haspopup="dialog"'),
   para('发现一个适合该项目的真实应用场景？推荐给主创一起探索。')+form('lead',area('使用场景、需求与下一步','text','','例如运营组每周整理选题，建议周五拿两篇旧稿试跑。','required maxlength=400')+submit('提交机会'))+
  p.leads.map(l=>'<hr>'+badge(l.state)+username(l.by)+para(l.text)+(mine?form('progress:'+l.id,select('跟进阶段','state',stagesLead.map(v=>[v,v]),l.state)+submit('保存进展')):'')).join(''))
- const crowd=p.phase?panel('众筹 · '+p.phase,para(p.promise)+row(badge('目标 '+p.target+' 币')+badge('已筹 '+Math.min(p.target,p.funds)+' 币')+badge('托管 '+money(p.hold))+badge('可用经费 '+money(p.budget))+
+ const crowd=p.phase?(guestMode?panel('众筹 · '+p.phase,para(p.promise)+row(badge('目标 '+p.target+' 币')+badge('交付期限 '+time(p.delivery)),'wraprow')+hint('支持项目需要登录后操作。')):panel('众筹 · '+p.phase,para(p.promise)+row(badge('目标 '+p.target+' 币')+badge('已筹 '+Math.min(p.target,p.funds)+' 币')+badge('托管 '+money(p.hold))+badge('可用经费 '+money(p.budget))+
  badge(p.phase==='募集中'?'募集至 '+time(p.deadline):p.phase==='已终止'?'已按剩余金额退款':p.phase==='已交付'?'已验收':(Date.now()>p.delivery?'已逾期 · ':'')+'交付期限 '+time(p.delivery)),'wraprow')+
- (p.phase==='待验收'?btn('verify','确认交付 · '+p.votes.length+'/2'):'')+(mine&&!['已交付','已终止'].includes(p.phase)?btn('stop','终止并退余款','link'):'')+hint('达标和交付各释放一半推广费。两名众筹出资人试用反馈后可验收。')):''
+ (p.phase==='待验收'?btn('verify','确认交付 · '+p.votes.length+'/2'):'')+(mine&&!['已交付','已终止'].includes(p.phase)?btn('stop','终止并退余款','link'):'')+hint('达标和交付各释放一半推广费。两名众筹出资人试用反馈后可验收。'))):''
  return '<section class="lead">'+row(tile(p.f,48)+'<div class="grow"><h1>'+esc(p.name)+'</h1>'+btn('shop:'+u.id,esc(u.shop.name),'link')+' #'+n+' · '+esc(p.version)+'</div>'+badge(stages[p.s])+btn('export:'+n,'导出资料')+btn('share-copy:project:'+n,'复制链接','secondary')+(mine?btn('publish:'+n,'编辑项目资料','purple'):''),
  'wraprow')+'<p>'+esc(p.tag)+'</p>'+row((p.s===0?btn('demo:'+n,'免费体验 Demo ↗','purple'):'')+btn('support:'+n,p.s===2?'参与众筹':'支持项目','gold')+btn('tab:2','帮忙吆喝')+btn('tab:3','推荐机会'),'wraprow')+'</section>'+crowd+tabs(['项目资料','反馈 '+p.reviews.length,'推广语 '+p.pitches.length,'应用机会'])+body+(tab===0?cinemaUI.projectLinks(p):'')
 }
@@ -786,7 +787,7 @@ function render(){
  if(page==='agent')for(const key of ['projects','cinema']){const range=$('[name="'+key+'Range"]'),picker=$('.grant-object-picker[data-picker="'+key+'"]');if(picker)picker.style.display=range?.value==='selected'?'block':'none'}
  if(page==='projectDraft'&&projectDraft?.status!=='draft'){$$('.project-draft-page form input,.project-draft-page form textarea,.project-draft-page form select,.project-draft-page form button[type="submit"]').forEach(x=>x.disabled=true);$('.project-draft-page form')?.classList.add('projectDraft-readonly')}
  if(page==='publish')special()
- if(page.startsWith('cinema'))cinemaUI.mount()
+ if(page.startsWith('cinema')&&!guestMode)cinemaUI.mount()
  if(page==='news'&&$('#pitch-quote')){
   const entry=db.news.pitches[pitchIndex%db.news.pitches.length]
   $('#pitch-quote').innerHTML=round.pitchQuote(entry,P,U)
@@ -812,40 +813,47 @@ async function sync(){
  load(d);return true
 }
 function shareRoute(hash){
- const match=hash.match(/^#live\/(cinema|project|shop)\/([a-f0-9-]+|\d+)$/)
+ const match=hash.match(/^#live\/(cinema|project|shop)\/([a-f0-9-]+|\d+)(?:\?tab=(\d+))?$/)
  if(!match||match[1]!=='cinema'&&!/^\d+$/.test(match[2])||match[1]==='cinema'&&!/^[a-f0-9-]{36}$/.test(match[2]))return null
- return {type:match[1],id:match[2]}
+ return {type:match[1],id:match[2],tab:+match[3]||0}
 }
-function shareBanner(label='公开内容'){
- return '<aside class="share-readonly-banner"><span><b>公开只读</b> · '+label+'；点赞、反馈、支持和编辑请登录</span><div class="share-banner-actions"><a href="#live/home/0/0">浏览街区地图</a>'+btn('guest-login','登录银河Mall','secondary')+'</div></aside>'
+function publicMarketRoute(hash){if(!hash||hash==='#live/home'||/^#live\/home(?:\/\d+){0,2}$/.test(hash))return {type:'market',view:'map'};if(hash==='#live/public-market'||hash==='#live/market')return {type:'market',view:'market'};if(hash==='#live/public-cinema'||hash==='#live/cinema')return {type:'market',view:'cinema'};if(hash==='#live/news')return {type:'market',view:'news'};return null}
+function guestWorld(data){
+ const visitor={id:-1,name:'游客',face:0,wear:[],xp:0,cash:0,coins:0,refunds:[],owns:[],tasks:{},hideQuest:true},publicPerson={id:0,name:'公开居民',face:0,wear:[],shop:null}
+ const teamIds=data.projects.flatMap(p=>p.team||[]).map(t=>t.id).filter(id=>id!==0&&!data.shops.some(s=>s.id===id)),people=[visitor,publicPerson,...data.shops.map(s=>({id:s.id,name:'店铺店主',face:0,wear:[],xp:0,cash:0,coins:0,refunds:[],owns:[],tasks:{},shop:s})),...new Set(teamIds)].map(x=>typeof x==='number'?{id:x,name:'合作成员',face:0,wear:[],shop:null}:x)
+ me=visitor;db={people,projects:data.projects.map(p=>({...p,owner:p.shopId,visits:[],funds:0,hold:0,budget:0,votes:[],reviews:[],pitches:[],leads:[]})),orders:[],pending:[],invest:[],log:[],news:data.news||{newest:[],pitches:[],wealth:[],ambassadors:[],reputation:[],opportunities:[],ads:[]},cinema:data.cinema,cinemaConfig:{naturalSlots:2},rules:data.rules,ruleVersion:data.ruleVersion,projectFilters:data.projectFilters,version:'0.5.1',issued:Date.now(),fund:0,admin:false,pid:-1}
 }
-function publicMarketRoute(hash){return !hash||hash==='#live/home'||/^#live\/home(?:\/\d+){0,2}$/.test(hash)?{type:'market'}:null}
+function loginRequired(label='此操作'){
+ modal('登录后操作','<p>'+esc(label)+'需要登录后操作，公开内容仍可继续浏览。</p>'+row(btn('close','继续浏览','secondary')+btn('guest-login','登录银河Mall','purple'),'wraprow'))
+}
 function publicMarketPage(data){
  const shopsById=new Map(data.shops.map(s=>[s.id,s]))
  const pins=data.shops.map(s=>'<a class="public-map-pin" href="#live/shop/'+s.id+'" style="'+nodeStyle(xx[s.pos],s.pos<8?273:648)+'" aria-label="打开店铺 '+esc(s.name)+'"><span class="shopSign"><b>'+esc(s.name)+'</b></span></a>').join('')
  const projects=data.projects.map(p=>{const shop=shopsById.get(p.shopId);return '<a class="share-shop-project" href="#live/project/'+p.id+'">'+(p.showcase?.cover?'<img src="/media/'+encodeURIComponent(p.showcase.cover)+'" alt="">':'')+'<b>'+esc(p.name)+'</b><span>'+esc(p.tag||'')+(shop?' · '+esc(shop.name):'')+'</span></a>'}).join('')
  const cinema=data.cinema.map(c=>'<a class="public-cinema-card" href="#live/cinema/'+encodeURIComponent(c.id)+'">'+(c.cover?'<img src="/media/'+encodeURIComponent(c.cover)+'" alt="">':'')+'<span><b>'+esc(c.title)+'</b><small>'+esc(({video:'视频',article:'图文',web:'网页'})[c.type]||'影院内容')+'</small></span></a>').join('')
- return '<main class="share-public public-market wrap">'+shareBanner('银河Mall 街区与已发布内容')+'<section class="public-market-intro"><div><small>银河Mall · 公开街区</small><h1>逛逛商业街</h1><p>地图、已开店铺和已发布项目可公开浏览。需要点赞、反馈、支持或编辑时，请登录。</p></div>'+btn('guest-login','登录后继续','secondary')+'</section><section class="public-market-map" aria-label="银河商业街地图"><div class="sceneryMap" aria-hidden="true"></div>'+pins+'<span class="public-map-caption">点选地图上的店铺，查看公开店铺与项目</span></section><section class="public-market-section"><h2>已发布项目</h2>'+(projects?'<div class="share-shop-projects">'+projects+'</div>':'<p class="hint">当前没有公开项目。</p>')+'</section>'+(cinema?'<section class="public-market-section"><h2>银河影院公开内容</h2><div class="public-cinema-list">'+cinema+'</div></section>':'')+'</main>'
+ return '<main class="share-public public-market wrap"><section class="public-market-intro"><div><small>银河Mall · 公开街区</small><h1>逛逛商业街</h1><p>地图、已开店铺和已发布项目均可直接浏览。</p></div></section><section class="public-market-map" aria-label="银河商业街地图"><div class="sceneryMap" aria-hidden="true"></div>'+pins+'<span class="public-map-caption">点选地图上的店铺，查看公开店铺与项目</span></section><section class="public-market-section"><h2>已发布项目</h2>'+(projects?'<div class="share-shop-projects">'+projects+'</div>':'<p class="hint">当前没有公开项目。</p>')+'</section>'+(cinema?'<section class="public-market-section"><h2>银河影院公开内容</h2><div class="public-cinema-list">'+cinema+'</div></section>':'')+'</main>'
 }
 async function openGuestShare(route){
  if(route.type==='market'){
-  const data=await api('public/market');guestMode=true;guestPayload=data;me={id:-1,shop:null};db=null;page='publicMarket';pid=0;app.innerHTML=publicMarketPage(data);document.title='银河Mall · 公开街区';return
+  const data=await api('public/market');guestMode=true;guestPayload=data;guestWorld(data);pid=0
+  if(route.view==='map'){page='home';app.innerHTML=world();startMap();document.title='银河商业街 · 银河Mall';return}
+  if(route.view==='cinema'){page='cinema';tab=0;render();return}
+  if(route.view==='news'){page='news';tab=0;render();return}
+  page='market';tab=0;render();return
  }
  const data=await api('public/'+route.type+'/'+route.id)
  guestMode=true;guestPayload=data;me={id:-1,shop:null};page='publicShare';pid=route.id
  if(data.type==='cinema'){
+  const market=await api('public/market');guestWorld(market)
   const content={...data.content,owner:0,liked:false}
-  db={cinema:[content],people:[{id:0,name:'内容发布者',face:0,wear:[],shop:null}],projects:[],orders:[],cinemaConfig:{naturalSlots:2},admin:false}
-  page='cinemaDetail';app.innerHTML='<main class="share-public cinema-public">'+shareBanner('银河影院内容')+cinemaUI.detail()+'</main>';return
+  db.cinema=[...market.cinema.filter(c=>c.id!==content.id),content]
+  page='cinemaDetail';render();return
  }
  if(data.type==='project'){
-  const p=data.project,s=p.showcase||{},images=[...new Set([s.cover,...(s.images||[]).map(x=>x.id)].filter(Boolean))]
-  const gallery=images.length?'<section class="share-project-gallery">'+images.map((id,i)=>'<img src="/media/'+encodeURIComponent(id)+'" alt="'+esc(p.name)+' 图片 '+(i+1)+'" loading="lazy">').join('')+'</section>':''
-  const links=(p.url?refLink(p.url,'体验 Demo ↗'):'')+(p.repo?refLink(p.repo,'查看仓库 ↗'):'')+(s.pages||[]).map(x=>refLink(x.url,esc(x.title)+' ↗')).join('')
-  app.innerHTML='<main class="share-public wrap">'+shareBanner('公开项目')+'<article class="share-project"><div class="share-public-heading"><div><small>项目详情 · '+esc(stages[p.s]||'')+'</small><h1>'+esc(p.name)+'</h1><p>'+esc(p.tag||'')+'</p></div>'+btn('share-copy:project:'+p.id,'复制链接','secondary')+'</div>'+gallery+'<section class="share-project-copy"><h2>项目介绍</h2>'+projectRichText(p.desc||'暂无项目介绍')+'<div class="share-project-meta">'+(p.aud?'<span>适合 '+esc(p.aud)+'</span>':'')+(p.version?'<span>版本 '+esc(p.version)+'</span>':'')+(p.tools?'<span>工具 '+esc(p.tools)+'</span>':'')+(p.model?'<span>模型 '+esc(p.model)+'</span>':'')+'</div>'+links+'</section>'+(data.relatedCinema?.length?'<section class="share-related"><h2>关联影院内容</h2>'+data.relatedCinema.map(c=>'<a href="#live/cinema/'+encodeURIComponent(c.id)+'" data-share-route>'+esc(c.title)+' · '+esc(({video:'视频',article:'图文',web:'网页'})[c.type]||'内容')+' ↗</a>').join('')+'</section>':'')+'</article></main>';return
+  const market=await api('public/market');guestWorld(market);page='project';pid=Number(data.project.id);tab=route.tab;render();return
  }
  const store=data.shop
- app.innerHTML='<main class="share-public wrap">'+shareBanner('公开店铺')+'<article class="share-shop"><div class="share-public-heading"><div><small>银河Mall 店铺</small><h1>'+esc(store.name)+'</h1><p>'+esc(store.tag||'')+'</p></div>'+btn('share-copy:shop:'+store.id,'复制链接','secondary')+'</div><p class="share-shop-address">'+esc(addr(store.pos))+' · 周租 '+rents[store.pos]+' 币</p><h2>公开项目</h2>'+(data.projects.length?'<div class="share-shop-projects">'+data.projects.map(p=>'<a class="share-shop-project" href="#live/project/'+p.id+'" data-share-route>'+(p.showcase?.cover?'<img src="/media/'+encodeURIComponent(p.showcase.cover)+'" alt="">':'')+'<b>'+esc(p.name)+'</b><span>'+esc(p.tag||'')+'</span></a>').join('')+'</div>':'<p class="hint">店铺目前没有公开项目。</p>')+'</article></main>'
+ const market=await api('public/market');guestWorld(market);page='shop';pid=store.id;render()
 }
 function showGuestShareError(error){
  guestMode=true;me={id:-1};db=null
@@ -899,6 +907,17 @@ async function act(str,source){
  const [a,j,k]=str.split(':'),x=+j||0,y=+k||0
  if(a==='logout'){await api('logout',{});location.replace('/');return}
  if(a==='guest-login'){loginPage(false);return}
+ if(a==='guest-market'){location.hash='#live/home/0/0';return}
+ if(guestMode&&a==='market'){location.hash='#live/public-market';return}
+ if(guestMode&&a==='cinema'){location.hash='#live/public-cinema';return}
+ if(guestMode&&a==='cinema-open'){location.hash='#live/cinema/'+j;return}
+ if(guestMode&&a==='rules'){manual();return}
+ if(guestMode&&a==='cinema-like'){
+  loginRequired('点赞')
+  return
+ }
+ if(guestMode&&a==='bio'){const u=U(x);if(u?.shop){location.hash='#live/shop/'+u.id;return}loginRequired('个人资料');return}
+ if(guestMode&&['profile','bank','my','ad','agent','quests','publish','decor','editprofile','open-rent-selector','rent','support','pay','feedback','pitch','lead','accept','decline','adopt','invite','progress','verify','stop','cinemaSave','cinema-withdraw','cinema-promote','cinema-cancel','library','draftbox','pitchbox','feedback-open','showcase'].includes(a)){loginRequired(({profile:'居民证',bank:'账本',my:'个人店铺',ad:'广告投放',agent:'银河助手',quests:'新手任务',publish:'上架项目',decor:'店铺装修',editprofile:'编辑资料',support:'支持项目',feedback:'提交反馈',pitch:'提交推广语',lead:'推荐应用机会'}[a]||'此操作'));return}
  if(page==='login')return
  if(a==='share-copy'){
   const url=location.origin+'/#live/'+j+'/'+k
@@ -1140,6 +1159,7 @@ async function previewAd(payload){
 }
 async function submitForm(f,a){
  const [op,j]=f.dataset.form.split(':')
+ if(guestMode){loginRequired(({feedback:'提交反馈',pitch:'提交推广语',lead:'提交应用机会',cinemaEdit:'编辑影院内容'}[op]||'此操作'));return}
  if(op.startsWith('cinema'))return cinemaUI.submit(op,a)
  switch(op){
  case 'feedback':{

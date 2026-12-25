@@ -16,12 +16,13 @@
 - 新增匿名只读 `GET /api/public/{cinema|project|shop}/{id}`，只序列化对象展示必需字段；任何非公开对象返回 404。带 Agent Bearer 的该路由仍需匹配对应 `read` scope 和对象范围，店铺不扩张 Agent scope。
 - 增加匿名只读 `GET /api/public/market`，仅返回已开店铺定位字段、已发布项目展示字段和已发布影院索引；未登录根入口及 `#live/home/...` 展示地图和公开内容，受限动作仍引导登录。Skill CLI 对应 `public-market`。
 - 游客只能读取被已发布影院或公开项目引用的媒体；未引用素材、反馈附件和私有草稿素材均拒绝。分享 URL 沿用稳定 hash 路由，不生成 token 或敏感 query。
-- 游客页面仅提供只读内容。影院点赞入口和全局登录入口引导登录；项目/店铺分享页不显示写入操作。成功复制的是当前标准对象 URL。
+- 游客沿用影院、项目、店铺、集市和地图的现有页面布局，不在只读页面加登录横幅，也不把影院点赞按钮改成“登录后点赞”。点赞、反馈、支持等控件按原样显示，用户触发操作时再弹出登录提示；表单提交同样在前端拦截。
+- 公开市场接口不返回支持金额、反馈和推广语明细等非必要字段。游客浏览使用相同的对象详情结构，但隐藏登录态经营统计；有效对象链接仍沿用标准 hash 路由。
 - 游客不写 `cinema_view`，保持原有登录 UID 统计口径；已登录访问和播放的统计实现不变。
 
 ## 验收状态
 
-由 `test/public-share.js` 覆盖匿名公开读、草稿/下架拒绝、非所有者公开只读、私有草稿归属拒绝、媒体引用边界、写入需登录、Agent selected scope 和游客不计浏览。执行 `node --test test/*.js`：17 项通过、0 项失败；Node 语法检查、Skill Python 源码编译检查及 `git diff --check` 通过。`scripts/build-cinema-assets.py` 已重新生成 Skill 下载包并刷新静态资源校验和。
+由 `test/public-share.js` 覆盖匿名公开读、草稿/下架拒绝、非所有者公开只读、私有草稿归属拒绝、媒体引用边界、写入需登录、Agent selected scope、游客不计浏览、公开字段边界和影院点赞按钮保持原样。最终执行 `/opt/homebrew/opt/node@22/bin/node --test test/*.js`：17 项通过、0 项失败；Node 语法检查、Skill Python 源码编译检查及 `git diff --check` 通过。`scripts/build-cinema-assets.py` 已刷新静态资源校验和。
 
 桌面与窄屏浏览器截图未完成：当前 CUA 浏览器连接连续返回 `Transport closed`，本地仓库环境也没有 Playwright/Chromium 可执行文件。不得将响应式 CSS 检视当作浏览器验收；合并或部署前仍需在可用浏览器对公开地图、影院、项目和店铺链接做桌面/窄屏视觉确认，包括复制反馈、刷新、失效链接与媒体显示。
 

@@ -52,6 +52,10 @@ test('Issue #33 public share is read-only, status-gated, media-scoped and preser
  const market=await anon.api('public/market')
  assert.equal(market.shops[0].name,'分享测试铺');assert.deepEqual(market.projects.map(x=>x.name),['公开分享项目']);assert.equal(market.cinema[0].title,'公开图文内容')
  assert(!('email' in market.shops[0]));assert(!('owner' in market.projects[0]));assert(!('ownerName' in market.shops[0]))
+ assert(!('funds' in market.projects[0]));assert(!('reviews' in market.projects[0]));assert(!('pitches' in market.projects[0]))
+ const cinemaUi=readFileSync('web/cinema-ui.js','utf8'),appUi=readFileSync('web/app.js','utf8')
+ assert.match(cinemaUi,/btn\('cinema-like:'\+c\.id/);assert.doesNotMatch(cinemaUi,/登录后点赞/)
+ assert.match(appUi,/guestMode&&a==='cinema-like'[\s\S]*?loginRequired\('点赞'\)/)
  const skillEnv={...process.env,GALAXY_URL:origin};delete skillEnv.GALAXY_TOKEN
  const skillRead=JSON.parse(execFileSync('python3',['../skills/galaxy-mall/scripts/mall.py','public-read','cinema',cinema.id],{cwd:process.cwd(),env:skillEnv,encoding:'utf8'}))
  assert.equal(skillRead.content.id,cinema.id)

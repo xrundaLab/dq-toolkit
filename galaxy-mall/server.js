@@ -10,6 +10,7 @@ import {showcaseLimits,showcaseUses,projectShowcase,validateShowcase} from './sh
 import {placements,placement,orderState} from './placements.js'
 import {game,start,newUser,week,day,check,str} from './game.js'
 import {normalizeGrant,allows,grantAction,permissionCatalog} from './permissions.js'
+import {rules,ruleVersion,projectFilters} from './rules.js'
 const env=process.env,port=+(env.PORT||3000),host=env.HOST||'127.0.0.1',folder=env.DATA_DIR||'./data'
 const local=['127.0.0.1','localhost'].includes(host)
 const origin=env.APP_ORIGIN||'http://127.0.0.1:'+port
@@ -53,7 +54,7 @@ const mediaUses=(d,id)=>cinema.referenced(id)||!!one('select 1 from feedback_med
 const canStream=(d,uid,item,now)=>item.uid===uid||d.projects.some(p=>showcaseUses(p,item.id))||
  d.orders.some(o=>(o.owner===uid||orderState(o,now)==='active')&&(o.creative?.id===item.id||o.creative?.poster===item.id))
 const publicProject=p=>!!p&&p.public!==false&&p.visibility!=='private'&&!['draft','unpublished','withdrawn','blocked'].includes(p.status)
-const publicProjectData=p=>({id:p.id,name:p.name,tag:p.tag,desc:p.desc,version:p.version,s:p.s,c:p.c,aud:p.aud,facet:p.facet||'',url:p.url||'',repo:p.repo||'',tools:p.tools||'',model:p.model||'',duration:p.duration||'',change:p.change||'',showcase:projectShowcase(p)})
+const publicProjectData=p=>({id:p.id,shopId:p.owner,name:p.name,tag:p.tag,desc:p.desc,version:p.version,s:p.s,c:p.c,f:p.f,aud:p.aud,facet:p.facet||'',url:p.url||'',repo:p.repo||'',tools:p.tools||'',model:p.model||'',duration:p.duration||'',change:p.change||'',rev:p.rev,history:(p.history||[]).map(h=>({name:h.name,version:h.version,tag:h.tag,aud:h.aud,desc:h.desc,s:h.s,c:h.c,f:h.f,facet:h.facet||'',url:h.url||'',repo:h.repo||'',tools:h.tools||'',model:h.model||'',duration:h.duration||'',change:h.change||'',agent:!!h.agent,time:h.time})),team:(p.team||[]).filter(t=>t.ok).map(t=>({id:t.id,pct:t.pct,ok:true})),phase:p.phase||'',target:p.target||0,promise:p.promise||'',deadline:p.deadline||0,delivery:p.delivery||0,showcase:projectShowcase(p),terms:{reason:'登录后可查看支持条件。',options:[],weight:p.s===0?1:p.s===1?1.5:2,begin:null,tried:false,member:false}})
 function publicShare(d,type,id){
  if(type==='cinema'){
   const c=cinema.get(id);check(c?.status==='published','公开内容不存在或当前不可访问',404)
@@ -72,8 +73,12 @@ function publicShare(d,type,id){
 function publicMarket(d){
  const shops=d.people.filter(u=>u.shop).map(u=>({id:u.id,name:u.shop.name,tag:u.shop.tag,pos:u.shop.pos,mark:u.shop.mark}))
  const projects=d.projects.filter(publicProject).map(p=>({...publicProjectData(p),shopId:p.owner}))
- const publishedCinema=cinema.view(0,false).filter(c=>c.status==='published').map(c=>({id:c.id,title:c.title,type:c.type,cover:c.cover||'',summary:c.summary||''}))
- return {type:'market',shops,projects,cinema:publishedCinema}
+ const publishedCinema=cinema.view(0,false).filter(c=>c.status==='published').map(c=>({id:c.id,title:c.title,type:c.type,cover:c.cover||'',summary:c.summary||'',status:'published',owner:0,published:c.published||c.updated,updated:c.updated,views:one('select count(*) n from cinema_view where id=?',c.id).n,likes:one('select count(*) n from cinema_like where id=?',c.id).n}))
+ const publicPitches=d.projects.filter(publicProject).flatMap(p=>p.pitches.filter(x=>x.chosen).map(x=>({...x,p:p.id,shop:p.owner,by:0})))
+ const publicReputation=projects.map(p=>({id:p.id,score:new Set((d.projects.find(x=>x.id===p.id)?.reviews||[]).filter(r=>!r.machine).map(r=>r.by)).size})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score)
+ const publicOrders=d.orders.filter(o=>[1,2,3].includes(o.type)&&orderState(o,Date.now())==='active').map(o=>({id:o.id,p:o.p,type:o.type,start:o.start,end:o.end,creative:o.creative,target:o.target,copy:o.copy}))
+ const news={newest:projects.slice(-6).reverse().map(p=>p.id),pitches:publicPitches,wealth:[],ambassadors:[],reputation:publicReputation,opportunities:[],ads:publicOrders.filter(o=>o.type===3)}
+ return {type:'market',shops,projects,cinema:publishedCinema,orders:publicOrders,news,rules,ruleVersion,projectFilters}
 }
 function publicMediaAllowed(d,id){
  const item=one('select * from media where id=?',id);if(!item)return false
