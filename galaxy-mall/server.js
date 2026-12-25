@@ -8,7 +8,7 @@ import {mediaDirectory,mediaLimits,mediaType,htmlType,videoDuration,streamMedia}
 import {cinemaStore,cinemaNaturalSlots} from './cinema.js'
 import {showcaseLimits,showcaseUses,projectShowcase,validateShowcase} from './showcase.js'
 import {placements,placement,orderState} from './placements.js'
-import {game,start,newUser,week,day,check,str} from './game.js'
+import {game,start,newUser,week,day,check,str,migrateCreator,publicCreator} from './game.js'
 import {normalizeGrant,allows,grantAction,permissionCatalog} from './permissions.js'
 import {rules,ruleVersion,projectFilters} from './rules.js'
 const env=process.env,port=+(env.PORT||3000),host=env.HOST||'127.0.0.1',folder=env.DATA_DIR||'./data'
@@ -153,6 +153,8 @@ function rate(key,max){
  if(Date.now()>l.end)l={n:0,end:Date.now()+60000}
  limits.set(key,l);check(++l.n<=max,'操作频繁，请稍后再试',429)
 }
+// Issue #37：旧库惰性迁移——为 people[] 补齐创作者资料默认值。仅首次启动会改变 world（rev+1）。
+tx(d=>{migrateCreator(d)})
 function tick(){
  const now=Date.now(),ref='W-'+random().slice(0,14)
  tx(d=>game(d,0,now,logger(ref)).settle())
@@ -299,6 +301,13 @@ async function handler(req,res){
  const hash=digest(bearer?req.headers.authorization.slice(7):req.headers.cookie?.split('; ').find(k=>k.startsWith(name+'='))?.slice(name.length+1)||'')
  const t=lookup(hash)
  if(get&&path==='/api/public/market'&&!bearer)return send(res,publicMarket(JSON.parse(one('select json from world').json)))
+ const profileMatch=get&&!bearer?/^\/api\/public\/profile\/(\d+)$/.exec(path):null
+ if(profileMatch){
+  // Issue #37：游客公开读取创作者资料。白名单投影；未公开返回 {creator:null}，不含任何内容。
+  const u=JSON.parse(one('select json from world').json).people.find(x=>x.id===+profileMatch[1])
+  check(u,'居民不存在',404)
+  return send(res,{id:u.id,name:u.name,face:u.face,xp:u.xp,shop:u.shop?{name:u.shop.name,tag:u.shop.tag,pos:u.shop.pos,mark:u.shop.mark}:null,creator:publicCreator(u)})
+ }
  const publicMatch=get&&/^\/api\/public\/(cinema|project|shop)\/([a-f0-9-]+|\d+)$/.exec(path)
  if(publicMatch&&!bearer)return send(res,publicShare(JSON.parse(one('select json from world').json),publicMatch[1],publicMatch[2]))
  if(get&&path.startsWith('/media/')&&!bearer&&(!t||!t.secret)){
