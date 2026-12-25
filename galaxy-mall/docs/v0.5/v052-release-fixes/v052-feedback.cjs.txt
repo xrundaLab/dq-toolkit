@@ -1,0 +1,42 @@
+const pw=require('/Users/dq/.npm/_npx/e41f203b7505f1fb/node_modules/playwright');
+const B='http://127.0.0.1:4200',PW='SmokeTest2026!Pass',RES='opportunity-tester@example.test';
+const S='/Users/dq/Documents/银河mall/output/v052-fix-regression/';
+(async()=>{const b=await pw.chromium.launch({channel:'chrome',args:['--no-sandbox']});const c=await b.newContext({viewport:{width:1440,height:900}});const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+const click=async act=>{await p.locator(`[data-act="${act}"]:visible`).first().click();await p.waitForTimeout(600)};
+const api=(path,method='GET',body)=>p.evaluate(async([path,method,body])=>{const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return {status:r.status,json:await r.json().catch(()=>null)}},[path,method,body]);
+await p.goto(B+'/#live/home/0/0');await p.waitForTimeout(600);
+const clickAct=async act=>{await p.evaluate(a=>{const b=[...document.querySelectorAll('[data-act="'+a+'"]')].find(e=>e.offsetParent!==null)||document.querySelector('[data-act="'+a+'"]');b&&b.click()},act);await p.waitForTimeout(500)};
+if(!(await p.locator('form[data-form="login"]').count())){await clickAct('profile');await clickAct('guest-login');}
+await p.fill('form[data-form="login"] [name=email]',RES);await p.fill('form[data-form="login"] [name=password]',PW);await p.click('form[data-form="login"] button[type=submit]');await p.waitForTimeout(1200);
+const bal=async()=>{const s=await api('state');return s.json.self?.coins??null};
+const before=await bal();
+// 1) experience demo (opens window; records visit)
+await p.goto(B+'/#live/project/1');await p.waitForTimeout(800);await click('demo:1');await p.waitForTimeout(800);
+const st1=await api('state');const uid=st1.json.self?.id;const visited1=st1.json.projects.find(x=>x.id===1).visits.includes(uid);
+// 2) project experience feedback via the real form (tab 1 = 体验反馈)
+await click('tab:1');await p.waitForTimeout(500);
+const hasForm=await p.locator('form[data-form="feedback:1"]').count();
+await p.fill('form[data-form="feedback:1"] textarea[name=text]','V0.5.2 修复验证：体验流程顺畅，反馈成功写入项目记录。');
+await p.locator('form[data-form="feedback:1"] button[type=submit]').click();await p.waitForTimeout(1000);
+const toast1=await p.evaluate(()=>document.querySelector('.toast')?.textContent||'');
+const st2=await api('state');const reviews=st2.json.projects.find(x=>x.id===1).reviews.length;const myReview=st2.json.projects.find(x=>x.id===1).reviews.some(r=>r.text.includes('V0.5.2 修复验证'));
+// 3) support project (requires visit + review)
+await click('tab:0');await p.waitForTimeout(300);await click('support:1');await p.waitForTimeout(500);
+const dlg=await p.evaluate(()=>document.querySelector('#box')?.innerText.replace(/\s+/g,' ').slice(0,90));
+const choose=p.locator('#box [data-act^="choose:"]');if(await choose.count()){await choose.first().click();await p.waitForTimeout(400);}else{console.log(JSON.stringify({blockedByTerms:dlg}));await b.close();process.exit(0)}
+await p.locator('#box [data-act^="pay:"]').first().click();await p.waitForTimeout(1200);
+const after=await bal();
+// 4) duplicate submit protection: submit same feedback again → should be allowed as a new review (server-side), check no double-charge on support
+const st3=await api('state');const ledgerEntries=st3.json.log.filter(l=>l.title&&l.title.includes('支持')).length;
+// 5) duplicate submit: same text again → new review row (no client error), support again → one more deduction only
+await click('tab:1');await p.waitForTimeout(400);await p.fill('form[data-form="feedback:1"] textarea[name=text]','V0.5.2 修复验证：体验流程顺畅，反馈成功写入项目记录。');await p.locator('form[data-form="feedback:1"] button[type=submit]').click();await p.waitForTimeout(900);
+const dupToast=await p.evaluate(()=>document.querySelector('.toast')?.textContent||'');const dupErr=await p.evaluate(()=>[...document.querySelectorAll('.error,[role=alert]')].map(e=>e.textContent).join('|'));
+const stDup=await api('state');const reviewsDup=stDup.json.projects.find(x=>x.id===1).reviews.length;
+const mid=await bal();await click('tab:0');await p.waitForTimeout(300);await click('support:1');await p.waitForTimeout(400);await p.locator('#box [data-act^="pay:"]').first().click();await p.waitForTimeout(1100);const after2=await bal();
+// 6) guest cannot submit feedback (boundary)
+await c.clearCookies();await p.goto(B+'/#live/project/1');await p.waitForTimeout(800);
+const guestWrite=await api('feedback','POST',{category:'问题反馈',text:'x',key:'00000000-0000-4000-8000-000000000000'});
+const result={before,visited1,myReview,dupToast,dupErr,reviewsDup,secondSupportDeducted:mid-after2,hasForm,toast1,reviews,supportDialog:dlg,after,deducted:before-after,ledgerSupportEntries:ledgerEntries,guestFeedbackStatus:guestWrite.status,guestError:guestWrite.json?.error,pageErrors:errs};
+console.log(JSON.stringify(result));
+await p.screenshot({path:S+'FEEDBACK-after-support.png'});
+await b.close();})().catch(e=>{console.error('ERR',e.message);process.exit(1)});

@@ -17,7 +17,39 @@ export function link(s){
  return u.href
 }
 export const start=()=>({people:[],projects:[],orders:[],invest:[],pending:[],fund:1000000,rev:0,issued:Date.now()})
-export const newUser=(id,name,w)=>({id,name,face:id%9,shop:null,wear:[],owns:[],cash:0,coins:0,refunds:[],xp:0,week:w-1,tasks:{}})
+export const newUser=(id,name,w)=>({id,name,face:id%9,shop:null,wear:[],owns:[],cash:0,coins:0,refunds:[],xp:0,week:w-1,tasks:{},bio:'',creatorPublic:false,links:[],creatorUpdatedAt:0})
+// Issue #37：创作者资料默认值与惰性回填。旧库 people[] 没有这些字段，加载时补齐；仅首次补齐会改变 world。
+// Issue #37 规格：主页 URL 原始输入最长 500 字符（与前端 maxlength=500 一致）。
+// 两个数据契约要分清：
+//  - 新输入：按原始长度校验 ≤500，再经 link() 规范化（可能补尾斜杠，使结果达 501 字符）。
+//  - 已规范化值（首次保存后从库里回填、再次提交）：必须是 link() 对自身的幂等结果，才算合法，直接放行。
+// 这样规范化过程幂等，首次保存后再次编辑/保存不会失败；新输入也不可能借此绕过 500 的限制。
+// 主页 URL 原始输入上限 500（Issue #37 规格 / 前端 maxlength=500）。
+// 历史规范值例外：首次保存的 500 字符无尾斜杠 URL 经 link() 补 '/' 后以 501 字符存库，回填后再次提交必须仍可保存。
+// 是否属于历史规范值**只能由服务端依据当前用户自己的持久化 me.links 判定**（提交 URL 与本人原有链接完全相等）；
+// 客户端传入的任何标记一律不信任，否则可伪造绕过长度限制（PR39-R4-S1）。
+export const creatorUrl=(s,ownedUrls=[])=>{
+ if(!s)return ''
+ const raw=String(s)
+ if(ownedUrls.includes(raw)){const normalized=link(raw);check(normalized===raw,'主页 URL 不是已保存的规范值');return normalized}
+ check(raw.length<=500,'主页 URL 最长 500 字符')
+ return link(raw)
+}
+export function migrateCreator(d){
+ let changed=false
+ for(const u of d.people){
+  if(typeof u.bio!=='string'){u.bio='';changed=true}
+  if(typeof u.creatorPublic!=='boolean'){u.creatorPublic=false;changed=true}
+  if(!Array.isArray(u.links)){u.links=[];changed=true}
+  if(!Number.isInteger(u.creatorUpdatedAt)){u.creatorUpdatedAt=0;changed=true}
+ }
+ return changed
+}
+// 公开投影使用白名单：只输出允许公开的字段，未公开时返回 public:false 且不含内容。
+export function publicCreator(u){
+ if(!u||u.creatorPublic!==true)return null
+ return {bio:u.bio||'',links:(u.links||[]).filter(l=>l&&l.public===true&&/^https?:\/\//i.test(l.url||'')).map(l=>({name:l.name,url:l.url}))}
+}
 const weights=[1,1.5,2],costs=[10,20,30],thresholds={50:3,100:4,150:5,200:7}
 export function split(total,weights){
  const sum=weights.reduce((a,b)=>a+b,0)
@@ -187,6 +219,19 @@ export function game(d,uid,now,log,agent=false,findMedia=()=>null){
    me.name=str(a.name,18);me.avatar=avatar
    return {profile:uid}
   }
+  if(op==='creatorProfile'){
+   // Issue #37：本人写入创作者资料。uid 由会话/凭证决定，调用方无法指定他人。
+   check(a.public===undefined||typeof a.public==='boolean','公开状态无效')
+   const bio=str(a.bio??'',120,false)
+   const links=Array.isArray(a.links)?a.links:[]
+   check(links.length<=5,'外部主页最多 5 条')
+   // 写入前快照本人原有 URL（仅本人持久化数据，用于识别未修改的历史规范值）
+   const ownedUrls=me.links.map(l=>l.url)
+   const next=links.map(l=>({name:str(l?.name??'',40,false),url:l?.url?creatorUrl(l.url,ownedUrls):'',public:l?.public===true}))
+   check(next.every(l=>!l.url||l.name),'请填写主页名称')
+   me.bio=bio;me.creatorPublic=a.public===true;me.links=next;me.creatorUpdatedAt=now
+   return {profile:uid,creator:{bio:me.bio,public:me.creatorPublic,links:me.links,updatedAt:me.creatorUpdatedAt}}
+  }
   if(op==='rent'||op==='edit'){
    let pos=op==='edit'?me.shop?.pos:Number(a.pos)
    check(prices[pos]&&(op==='edit'||(!me.shop&&!d.people.some(x=>x.shop?.pos===pos))),'铺位已占用或无效，请刷新地图',409)
@@ -346,9 +391,9 @@ export function game(d,uid,now,log,agent=false,findMedia=()=>null){
   }
  }
  function view(){
-  const people=d.people.map(u=>({id:u.id,name:u.name,shop:u.shop,face:u.face,avatar:u.avatar,wear:u.wear,xp:u.xp,cash:u.cash/100}))
+  const people=d.people.map(u=>({id:u.id,name:u.name,shop:u.shop,face:u.face,avatar:u.avatar,wear:u.wear,xp:u.xp,cash:u.cash/100,creator:publicCreator(u)}))
   const projects=d.projects.map(p=>({...p,showcase:projectShowcase(p),terms:terms(p),leads:agent?[]:p.leads.filter(x=>x.by===uid||p.owner===uid)}))
-  return {people,projects,orders:d.orders.filter(o=>o.owner===uid||orderState(o,now)==='active'),news:news(),projectFilters,rev:d.rev,pid:uid,week:w,next:monday(w+1),fund:d.fund/100,rules,ruleVersion,issued:d.issued,invest:d.invest.filter(x=>x.by===uid),pending:d.pending.filter(x=>x.id===uid),self:{coins:amount(me)/100,owns:me.owns,tasks:me.tasks,refunds:me.refunds}}
+  return {people,projects,orders:d.orders.filter(o=>o.owner===uid||orderState(o,now)==='active'),news:news(),projectFilters,rev:d.rev,pid:uid,week:w,next:monday(w+1),fund:d.fund/100,rules,ruleVersion,issued:d.issued,invest:d.invest.filter(x=>x.by===uid),pending:d.pending.filter(x=>x.id===uid),self:{coins:amount(me)/100,owns:me.owns,tasks:me.tasks,refunds:me.refunds,creator:{bio:me.bio||'',public:me.creatorPublic===true,links:(me.links||[]).map(l=>({name:l.name,url:l.url,public:l.public===true})),updatedAt:me.creatorUpdatedAt||0}}}
  }
  return {write,settle,view,terms,adQuote,news}
 }

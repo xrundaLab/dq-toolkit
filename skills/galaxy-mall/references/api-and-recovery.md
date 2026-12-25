@@ -9,6 +9,10 @@ python3 scripts/mall.py rules
 python3 scripts/mall.py media-list
 python3 scripts/mall.py cinema
 python3 scripts/mall.py cinema-show 内容UUID
+python3 scripts/mall.py public-read cinema 内容UUID
+python3 scripts/mall.py public-read project 项目ID
+python3 scripts/mall.py public-read shop 店铺主创ID
+python3 scripts/mall.py public-market
 python3 scripts/mall.py opportunities
 ```
 
@@ -68,4 +72,4 @@ python3 scripts/mall.py feedback-list
 - 网络超时：用完全相同参数、凭证和原 key 重试。先查对象和媒体列表，确认是否已有回执。
 - 保存后预览异常：保留 ID，重新 GET 内容与 revision；不能创建第二份草稿掩盖失败。
 
-授权令牌不写入日志或预览 URL。URL 只定位草稿；匿名分享不支持。打开 URL 要求登录并核验所有者，登录后回到原内容。
+`public-market` 和 `public-read` 仅匿名 GET 游客可浏览的公开街区信息及已发布影院、公开项目和已开店铺的公开字段；不发送 GALAXY_TOKEN。服务端对草稿、下架或无效对象返回拒绝。分享页按标准 `#live/cinema/UUID`、`#live/project/ID`、`#live/shop/OWNER_ID` 路由定位，不含 token 或查询参数。项目应用机会是主创与推荐人的私有跟进记录，不在公开响应中；当前没有公开机会发布字段。草稿 URL 仍要求登录并核验对象归属，分享链接不改变 Agent scope。

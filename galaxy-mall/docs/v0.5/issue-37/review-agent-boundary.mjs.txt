@@ -1,0 +1,9 @@
+const B='http://127.0.0.1:4204';
+const j=async r=>({s:r.status,b:await r.json().catch(()=>null)});
+const login=await fetch(B+'/api/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:B},body:JSON.stringify({email:'owner@example.test',password:'D2Test2026!Pass'})});const A=login.headers.get('set-cookie')?.split(';')[0];
+const grant=async scopes=>(await j(await fetch(B+'/api/grant',{method:'POST',headers:{'Content-Type':'application/json',Origin:B,Cookie:A},body:JSON.stringify({scopes,expiresInMs:3600000})}))).b.token;
+const ro=await grant([{module:'profile',actions:['read'],range:'own',ids:[]}]),rw=await grant([{module:'profile',actions:['edit'],range:'own',ids:[]}]);
+const w1=await j(await fetch(B+'/api/action',{method:'POST',headers:{'Content-Type':'application/json',Origin:B,Authorization:'Bearer '+ro},body:JSON.stringify({op:'creatorProfile',public:true,bio:'x',links:[],key:crypto.randomUUID()})}));
+const w2=await j(await fetch(B+'/api/action',{method:'POST',headers:{'Content-Type':'application/json',Origin:B,Authorization:'Bearer '+rw},body:JSON.stringify({op:'creatorProfile',public:true,bio:'agent-edited-self',links:[{name:'A',url:'https://a.dev'}],key:crypto.randomUUID()})}));
+const st=await j(await fetch(B+'/api/state',{headers:{Cookie:A}}));
+console.log(JSON.stringify({readOnlyWrite:w1.s,readOnlyErr:w1.b?.error,editWrite:w2.s,selfBio:st.b.self.creator.bio,newLinkPublicDefault:st.b.self.creator.links.find(l=>l.name==='A')?.public}));

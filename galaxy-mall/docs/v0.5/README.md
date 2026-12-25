@@ -1,6 +1,6 @@
 # 银河Mall V0.5 后续迭代基线
 
-状态：V0.5.1 发布收口中。用户已确认本轮 P0/P1 产品验收通过；P2 全站视觉巡检不阻塞本次发布，生产业务页面及真实 Agent 业务冒烟由 WorkBuddy 独立执行。技术部署完成不等于生产业务验收通过。测试、备份、迁移与 WorkBuddy 交接状态见 [发布交接记录](release-handoff.md)。
+状态：V0.5.2 发布候选（[PR #44](https://github.com/xrundaLab/dq-toolkit/pull/44)，待合并与部署）。V0.5.2 已通过 WorkBuddy 独立验收（无 P0/P1/P2），在 V0.5.1 之上交付游客模式与公开分享 [#33](https://github.com/xrundaLab/dq-toolkit/issues/33)、居民身份证与创作者资料 [#30](https://github.com/xrundaLab/dq-toolkit/issues/30) 及其持久化 [#37](https://github.com/xrundaLab/dq-toolkit/issues/37)；P2 全站视觉巡检 #31 不阻塞本次发布，生产业务页面及真实 Agent 业务冒烟由 WorkBuddy 独立执行。技术部署完成不等于生产业务验收通过。测试、备份、迁移与 WorkBuddy 交接状态见 [发布交接记录](release-handoff.md)。
 
 ## 目标与范围
 
@@ -30,7 +30,7 @@
 4. 外部项目和报告不自动认作委托人原创。来源、许可与事实需可追溯；缺失的非必填信息留空，禁止编造。
 5. 复用 Node.js、SQLite、媒体目录、现有登录和部署模式；保护旧项目、媒体、引用和账本。未经用户确认不部署生产。
 
-6. 草稿预览默认要求登录并校验归属；登录完成后回到原草稿，不另签凭证，不支持匿名分享。
+6. 草稿预览默认要求登录并校验归属；登录完成后回到原草稿，不另签凭证。已发布公开对象的游客分享能力另见 [Issue #33 实现记录](issue-33-implementation.md)。
 7. 授权支持本人全部项目、本人全部影院内容或指定对象；谨慎动作在明确授权且符合权限/额度时自主执行；仅真正高危操作硬性保护。
 8. 反馈图片复用存储但标记用途并独立访问控制，不进一般素材选择器；用户可见说明与内部备注分开。已在 #25 实施。
 9. 保持 V0.5 版本系列，完成实现与验收后再定发布号。
@@ -45,6 +45,6 @@
 
 ## 任务跟踪
 
-草稿预览默认要求登录及归属校验；登录后直接返回原草稿，不再签发凭证。本轮不提供匿名分享。反馈图片沿用现有合理数量/大小/格式限制并在界面明示；使用统一媒体存储，但标记 feedback 用途并独立访问控制，不进入常规素材选择器。处理说明分为用户可见说明与管理员内部备注。正式版本为 V0.5.1。
+草稿预览默认要求登录及归属校验；登录后直接返回原草稿，不再签发凭证。已发布公开内容允许游客只读浏览，草稿继续受登录和归属校验保护，详见 [Issue #33 实现记录](issue-33-implementation.md)。反馈图片沿用现有合理数量/大小/格式限制并在界面明示；使用统一媒体存储，但标记 feedback 用途并独立访问控制，不进入常规素材选择器。处理说明分为用户可见说明与管理员内部备注。正式版本为 V0.5.1。
 
 Milestone：[银河Mall V0.5 后续迭代：Agent工作流与反馈 #4](https://github.com/xrundaLab/dq-toolkit/milestone/4)。既有 [#14](https://github.com/xrundaLab/dq-toolkit/issues/14)、[#16](https://github.com/xrundaLab/dq-toolkit/issues/16)、[#17](https://github.com/xrundaLab/dq-toolkit/issues/17) 复用并纳入；新增 [#24](https://github.com/xrundaLab/dq-toolkit/issues/24)、[#25](https://github.com/xrundaLab/dq-toolkit/issues/25)、[#26](https://github.com/xrundaLab/dq-toolkit/issues/26)、[#27 应用机会](https://github.com/xrundaLab/dq-toolkit/issues/27)、[#28 项目筛选分类](https://github.com/xrundaLab/dq-toolkit/issues/28)、[#29 影院详情](https://github.com/xrundaLab/dq-toolkit/issues/29)。

@@ -1,0 +1,638 @@
+{
+ "total": 90,
+ "pass": 90,
+ "desktop": "45/45",
+ "mobile": "45/45",
+ "rows": [
+  {
+   "id": "AUTH-G1",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "游客可访问地图并看到店铺招牌",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G2",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "游客可访问公开店铺并看到店名与查看店长入口",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G3",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "游客可访问公开项目 #1，且不可访问私密项目 #4",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G4",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "游客可浏览影院列表与已发布图文详情",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G6",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "游客点赞弹出登录提示；进入登录页后浏览器返回恢复原页与滚动位置",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G7",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "游客提交反馈弹出登录提示，继续浏览关闭弹窗（提示文案为「此操作」）",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-L1",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "正常登录进入地图且显示登录态",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-L2",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "退出登录回到游客态且 /api/state 返回 401",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G10",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "助手页登录后回跳 #live/agent 并恢复助手内容",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G9",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "有站内历史时登录页浏览器返回恢复原路由与滚动",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-ERR",
+   "module": "登录与游客模式",
+   "viewport": "1440x900",
+   "expect": "运行期间无页面异常",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G1",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "游客可访问地图并看到店铺招牌",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G2",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "游客可访问公开店铺并看到店名与查看店长入口",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G3",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "游客可访问公开项目 #1，且不可访问私密项目 #4",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G4",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "游客可浏览影院列表与已发布图文详情",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G6",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "游客点赞弹出登录提示；进入登录页后浏览器返回恢复原页与滚动位置",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G7",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "游客提交反馈弹出登录提示，继续浏览关闭弹窗（提示文案为「此操作」）",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-L1",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "正常登录进入地图且显示登录态",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-L2",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "退出登录回到游客态且 /api/state 返回 401",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G10",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "助手页登录后回跳 #live/agent 并恢复助手内容",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-G9",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "有站内历史时登录页浏览器返回恢复原路由与滚动",
+   "result": "PASS"
+  },
+  {
+   "id": "AUTH-ERR",
+   "module": "登录与游客模式",
+   "viewport": "390x844",
+   "expect": "运行期间无页面异常",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C1",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "本人查看自己身份证：姓名/店铺/创作者资料/4个账户按钮",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C3",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "本人视角 ↔ 游客预览双向切换",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C4",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "整体公开开关关闭后游客视图隐藏创作者资料，恢复后重现",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C7",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "编辑态链接新增、上移、下移、删除",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C6a",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "编辑后取消：简介恢复原值且重进编辑无残留",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C5",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "单条主页链接公开控制与保存：游客预览仅显示公开链接",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C10",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "桌面/移动端无横向溢出，按钮高度一致",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C8",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "店铺入口与店内荣誉入口",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-ERR1",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "本人流程无未捕获页面异常",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C2a",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "游客从公开店铺点「查看店长」查看其他居民身份证",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C2b",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "普通居民查看其他居民（#1）身份证：无账户操作/编辑开关/游客预览",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C9",
+   "module": "居民身份证（PR #36）",
+   "viewport": "1440x900",
+   "expect": "账户操作仅本人可见（普通居民无「管理账号」）",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C1",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "本人查看自己身份证：姓名/店铺/创作者资料/4个账户按钮",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C3",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "本人视角 ↔ 游客预览双向切换",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C4",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "整体公开开关关闭后游客视图隐藏创作者资料，恢复后重现",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C7",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "编辑态链接新增、上移、下移、删除",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C6a",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "编辑后取消：简介恢复原值且重进编辑无残留",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C5",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "单条主页链接公开控制与保存：游客预览仅显示公开链接",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C10",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "桌面/移动端无横向溢出，按钮高度一致",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C8",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "店铺入口与店内荣誉入口",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-ERR1",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "本人流程无未捕获页面异常",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C2a",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "游客从公开店铺点「查看店长」查看其他居民身份证",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C2b",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "普通居民查看其他居民（#1）身份证：无账户操作/编辑开关/游客预览",
+   "result": "PASS"
+  },
+  {
+   "id": "CARD-C9",
+   "module": "居民身份证（PR #36）",
+   "viewport": "390x844",
+   "expect": "账户操作仅本人可见（普通居民无「管理账号」）",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-A1",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "1440x900",
+   "expect": "简介/正文/推荐理由/Markdown标题/画廊/具名链接/来源作者版权/布局/空字段",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-A2",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "1440x900",
+   "expect": "简介/正文/推荐理由/Markdown标题/画廊/具名链接/来源作者版权/布局/空字段",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-A3",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "1440x900",
+   "expect": "简介/正文/推荐理由/Markdown标题/画廊/具名链接/来源作者版权/布局/空字段",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-A4-empty-body",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "1440x900",
+   "expect": "简介/正文/推荐理由/Markdown标题/画廊/具名链接/来源作者版权/布局/空字段",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-GUEST",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "1440x900",
+   "expect": "游客可直接阅读已发布图文详情",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-ERR",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "1440x900",
+   "expect": "无未捕获页面异常",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-A1",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "390x844",
+   "expect": "简介/正文/推荐理由/Markdown标题/画廊/具名链接/来源作者版权/布局/空字段",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-A2",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "390x844",
+   "expect": "简介/正文/推荐理由/Markdown标题/画廊/具名链接/来源作者版权/布局/空字段",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-A3",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "390x844",
+   "expect": "简介/正文/推荐理由/Markdown标题/画廊/具名链接/来源作者版权/布局/空字段",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-A4-empty-body",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "390x844",
+   "expect": "简介/正文/推荐理由/Markdown标题/画廊/具名链接/来源作者版权/布局/空字段",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-GUEST",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "390x844",
+   "expect": "游客可直接阅读已发布图文详情",
+   "result": "PASS"
+  },
+  {
+   "id": "CIN-ERR",
+   "module": "影院文章详情（PR #35）",
+   "viewport": "390x844",
+   "expect": "无未捕获页面异常",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-Z1",
+   "module": "地图与商业街",
+   "viewport": "1440x900",
+   "expect": "地图缩放切换全景/街区",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-S1",
+   "module": "地图与商业街",
+   "viewport": "1440x900",
+   "expect": "进入店铺并出店返回地图；店铺名称与位置显示",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-P1",
+   "module": "地图与商业街",
+   "viewport": "1440x900",
+   "expect": "项目集市展示与项目详情",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-N1",
+   "module": "地图与商业街",
+   "viewport": "1440x900",
+   "expect": "商报与广告公司页面",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-R1",
+   "module": "地图与商业街",
+   "viewport": "1440x900",
+   "expect": "榜单（财富榜/口碑榜）与相关入口（大屏/商报）",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-B1",
+   "module": "地图与商业街",
+   "viewport": "1440x900",
+   "expect": "顶部导航切换与浏览器返回",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-G1",
+   "module": "地图与商业街",
+   "viewport": "1440x900",
+   "expect": "游客地图显示店铺招牌",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-ERR",
+   "module": "地图与商业街",
+   "viewport": "1440x900",
+   "expect": "无未捕获页面异常",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-Z1",
+   "module": "地图与商业街",
+   "viewport": "390x844",
+   "expect": "地图缩放切换全景/街区",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-S1",
+   "module": "地图与商业街",
+   "viewport": "390x844",
+   "expect": "进入店铺并出店返回地图；店铺名称与位置显示",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-P1",
+   "module": "地图与商业街",
+   "viewport": "390x844",
+   "expect": "项目集市展示与项目详情",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-N1",
+   "module": "地图与商业街",
+   "viewport": "390x844",
+   "expect": "商报与广告公司页面",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-R1",
+   "module": "地图与商业街",
+   "viewport": "390x844",
+   "expect": "榜单（财富榜/口碑榜）与相关入口（大屏/商报）",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-B1",
+   "module": "地图与商业街",
+   "viewport": "390x844",
+   "expect": "顶部导航切换与浏览器返回",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-G1",
+   "module": "地图与商业街",
+   "viewport": "390x844",
+   "expect": "游客地图显示店铺招牌",
+   "result": "PASS"
+  },
+  {
+   "id": "MAP-ERR",
+   "module": "地图与商业街",
+   "viewport": "390x844",
+   "expect": "无未捕获页面异常",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A1",
+   "module": "账户及经营功能",
+   "viewport": "1440x900",
+   "expect": "个人资料编辑入口与店铺资料页",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A2",
+   "module": "账户及经营功能",
+   "viewport": "1440x900",
+   "expect": "钱包与账户余额展示",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A3",
+   "module": "账户及经营功能",
+   "viewport": "1440x900",
+   "expect": "点赞操作（登录用户）",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A4",
+   "module": "账户及经营功能",
+   "viewport": "1440x900",
+   "expect": "经营流水与已有功能（草稿箱/吆喝/反馈）",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A5a",
+   "module": "账户及经营功能",
+   "viewport": "1440x900",
+   "expect": "管理员可见「管理账号」与全部反馈",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A3b",
+   "module": "账户及经营功能",
+   "viewport": "1440x900",
+   "expect": "普通居民支持非本人项目（余额变化）",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A5b",
+   "module": "账户及经营功能",
+   "viewport": "1440x900",
+   "expect": "普通居民无管理账号与全部反馈权限",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-ERR",
+   "module": "账户及经营功能",
+   "viewport": "1440x900",
+   "expect": "无未捕获页面异常",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A1",
+   "module": "账户及经营功能",
+   "viewport": "390x844",
+   "expect": "个人资料编辑入口与店铺资料页",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A2",
+   "module": "账户及经营功能",
+   "viewport": "390x844",
+   "expect": "钱包与账户余额展示",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A3",
+   "module": "账户及经营功能",
+   "viewport": "390x844",
+   "expect": "点赞操作（登录用户）",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A4",
+   "module": "账户及经营功能",
+   "viewport": "390x844",
+   "expect": "经营流水与已有功能（草稿箱/吆喝/反馈）",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A5a",
+   "module": "账户及经营功能",
+   "viewport": "390x844",
+   "expect": "管理员可见「管理账号」与全部反馈",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A3b",
+   "module": "账户及经营功能",
+   "viewport": "390x844",
+   "expect": "普通居民支持非本人项目（余额变化）",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-A5b",
+   "module": "账户及经营功能",
+   "viewport": "390x844",
+   "expect": "普通居民无管理账号与全部反馈权限",
+   "result": "PASS"
+  },
+  {
+   "id": "ACC-ERR",
+   "module": "账户及经营功能",
+   "viewport": "390x844",
+   "expect": "无未捕获页面异常",
+   "result": "PASS"
+  }
+ ]
+}

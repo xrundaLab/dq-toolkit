@@ -6,10 +6,11 @@ import {promisify} from 'node:util'
 import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import {mediaDirectory,mediaLimits,mediaType,htmlType,videoDuration,streamMedia} from './media.js'
 import {cinemaStore,cinemaNaturalSlots} from './cinema.js'
-import {showcaseLimits,showcaseUses,validateShowcase} from './showcase.js'
+import {showcaseLimits,showcaseUses,projectShowcase,validateShowcase} from './showcase.js'
 import {placements,placement,orderState} from './placements.js'
-import {game,start,newUser,week,day,check,str} from './game.js'
+import {game,start,newUser,week,day,check,str,migrateCreator,publicCreator} from './game.js'
 import {normalizeGrant,allows,grantAction,permissionCatalog} from './permissions.js'
+import {rules,ruleVersion,projectFilters} from './rules.js'
 const env=process.env,port=+(env.PORT||3000),host=env.HOST||'127.0.0.1',folder=env.DATA_DIR||'./data'
 const local=['127.0.0.1','localhost'].includes(host)
 const origin=env.APP_ORIGIN||'http://127.0.0.1:'+port
@@ -52,6 +53,37 @@ const mediaUses=(d,id)=>cinema.referenced(id)||!!one('select 1 from feedback_med
  d.orders.some(o=>o.creative?.id===id||o.creative?.poster===id)
 const canStream=(d,uid,item,now)=>item.uid===uid||d.projects.some(p=>showcaseUses(p,item.id))||
  d.orders.some(o=>(o.owner===uid||orderState(o,now)==='active')&&(o.creative?.id===item.id||o.creative?.poster===item.id))
+const publicProject=p=>!!p&&p.public!==false&&p.visibility!=='private'&&!['draft','unpublished','withdrawn','blocked'].includes(p.status)
+const publicProjectData=p=>({id:p.id,shopId:p.owner,name:p.name,tag:p.tag,desc:p.desc,version:p.version,s:p.s,c:p.c,f:p.f,aud:p.aud,facet:p.facet||'',url:p.url||'',repo:p.repo||'',tools:p.tools||'',model:p.model||'',duration:p.duration||'',change:p.change||'',rev:p.rev,history:(p.history||[]).map(h=>({name:h.name,version:h.version,tag:h.tag,aud:h.aud,desc:h.desc,s:h.s,c:h.c,f:h.f,facet:h.facet||'',url:h.url||'',repo:h.repo||'',tools:h.tools||'',model:h.model||'',duration:h.duration||'',change:h.change||'',agent:!!h.agent,time:h.time})),team:(p.team||[]).filter(t=>t.ok).map(t=>({id:t.id,pct:t.pct,ok:true})),phase:p.phase||'',target:p.target||0,promise:p.promise||'',deadline:p.deadline||0,delivery:p.delivery||0,showcase:projectShowcase(p),terms:{reason:'登录后可查看支持条件。',options:[],weight:p.s===0?1:p.s===1?1.5:2,begin:null,tried:false,member:false}})
+function publicShare(d,type,id){
+ if(type==='cinema'){
+  const c=cinema.get(id);check(c?.status==='published','公开内容不存在或当前不可访问',404)
+  const {owner,...content}=c
+  return {type,content:{...content,likes:one('select count(*) n from cinema_like where id=?',id).n,views:one('select count(*) n from cinema_view where id=?',id).n}}
+ }
+ if(type==='project'){
+  const p=d.projects.find(x=>x.id===Number(id));check(publicProject(p),'公开项目不存在或当前不可访问',404)
+  const relatedCinema=cinema.view(0,false).filter(c=>c.status==='published'&&c.project===p.id).map(c=>({id:c.id,title:c.title,type:c.type}))
+  return {type,project:publicProjectData(p),relatedCinema}
+ }
+ const u=d.people.find(x=>x.id===Number(id));check(u?.shop,'公开店铺不存在或当前不可访问',404)
+ const projects=d.projects.filter(p=>publicProject(p)&&(p.owner===u.id||p.team?.some(t=>t.id===u.id&&t.ok))).map(publicProjectData)
+ return {type,shop:{id:u.id,name:u.shop.name,tag:u.shop.tag,pos:u.shop.pos,mark:u.shop.mark},projects}
+}
+function publicMarket(d){
+ const shops=d.people.filter(u=>u.shop).map(u=>({id:u.id,name:u.shop.name,tag:u.shop.tag,pos:u.shop.pos,mark:u.shop.mark}))
+ const projects=d.projects.filter(publicProject).map(p=>({...publicProjectData(p),shopId:p.owner}))
+ const publishedCinema=cinema.view(0,false).filter(c=>c.status==='published').map(c=>({id:c.id,title:c.title,type:c.type,cover:c.cover||'',summary:c.summary||'',status:'published',owner:0,published:c.published||c.updated,updated:c.updated,views:one('select count(*) n from cinema_view where id=?',c.id).n,likes:one('select count(*) n from cinema_like where id=?',c.id).n}))
+ const publicPitches=d.projects.filter(publicProject).flatMap(p=>p.pitches.filter(x=>x.chosen).map(x=>({...x,p:p.id,shop:p.owner,by:0})))
+ const publicReputation=projects.map(p=>({id:p.id,score:new Set((d.projects.find(x=>x.id===p.id)?.reviews||[]).filter(r=>!r.machine).map(r=>r.by)).size})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score)
+ const publicOrders=d.orders.filter(o=>[1,2,3].includes(o.type)&&orderState(o,Date.now())==='active').map(o=>({id:o.id,p:o.p,type:o.type,start:o.start,end:o.end,creative:o.creative,target:o.target,copy:o.copy}))
+ const news={newest:projects.slice(-6).reverse().map(p=>p.id),pitches:publicPitches,wealth:[],ambassadors:[],reputation:publicReputation,opportunities:[],ads:publicOrders.filter(o=>o.type===3)}
+ return {type:'market',shops,projects,cinema:publishedCinema,orders:publicOrders,news,rules,ruleVersion,projectFilters,permissions:{tree:permissionCatalog.tree},promotions:{placements}}
+}
+function publicMediaAllowed(d,id){
+ const item=one('select * from media where id=?',id);if(!item)return false
+ return d.projects.some(p=>publicProject(p)&&showcaseUses(p,id))||cinema.view(0,false).some(c=>c.status==='published'&&(c.cover===id||c.file===id||c.images?.includes(id)))
+}
 const stable=value=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?
  Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value
 const binding=a=>digest(encode(stable(Object.fromEntries(Object.entries(a).filter(([k])=>k!=='key')))))
@@ -121,6 +153,8 @@ function rate(key,max){
  if(Date.now()>l.end)l={n:0,end:Date.now()+60000}
  limits.set(key,l);check(++l.n<=max,'操作频繁，请稍后再试',429)
 }
+// Issue #37：旧库惰性迁移——为 people[] 补齐创作者资料默认值。仅首次启动会改变 world（rev+1）。
+tx(d=>{migrateCreator(d)})
 function tick(){
  const now=Date.now(),ref='W-'+random().slice(0,14)
  tx(d=>game(d,0,now,logger(ref)).settle())
@@ -266,8 +300,32 @@ async function handler(req,res){
  }
  const hash=digest(bearer?req.headers.authorization.slice(7):req.headers.cookie?.split('; ').find(k=>k.startsWith(name+'='))?.slice(name.length+1)||'')
  const t=lookup(hash)
+ if(get&&path==='/api/public/market'&&!bearer)return send(res,publicMarket(JSON.parse(one('select json from world').json)))
+ const profileMatch=get&&!bearer?/^\/api\/public\/profile\/(\d+)$/.exec(path):null
+ if(profileMatch){
+  // Issue #37：游客公开读取创作者资料。白名单投影；未公开返回 {creator:null}，不含任何内容。
+  const u=JSON.parse(one('select json from world').json).people.find(x=>x.id===+profileMatch[1])
+  check(u,'居民不存在',404)
+  return send(res,{id:u.id,name:u.name,face:u.face,xp:u.xp,shop:u.shop?{name:u.shop.name,tag:u.shop.tag,pos:u.shop.pos,mark:u.shop.mark}:null,creator:publicCreator(u)})
+ }
+ const publicMatch=get&&/^\/api\/public\/(cinema|project|shop)\/([a-f0-9-]+|\d+)$/.exec(path)
+ if(publicMatch&&!bearer)return send(res,publicShare(JSON.parse(one('select json from world').json),publicMatch[1],publicMatch[2]))
+ if(get&&path.startsWith('/media/')&&!bearer&&(!t||!t.secret)){
+  const id=path.slice(7),item=/^[a-f0-9]{64}$/.test(id)?one('select * from media where id=?',id):null
+  const d=JSON.parse(one('select json from world').json)
+  if(item&&publicMediaAllowed(d,id)){
+   if(item.kind==='html')res.setHeader('Content-Security-Policy',"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
+   return streamMedia(req,res,mediaDir+'/'+id,item)
+  }
+ }
  check(t&&!!t.grantData===!!bearer,'请重新登录',401)
  const uid=t.uid,isAdmin=!bearer&&t.email===admin,g=bearer?JSON.parse(t.grantData):null
+ if(publicMatch&&bearer){
+  const d=JSON.parse(one('select json from world').json),type=publicMatch[1],id=publicMatch[2],owner=type==='cinema'?cinema.get(id)?.owner:type==='project'?d.projects.find(p=>p.id===Number(id))?.owner:type==='shop'?Number(id):null
+  const allowed=type!=='shop'&&g?.version===1&&g.scopes.some(s=>s.module===(type==='cinema'?'cinema':'projects')&&s.actions.includes('read')&&(s.range==='own'?owner===uid:s.ids.includes(type==='cinema'?id:Number(id))))
+  check(allowed,'委托未包含此公开对象的读取范围',403)
+  return send(res,publicShare(d,type,id))
+ }
  if(g?.op==='ledger'){
   check(t.email===admin&&get&&path==='/api/ledger','仅可读取运营流水',403)
   const q=new URL(req.url,origin).searchParams
