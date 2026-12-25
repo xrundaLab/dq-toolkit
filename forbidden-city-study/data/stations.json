@@ -1,0 +1,104 @@
+{
+  "version": "0.1",
+  "source": "资料包 01_路线与空间.md（V0.1 · 2026-12-25）",
+  "label": "教学示意图｜不按比例，不能用于导航",
+  "disclaimer": "教学示意，非测绘复原",
+  "canvas": { "width": 360, "height": 760 },
+  "landmarks": [
+    {
+      "id": "river",
+      "name": "内金水河与五桥",
+      "u": 180,
+      "v": 573,
+      "note": "在午门与太和门之间。桥是地标，不增设第六道关卡。",
+      "sources": ["https://img.dpm.org.cn/Uploads/pdf/5041/T00066_00.pdf"]
+    },
+    {
+      "id": "santai",
+      "name": "三台",
+      "u": 180,
+      "v": 230,
+      "note": "S03、S04、S05 共用三级抬升的基座，平面近“土”字。",
+      "sources": ["https://www.dpm.org.cn/classify_detail/160855.html"]
+    }
+  ],
+  "stations": [
+    {
+      "id": "S01",
+      "name": "午门",
+      "u": 180,
+      "v": 690,
+      "kind": "gate",
+      "built": "明永乐十八年（1420）建成",
+      "formerNames": [],
+      "formerNamesNote": "院方条目未列前名，不另补旧称",
+      "kid": "这是紫禁城的正门。从空中往下看，它像一个大大的“凹”字，两翼向南伸出来，像两只伸出来的手臂。",
+      "clues": ["俯看像“凹”字", "两翼向南伸出"],
+      "quizIds": [],
+      "sources": ["https://www.dpm.org.cn/explore/building/236454.html"]
+    },
+    {
+      "id": "S02",
+      "name": "太和门",
+      "u": 180,
+      "v": 495,
+      "kind": "door",
+      "built": "",
+      "formerNames": ["奉天门", "皇极门（1562）", "太和门（1645）"],
+      "kid": "外朝的正门。门前有弯弯的内金水河和五座桥，还有一对铜狮。它和太和殿差一个字：过了桥先看见门，门后那片大广场的那头，才是大殿。",
+      "clues": ["门前有内金水河与一对铜狮", "门顶是重檐歇山顶"],
+      "quizIds": ["Q01"],
+      "sources": ["https://www.dpm.org.cn/explore/building/236439.html", "https://img.dpm.org.cn/Uploads/pdf/5041/T00066_00.pdf"]
+    },
+    {
+      "id": "S03",
+      "name": "太和殿",
+      "u": 180,
+      "v": 300,
+      "kind": "hall",
+      "entry": "hall",
+      "built": "",
+      "formerNames": ["奉天殿", "皇极殿（1562）", "太和殿（1645）"],
+      "formerNamesNote": "“金銮殿”是俗称",
+      "kid": "穿过太和门，隔着大广场望见三大殿的第一座。它有上下两道屋檐，屋顶叫重檐庑殿顶，在古代建筑中等级很高。古时候，这里举行过隆重的大典。",
+      "clues": ["重檐庑殿顶", "三大殿里从南往北第一座"],
+      "quizIds": ["Q02", "Q03", "Q04"],
+      "sources": ["https://www.dpm.org.cn/explore/building/236465.html", "https://www.dpm.org.cn/lemmas/241669.html", "https://www.dpm.org.cn/building/talk/223525.html"]
+    },
+    {
+      "id": "S04",
+      "name": "中和殿",
+      "u": 180,
+      "v": 191,
+      "kind": "square",
+      "built": "",
+      "formerNames": ["华盖殿", "中极殿（嘉靖时重修后）", "中和殿（1645）"],
+      "kid": "夹在两座大殿之间，平面正方。屋顶是单檐四角攒尖，四个方向的屋面向中间收起，像一把撑开的方伞，顶上有金色宝顶。皇帝去太和殿参加大典前，曾在这里稍作休息。",
+      "clues": ["平面正方", "单檐四角攒尖，有金色宝顶"],
+      "quizIds": [],
+      "sources": ["https://www.dpm.org.cn/explore/building/236464.html"]
+    },
+    {
+      "id": "S05",
+      "name": "保和殿",
+      "u": 180,
+      "v": 105,
+      "kind": "hall",
+      "entry": "rear",
+      "built": "",
+      "formerNames": ["谨身殿", "建极殿（嘉靖时重修后）", "保和殿（1645）"],
+      "formerNamesNote": "清初皇帝暂居时还分别称位育宫、清宁宫",
+      "kid": "在中和殿以北，也有上下两道屋檐，屋顶是重檐歇山顶。清代这里办过宴会，从乾隆年间开始还举行过殿试，也就是皇帝主持的科举考试最后一关。转到殿后，能看到刻着九条龙的云龙阶石。",
+      "clues": ["重檐歇山顶", "上下檐角各列九个小兽"],
+      "quizIds": ["Q05"],
+      "sources": ["https://www.dpm.org.cn/explore/building/236434.html", "https://www.dpm.org.cn/Uploads/pdf/1600/T00094_00.pdf"]
+    }
+  ],
+  "rear": {
+    "id": "S05.rear",
+    "name": "保和殿后 · 云龙阶石",
+    "u": 180,
+    "v": 48,
+    "hint": "正在回头看（镜头朝南），地图北向保持不变"
+  }
+}

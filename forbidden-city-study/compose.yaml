@@ -1,0 +1,8 @@
+# 本地预览：docker compose up --build → http://localhost:3000
+# Coolify 部署时由平台构建（构建上下文 forbidden-city-study/，Dockerfile），无需此文件。
+services:
+  gugong:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
