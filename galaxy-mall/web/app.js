@@ -686,7 +686,7 @@ function profile(u,guest=false,editing=false){
  const creator=editing?'<section class="rc-section rc-editing"><h2 class="rc-tab">'+pxStar+'创作者资料</h2>'+toggle+
   '<label class="rc-bio-edit">个人简介<textarea rows="2" name="creatorBio" maxlength="120" data-creator-bio placeholder="介绍你的创作方向、兴趣或正在做的事">'+esc(d.bio)+'</textarea><small data-creator-count>'+d.bio.length+' / 120</small></label>'+
   '<div class="rc-links-title"><b>外部主页</b><span>'+d.links.length+' / 5</span></div>'+
-  d.links.map((l,i)=>'<div class="rc-link-edit"><div class="rc-link-edit-head"><span>主页 '+(i+1)+'</span><div class="rc-link-tools">'+btn('creator-up:'+i,'↑','rc-iconbtn','上移链接',i?'':'disabled')+btn('creator-down:'+i,'↓','rc-iconbtn','下移链接',i<d.links.length-1?'':'disabled')+btn('creator-remove:'+i,'删除','rc-iconbtn rc-remove','删除此主页')+'</div></div>'+
+  d.links.map((l,i)=>'<div class="rc-link-edit"><div class="rc-link-edit-head"><span>主页 '+(i+1)+'</span><div class="rc-link-tools">'+btn('creator-up:'+i,'↑','rc-iconbtn','上移链接',i?'':'disabled')+btn('creator-down:'+i,'↓','rc-iconbtn','下移链接',i<d.links.length-1?'':'disabled')+btn('creator-remove:'+i,icon('Trash2',15),'rc-iconbtn rc-remove','删除此主页')+'</div></div>'+
    '<div class="rc-link-fields">'+field('名称','creatorName'+i,l.name,'GitHub、个人网站','maxlength="40"')+field('URL','creatorUrl'+i,l.url,'https://','type="url" maxlength="500"')+'</div>'+
    '<label class="rc-mini-switch"><input type="checkbox" name="creatorLinkPublic'+i+'" '+(l.public?'checked':'')+'>对外公开</label></div>').join('')+
   (d.links.length<5?btn('creator-add','＋ 添加主页','rc-add'):hint('已达到 5 条主页上限。'))+
