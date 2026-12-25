@@ -4,7 +4,7 @@
 
 面向团队的 Vibe Coding 商业化实验室与人机协同经营平台。用一条像素商业街，连接项目展示、真实试用、营销推广与商业机会验证。
 
-[在线体验](https://kikisunny-galaxy.labs.xrunda.com/#live/home/0/0) · [银河Mall Skill](../skills/galaxy-mall/SKILL.md) · [下载 Skill](web/galaxy-mall.zip) · [开发路线](#发展路线) · [本地运行](#快速开始)
+[在线体验](https://kikisunny-galaxy.labs.xrunda.com/#live/home/0/0) · [银河Mall Skill](../skills/galaxy-mall/SKILL.md) · [下载 Skill](web/galaxy-mall.zip) · [产品实践案例包](case-study/README.md) · [开发路线](#发展路线) · [本地运行](#快速开始)
 
 **V0.5.1 · 正式发布候选** · [版本记录](CHANGELOG.md) · [V0.5 发布验收与 WorkBuddy 交接](docs/v0.5/release-handoff.md) · [部署记录](https://github.com/xrundaLab/dq-toolkit/pull/5)
 
