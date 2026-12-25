@@ -122,26 +122,26 @@ function roundTwo(ui){
    '<dt>扣款账户</dt><dd>'+(q.useBudget?'众筹项目经费':'经营余额')+'</dd>'+
    '<dt>费用</dt><dd><strong>'+coin(q.n/100)+' 银河币</strong></dd></dl>'
  }
- function advertising(db,me,items,P){
+ function advertising(db,me,items,P,guest=false){
   const slotCard=(slot,i)=>'<article class="slot-card"><div class="slot-picture slot-'+slot.id+'">'+
    (slot.id===2?'<img src="/assets/billboard-frame.png" alt="">':slot.id===3?paperIcon:pix(slot.id===1?7:3,56))+'</div>'+
    '<div class="slot-info"><h2>'+esc(slot.name)+'</h2><p>'+esc(slot.description)+'</p>'+
    row('<strong>'+coin(slot.price)+' 币</strong><span> / '+slot.hours+' 小时</span>','slot-price')+
    '<small>'+(slot.orderable===false?'暂停购买':slot.queueEnd>Date.now()?'最早 '+time(slot.next):'当前可投')+'</small>'+
-   row(btn('slotpreview:'+slot.id,'看现场','link')+(items.length&&slot.orderable!==false?btn('bookslot:'+slot.id,'选择版位',i<2?'purple':'secondary'):''),'wraprow')+'</div></article>'
+   row(btn('slotpreview:'+slot.id,'看现场','link')+(slot.orderable!==false&&(guest||items.length)?btn('bookslot:'+slot.id,'选择版位',i<2?'purple':'secondary'):''),'wraprow')+'</div></article>'
   const orders=db.orders.filter(x=>x.owner===me.id&&x.type!==4)
-  return title('Radio','银河广告公司',badge('经营余额 '+Math.round(me.cash)+' 币',3))+
+  return title('Radio','银河广告公司',guest?'':badge('经营余额 '+Math.round(me.cash)+' 币',3))+
    '<div class="ad-intro">'+pix(3,46)+'<div><p>付款前核对素材、跳转目标与档期。同类版位按下单顺序展示。</p></div></div>'+
-   (!items.length?hint('上架项目后即可下单。'):'')+
+   (!items.length&&!guest?hint('上架项目后即可下单。'):'')+
    '<div class="slot-grid">'+db.promotions.placements.map(slotCard).join('')+'</div>'+
    '<details class="next-slots"><summary>后续版位</summary><p>开屏、浮窗、街道霓虹</p></details>'+
-   panel('我的订单',orders.map(o=>{
+   (guest?'':panel('我的订单',orders.map(o=>{
     const state=at(o),slot=db.promotions.placements.find(x=>x.id===o.type)
     return '<div class="record order-row"><div class="grow"><b>'+esc(P(o.p).name)+'</b> · '+esc(slot.name)+
      hint(time(o.start)+' 至 '+time(o.end)+' · '+(o.n/100)+' 币 · '+(o.useBudget?'项目经费':'经营余额'))+'</div>'+
      badge(states[state],state==='active'?3:1)+(state==='active'?btn('slotpreview:'+o.type,'去现场','link'):'')+
      (state==='queued'?btn('cancel:'+esc(o.id),'取消并退款'):'')+'</div>'
-   }).join('')||hint('暂无广告订单。'))
+   }).join('')||hint('暂无广告订单。')))
  }
  function news(db,P,U){
   const issue=db.news,ad=issue.ads[0],p=ad?P(ad.p):null
