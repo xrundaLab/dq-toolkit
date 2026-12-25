@@ -156,10 +156,12 @@
 .detail-below-copy,.detail-below-meta{min-width:0}
 .detail-below-copy>.detail-section:first-child,.detail-below-meta>.detail-section:first-child{margin-top:0}
 .detail-below-copy .article-text{max-width:none;margin:0;line-height:1.85}
-.detail-article-footer{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:16px;align-items:start}
+.detail-article-footer{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;width:min(100%,960px);margin:16px auto 0;align-items:start}
 .detail-article-footer>.detail-section{min-width:0;margin:0}
 .detail-article-copy:empty,.detail-article-meta:empty{display:none}
-.detail-article-copy .article-text{max-width:76ch;margin:0;line-height:1.85;overflow-wrap:anywhere}
+.detail-article-copy{display:grid;gap:14px;min-width:0}
+.detail-article-copy>.detail-section{width:100%;min-width:0;box-sizing:border-box;margin:0}
+.detail-article-copy .article-text{max-width:none;margin:0;line-height:1.85;overflow-wrap:anywhere}
 .detail-article-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
 .detail-article-meta>.detail-section{min-width:0;margin:0}
 .detail-intro p,.detail-recommendation p{line-height:1.75;overflow-wrap:anywhere}

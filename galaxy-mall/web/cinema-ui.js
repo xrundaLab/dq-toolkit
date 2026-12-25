@@ -105,7 +105,7 @@ const cinemaUI=(()=>{
   const body=c.body?'<section class="detail-section article-text"><h2>正文说明</h2>'+markdown(c.body)+'</section>':''
   const recommendation=(c.recommendation||c.external?.reason)?'<section class="detail-section detail-recommendation"><h2>推荐理由</h2>'+para(c.recommendation||c.external.reason)+'</section>':''
   const secondary=c.type==='video'?recommendation+summary+body:summary+body+recommendation
-  const articleCopy=summary+body+recommendation,articleMeta=links+source
+  const articleCopy=summary+recommendation+body,articleMeta=links+source
   const tail=c.type==='article'?(articleCopy||articleMeta?'<div class="detail-article-footer">'+(articleCopy?'<div class="detail-article-copy">'+articleCopy+'</div>':'')+(articleMeta?'<aside class="detail-article-meta">'+articleMeta+'</aside>':'')+'</div>':''):
    '<div class="detail-below"><div class="detail-below-copy">'+secondary+gallery+'</div><aside class="detail-below-meta">'+links+source+'</aside></div>'
   return '<div class="cinema-page cinema-detail">'+row(btn('cinema',icon('ArrowLeft')+' 返回影院','link')+sp+badge(labels[c.type])+sp+badge(({draft:'草稿',published:'已发布',withdrawn:'已下架',blocked:'管理员下架'})[c.status]||c.status))+
