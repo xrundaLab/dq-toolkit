@@ -14,6 +14,7 @@
 ## 最小实现
 
 - 新增匿名只读 `GET /api/public/{cinema|project|shop}/{id}`，只序列化对象展示必需字段；任何非公开对象返回 404。带 Agent Bearer 的该路由仍需匹配对应 `read` scope 和对象范围，店铺不扩张 Agent scope。
+- 增加匿名只读 `GET /api/public/market`，仅返回已开店铺定位字段、已发布项目展示字段和已发布影院索引；未登录根入口及 `#live/home/...` 展示地图和公开内容，受限动作仍引导登录。Skill CLI 对应 `public-market`。
 - 游客只能读取被已发布影院或公开项目引用的媒体；未引用素材、反馈附件和私有草稿素材均拒绝。分享 URL 沿用稳定 hash 路由，不生成 token 或敏感 query。
 - 游客页面仅提供只读内容。影院点赞入口和全局登录入口引导登录；项目/店铺分享页不显示写入操作。成功复制的是当前标准对象 URL。
 - 游客不写 `cinema_view`，保持原有登录 UID 统计口径；已登录访问和播放的统计实现不变。
@@ -22,4 +23,8 @@
 
 由 `test/public-share.js` 覆盖匿名公开读、草稿/下架拒绝、非所有者公开只读、私有草稿归属拒绝、媒体引用边界、写入需登录、Agent selected scope 和游客不计浏览。执行 `node --test test/*.js`：17 项通过、0 项失败；Node 语法检查、Skill Python 源码编译检查及 `git diff --check` 通过。`scripts/build-cinema-assets.py` 已重新生成 Skill 下载包并刷新静态资源校验和。
 
-桌面与窄屏浏览器截图未完成：当前 CUA 浏览器连接连续返回 `Transport closed`，本地仓库环境也没有 Playwright/Chromium 可执行文件。不得将响应式 CSS 检视当作浏览器验收；合并或部署前仍需在可用浏览器对影院、项目和店铺链接做桌面/窄屏视觉确认，包括复制反馈、刷新、失效链接与媒体显示。
+桌面与窄屏浏览器截图未完成：当前 CUA 浏览器连接连续返回 `Transport closed`，本地仓库环境也没有 Playwright/Chromium 可执行文件。不得将响应式 CSS 检视当作浏览器验收；合并或部署前仍需在可用浏览器对公开地图、影院、项目和店铺链接做桌面/窄屏视觉确认，包括复制反馈、刷新、失效链接与媒体显示。
+
+## 本地预览数据
+
+已将 WorkBuddy 本地隔离验收库做 SQLite 一致性备份并复制媒体到 `/private/tmp/galaxy-mall-real-local-preview/data`，原库未写入。预览副本清除了复制来的会话、额外账号和认证审计，登录凭证替换为副本专用账号。入口为 `http://127.0.0.1:45734/#live/home/0/0`，副本账号 `share-preview-local@example.test`，密码 `preview-real-local-45734`。已确认公开市场 API 返回店铺「大淇的奇物铺」、三个 RunS Design/银河Mall 项目及 6 条已发布影院内容。

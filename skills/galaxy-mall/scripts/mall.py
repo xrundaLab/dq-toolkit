@@ -231,6 +231,7 @@ def main():
     public = sub.add_parser("public-read", help="匿名只读查询明确公开的已发布影院、项目或店铺")
     public.add_argument("type", choices=["cinema","project","shop"])
     public.add_argument("id")
+    sub.add_parser("public-market", help="匿名只读查询公开街区、已开店铺和已发布内容")
     sub.add_parser("media-list")
     sub.add_parser("ads")
     sub.add_parser("news")
@@ -309,6 +310,8 @@ def main():
         if a.type != "cinema" and not a.id.isdigit():
             raise ValueError("项目或店铺 ID 必须为数字")
         return show(public_api("public/"+a.type+"/"+parse.quote(a.id,safe="")))
+    if a.op == "public-market":
+        return show(public_api("public/market"))
     if a.op == "cinema-draft":
         doc = dict(op="cinemaSave", type=a.type, title=a.title, summary=a.summary,
                    project=a.project, status="draft")

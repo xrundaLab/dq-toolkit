@@ -817,9 +817,20 @@ function shareRoute(hash){
  return {type:match[1],id:match[2]}
 }
 function shareBanner(label='公开内容'){
- return '<aside class="share-readonly-banner"><span><b>公开只读</b> · '+label+'；点赞、反馈、支持和编辑请登录</span>'+btn('guest-login','登录银河Mall','secondary')+'</aside>'
+ return '<aside class="share-readonly-banner"><span><b>公开只读</b> · '+label+'；点赞、反馈、支持和编辑请登录</span><div class="share-banner-actions"><a href="#live/home/0/0">浏览街区地图</a>'+btn('guest-login','登录银河Mall','secondary')+'</div></aside>'
+}
+function publicMarketRoute(hash){return !hash||hash==='#live/home'||/^#live\/home(?:\/\d+){0,2}$/.test(hash)?{type:'market'}:null}
+function publicMarketPage(data){
+ const shopsById=new Map(data.shops.map(s=>[s.id,s]))
+ const pins=data.shops.map(s=>'<a class="public-map-pin" href="#live/shop/'+s.id+'" style="'+nodeStyle(xx[s.pos],s.pos<8?273:648)+'" aria-label="打开店铺 '+esc(s.name)+'"><span class="shopSign"><b>'+esc(s.name)+'</b></span></a>').join('')
+ const projects=data.projects.map(p=>{const shop=shopsById.get(p.shopId);return '<a class="share-shop-project" href="#live/project/'+p.id+'">'+(p.showcase?.cover?'<img src="/media/'+encodeURIComponent(p.showcase.cover)+'" alt="">':'')+'<b>'+esc(p.name)+'</b><span>'+esc(p.tag||'')+(shop?' · '+esc(shop.name):'')+'</span></a>'}).join('')
+ const cinema=data.cinema.map(c=>'<a class="public-cinema-card" href="#live/cinema/'+encodeURIComponent(c.id)+'">'+(c.cover?'<img src="/media/'+encodeURIComponent(c.cover)+'" alt="">':'')+'<span><b>'+esc(c.title)+'</b><small>'+esc(({video:'视频',article:'图文',web:'网页'})[c.type]||'影院内容')+'</small></span></a>').join('')
+ return '<main class="share-public public-market wrap">'+shareBanner('银河Mall 街区与已发布内容')+'<section class="public-market-intro"><div><small>银河Mall · 公开街区</small><h1>逛逛商业街</h1><p>地图、已开店铺和已发布项目可公开浏览。需要点赞、反馈、支持或编辑时，请登录。</p></div>'+btn('guest-login','登录后继续','secondary')+'</section><section class="public-market-map" aria-label="银河商业街地图"><div class="sceneryMap" aria-hidden="true"></div>'+pins+'<span class="public-map-caption">点选地图上的店铺，查看公开店铺与项目</span></section><section class="public-market-section"><h2>已发布项目</h2>'+(projects?'<div class="share-shop-projects">'+projects+'</div>':'<p class="hint">当前没有公开项目。</p>')+'</section>'+(cinema?'<section class="public-market-section"><h2>银河影院公开内容</h2><div class="public-cinema-list">'+cinema+'</div></section>':'')+'</main>'
 }
 async function openGuestShare(route){
+ if(route.type==='market'){
+  const data=await api('public/market');guestMode=true;guestPayload=data;me={id:-1,shop:null};db=null;page='publicMarket';pid=0;app.innerHTML=publicMarketPage(data);document.title='银河Mall · 公开街区';return
+ }
  const data=await api('public/'+route.type+'/'+route.id)
  guestMode=true;guestPayload=data;me={id:-1,shop:null};page='publicShare';pid=route.id
  if(data.type==='cinema'){
@@ -843,7 +854,7 @@ function showGuestShareError(error){
 }
 function bootError(error){if(guestMode)showGuestShareError(error);else app.innerHTML='<main class="entry"><section class="ticket"><h1>银河Mall</h1>'+para(error.message||'暂时无法打开分享页')+btn('guest-login','登录银河Mall','gold')+'</section></main>'}
 async function boot(){
- const route=shareRoute(location.hash)
+ const route=shareRoute(location.hash)||publicMarketRoute(location.hash)
  shareOpening=!!route
  try{if(!(await sync()))return}catch(error){
   if(route&&error.status===401){try{return await openGuestShare(route)}catch(publicError){return showGuestShareError(publicError)}}

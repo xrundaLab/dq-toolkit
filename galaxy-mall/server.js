@@ -69,6 +69,12 @@ function publicShare(d,type,id){
  const projects=d.projects.filter(p=>publicProject(p)&&(p.owner===u.id||p.team?.some(t=>t.id===u.id&&t.ok))).map(publicProjectData)
  return {type,shop:{id:u.id,name:u.shop.name,tag:u.shop.tag,pos:u.shop.pos,mark:u.shop.mark},projects}
 }
+function publicMarket(d){
+ const shops=d.people.filter(u=>u.shop).map(u=>({id:u.id,name:u.shop.name,tag:u.shop.tag,pos:u.shop.pos,mark:u.shop.mark}))
+ const projects=d.projects.filter(publicProject).map(p=>({...publicProjectData(p),shopId:p.owner}))
+ const publishedCinema=cinema.view(0,false).filter(c=>c.status==='published').map(c=>({id:c.id,title:c.title,type:c.type,cover:c.cover||'',summary:c.summary||''}))
+ return {type:'market',shops,projects,cinema:publishedCinema}
+}
 function publicMediaAllowed(d,id){
  const item=one('select * from media where id=?',id);if(!item)return false
  return d.projects.some(p=>publicProject(p)&&showcaseUses(p,id))||cinema.view(0,false).some(c=>c.status==='published'&&(c.cover===id||c.file===id||c.images?.includes(id)))
@@ -287,6 +293,7 @@ async function handler(req,res){
  }
  const hash=digest(bearer?req.headers.authorization.slice(7):req.headers.cookie?.split('; ').find(k=>k.startsWith(name+'='))?.slice(name.length+1)||'')
  const t=lookup(hash)
+ if(get&&path==='/api/public/market'&&!bearer)return send(res,publicMarket(JSON.parse(one('select json from world').json)))
  const publicMatch=get&&/^\/api\/public\/(cinema|project|shop)\/([a-f0-9-]+|\d+)$/.exec(path)
  if(publicMatch&&!bearer)return send(res,publicShare(JSON.parse(one('select json from world').json),publicMatch[1],publicMatch[2]))
  if(get&&path.startsWith('/media/')&&!bearer&&(!t||!t.secret)){

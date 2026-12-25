@@ -197,4 +197,15 @@
 .share-shop-project img{width:100%;height:130px;object-fit:cover;border-radius:6px;background:#f1eafa}
 .share-shop-project span{color:#6f5e82;overflow-wrap:anywhere}
 .cinema-public .cinema-detail{max-width:1120px}
+.share-banner-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.share-banner-actions>a{color:#6037a8;font-weight:700}
+.public-market-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 16px;padding:18px 20px;border:1px solid #ded2e6;border-radius:12px;background:#fffaf4}
+.public-market-intro h1{margin:5px 0;font-size:clamp(27px,4vw,42px)}.public-market-intro p{max-width:720px;color:#6f5e82;line-height:1.7;margin:0}.public-market-intro small{color:#6f5e82}
+.public-market-map{position:relative;isolation:isolate;width:100%;aspect-ratio:16.72/9.41;min-height:260px;overflow:hidden;border:2px solid #38295e;border-radius:14px;background:#281b42;box-shadow:0 4px #38295e}
+.public-market-map .sceneryMap{position:absolute;inset:0;background:url(/5.webp) center/100% 100%;pointer-events:none}
+.public-map-pin{position:absolute;z-index:2;display:block;width:10%;height:20%;transform:translate(-50%,-50%);text-decoration:none}
+.public-map-pin .shopSign{position:absolute;top:42%;left:50%;transform:translateX(-50%);display:block;max-width:100%;padding:.32em .45em;overflow:hidden;border:2px solid #34244e;border-radius:7px;background:#fff8e6;color:#433158;box-shadow:0 2px #34244e;text-align:center;white-space:nowrap;font-size:clamp(9px,1.25vw,17px);line-height:1.25}
+.public-map-pin:hover .shopSign,.public-map-pin:focus-visible .shopSign{background:#ffdd65;outline:2px solid #fff}
+.public-map-caption{position:absolute;z-index:2;right:10px;bottom:10px;padding:5px 9px;border-radius:7px;background:#211832d9;color:#fff;font-size:clamp(10px,1.15vw,14px)}
+.public-market-section{margin:18px 0}.public-market-section h2{margin:0 0 10px}.public-cinema-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:10px}.public-cinema-card{display:flex;align-items:center;gap:12px;min-width:0;padding:10px;border:1px solid #ded2e6;border-radius:9px;background:#fffaf4;color:inherit;text-decoration:none}.public-cinema-card img{width:72px;height:54px;object-fit:cover;border-radius:5px;background:#f1eafa}.public-cinema-card span{display:grid;gap:4px;min-width:0}.public-cinema-card b{overflow-wrap:anywhere}.public-cinema-card small{color:#6f5e82}
+@media(max-width:620px){.public-market-intro{padding:14px}.public-market-map{min-height:220px}.public-map-pin{width:14%;height:22%}.public-map-pin .shopSign{max-width:94%;font-size:clamp(8px,2.05vw,12px);white-space:normal;overflow-wrap:anywhere}.public-map-caption{right:5px;bottom:5px;max-width:72%;text-align:right}}
 @media(max-width:620px){.share-public{margin:10px auto 24px}.share-readonly-banner{align-items:flex-start;flex-direction:column}.share-project,.share-shop{padding:13px}.share-project-gallery{grid-template-columns:1fr}.share-project-gallery img{max-height:300px}}
