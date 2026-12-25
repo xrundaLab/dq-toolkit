@@ -50,7 +50,7 @@ function livePath(hash){
  const edit=hash.match(/^#live\/cinema-edit(?:\/([a-f0-9-]{36}))?$/)
  if(edit)return ['cinemaEdit',edit[1]||0,0]
  if(hash.startsWith('#live/ad?draft='))return ['ad',0,0]
- const m=hash.match(/^#live\/(project|shop|screen|news|market|ad)(?:\/(\d+))?(?:\?tab=(\d+))?$/)
+ const m=hash.match(/^#live\/(project|shop|screen|news|market|ad|agent)(?:\/(\d+))?(?:\?tab=(\d+))?$/)
  if(m&&(m[1]==='project'?P(m[2]):m[1]==='shop'?U(m[2])?.shop:true))return [m[1],+(m[2]||0),+(m[3]||0)]
  return ['home',0,0]
 }
@@ -600,7 +600,11 @@ function nextPitch(){
 }
 const username=id=>esc(U(id)?.name||'居民')+' #'+id
 const LOGIN_RETURN_KEY='galaxy_login_return'
-function saveLoginReturn(){
+function saveLoginReturn(force=false){
+ if(!force)try{
+  const previous=JSON.parse(sessionStorage.getItem(LOGIN_RETURN_KEY)||'null')
+  if(previous?.hash===location.hash)return
+ }catch{}
  const value={hash:location.hash,scroll:scrollY,page,pid,tab,map:page==='home'?{landmark,focusStreet,at,stand,lastStreet,detailsMode}:null}
  try{sessionStorage.setItem(LOGIN_RETURN_KEY,JSON.stringify(value))}catch{}
 }
@@ -611,6 +615,9 @@ function takeLoginReturn(hash){
   return value?.hash===hash?value:null
  }catch{return null}
 }
+box.addEventListener('close',()=>{
+ if(page!=='login')try{sessionStorage.removeItem(LOGIN_RETURN_KEY)}catch{}
+})
 function restoreLoginScroll(value){
  if(!value||location.hash!==value.hash)return
  let timer,observer
@@ -859,6 +866,7 @@ function guestWorld(data){
  me=visitor;db={people,projects:data.projects.map(p=>({...p,owner:p.shopId,visits:[],funds:0,hold:0,budget:0,votes:[],reviews:[],pitches:[],leads:[]})),orders:[],pending:[],invest:[],log:[],news:data.news||{newest:[],pitches:[],wealth:[],ambassadors:[],reputation:[],opportunities:[],ads:[]},cinema:data.cinema,cinemaConfig:{naturalSlots:2},promotions:data.promotions||{placements:[]},permissions:data.permissions||{tree:[]},grants:[],rules:data.rules,ruleVersion:data.ruleVersion,projectFilters:data.projectFilters,version:'0.5.1',issued:Date.now(),fund:0,admin:false,pid:-1}
 }
 function loginRequired(label='此操作'){
+ saveLoginReturn(true)
  modal('登录后操作','<p>'+esc(label)+'需要登录后操作，公开内容仍可继续浏览。</p>'+row(btn('close','继续浏览','secondary')+btn('guest-login','登录银河Mall','purple'),'wraprow'))
 }
 function publicMarketPage(data){
