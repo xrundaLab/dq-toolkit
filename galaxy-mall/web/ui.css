@@ -77,7 +77,8 @@ kbd{font-family:inherit;font-size:.96em;padding:2px 6px;background:#fff9ea;color
  .hudTop{left:4%;right:4%;top:max(12px,env(safe-area-inset-top))}.mapOps .toolbtn:not(.menuGame){display:flex}.idbar>div{display:block}.hudTask{top:calc(10% + 17px)}.taskmark{display:flex}.questpill{gap:20px;padding:6px 8px 6px 12px}.tasktxt b{font-size:15px}.taskgo{font-size:14px;height:35px}
  #world .streetrail{display:flex;bottom:18%;left:50%;transform:translateX(-50%);gap:12px}#world .streetrail .toolbtn{height:40px;font-size:15px;padding:0 11px}
  #mapBottom{bottom:max(24px,4vh);left:4%;right:4%;display:flex;justify-content:space-between;align-items:center;gap:7px}#mapBottom .keyhint{display:none}#mapBottom .zoomtools .toolbtn:first-child{display:flex}.interbtn{font-size:14px;gap:7px;padding-left:9px}.interbtn span{max-width:40vw}
- .whole .shopSign{display:none}.whole .near .shopSign,.whole .myDoor .shopSign{display:none}
+ .whole .shopSign{display:flex;max-width:98%;padding:.2em .28em;font-size:clamp(8px,calc(14px * var(--factor)),12px);white-space:normal;text-align:center;line-height:1.1}
+ .whole .shopSign b{display:-webkit-box;white-space:normal;overflow-wrap:anywhere;overflow:hidden;text-overflow:clip;-webkit-box-orient:vertical;-webkit-line-clamp:2}
  .whole .avenue{padding:3px 5px;font-size:11px;gap:1px}.whole .avenue svg{width:11px}
  .closeview .shopSign{font-size:clamp(10px,2.6vw,17px);padding:.36em .34em}.mapstage{box-shadow:0 0 50px #201134d1}
 }
