@@ -661,10 +661,47 @@ async function leaveLogin(){
 const passwordForm=first=>form('password',(first?'':field('原密码','old','','','type=password required autocomplete=current-password'))+
  field('新密码','password','','至少 10 位','type=password autocomplete=new-password minlength=10 required')+
  field('再输一次','again','','','type=password autocomplete=new-password required')+submit('保存密码并进入商业街'))
-function profile(u){
- modal(avatar(u,40)+username(u.id),row(badge('Lv.'+level(u)) +badge(u.xp+' XP',3)+badge(mine(u).length+' 件主创项目',2))+
- (u.shop?para(u.shop.tag)+row(btn('shop:'+u.id,esc(u.shop.name),'purple')+btn('honor:'+u.id,'店内荣誉')):'')+
- (me===u?'<hr>'+row((db.admin?btn('admin','管理账号','primary'):'')+btn('editprofile','编辑昵称与头像')+btn('password','修改密码')+btn('logout','退出登录','link'),'wraprow'):''))
+const creatorDrafts=window.creatorDrafts||(window.creatorDrafts={})
+let creatorGuest=false,creatorEditing=null
+const pxGithub='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.5-4.1-1.5-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6A4.6 4.6 0 0 1 5.6 8.6c-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2a4.6 4.6 0 0 1 1.2 3.2c0 4.7-2.8 5.7-5.5 6 .5.4.9 1.2.9 2.4v3.1c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>'
+const pxStar='<svg class="px-star" viewBox="0 0 18 17" shape-rendering="crispEdges" aria-hidden="true"><path fill="#641354" d="M7 0h4v2h1v2h5v1h1v4h-2v2h-1v5h-2v1h-2v-1H7v1H4v-1H3v-5H2V9H0V5h1V4h5V2h1Z"/><path fill="#ff9032" d="M8 2h2v2h1v2h5v2h-2v2h-1v5h-2v-1H7v1H5v-5H4V8H2V6h5V4h1Z"/><path fill="#ffdc53" d="M8 2h2v3h1v1h4v2h-2v1h-1v4l-3-1-3 1V9H5V8H3V6h4V5h1Z"/><path fill="#fff5af" d="M8 3h1v3H8v1H4V6h4Z"/></svg>'
+const pxShop='<svg class="px-star" viewBox="0 0 18 17" shape-rendering="crispEdges" aria-hidden="true"><path fill="#360940" d="M3 0h12v2h2v2h1v5h-2v7h-1v1H2v-1H1V9H0V4h1V2h2Z"/><path fill="#ffdc8e" d="M3 8h11v7H3Z"/><path fill="#6178b9" d="M4 9h5v4H4zm6 0h4v6h-4Z"/><path fill="#c8f0ff" d="M5 9h3v2H5zm6 2h2v2h-2Z"/><path fill="#c4244a" d="M3 2h12l2 3v3H1V5Z"/><path fill="#fc562c" d="M4 2h10l2 4H2Z"/><path fill="#ffe696" d="M5 2h2L6 6H4zm3 0h2v4H8zm3 0h2l1 4h-2Z"/></svg>'
+const pxCup='<svg class="px-star" viewBox="0 0 18 17" shape-rendering="crispEdges" aria-hidden="true"><path fill="#390c44" fill-rule="evenodd" d="M4 1h10v2h3v1h1v5h-2v1h-3v2h-2v2h3v3H4v-3h3v-2H5v-2H2V9H0V4h1V3h3ZM2 5v3h2V5zm12 0v3h2V5Z"/><path fill="#f68a27" d="M5 3h8v6h-1v1h-2v4H8v-4H6V9H5ZM5 15h8v1H5ZM1 5h1v3H1zm15 0h1v3h-1Z"/><path fill="#ffda48" d="M6 3h6v6h-1v1H7V9H6Z"/><path fill="#fff6b1" d="M6 3h6v1H7v4H6Z"/><path fill="#dd4a20" d="M8 6h2v2H8Z"/></svg>'
+const pxCard='<svg class="rc-title-icon" viewBox="0 0 30 24" shape-rendering="crispEdges" aria-hidden="true"><path fill="#39084f" d="M2 1h26v2h2v18h-2v2H2v-2H0V3h2Z"/><path fill="#d9d5ff" d="M2 4h26v16H2Z"/><path fill="#fff8ff" d="M4 3h23v15H4Z"/><path fill="#632481" d="M7 6h4v2h1v6h2v4H5v-4h2V8H6Z"/><path fill="#ff9f86" d="M8 9h2v5h2v2H7v-2h1Z"/><path fill="#9565ce" d="M16 6h9v2h-9zm0 4h8v2h-8zm0 5h9v2h-9Z"/></svg>'
+const pxOut='<svg class="rc-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H5Q3 4 3 6v13q0 2 2 2h13q2 0 2-2v-5M11 13 21 3m-7 0h7v7"/></svg>'
+const pxLink='<svg class="rc-link" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 8 5-5q2-2 4 0l2 2q2 2 0 4l-5 5q-2 2-5 0m3 2-5 5q-2 2-4 0l-2-2q-2-2 0-4l5-5q2-2 5 0"/></svg>'
+function profile(u,guest=false,editing=false){
+ const self=me===u,own=self&&!guest,id=u.id
+ if(self)creatorGuest=guest
+ const saved=creatorDrafts[id]||(creatorDrafts[id]={bio:'让好点子在这里发光。',public:true,links:[{name:'GitHub',url:'https://github.com/',public:true},{name:'个人网站',url:'https://example.com/',public:false}]})
+ // Structure edits stay in a working copy until Save.
+ if(!editing)creatorEditing=null
+ const d=editing?(creatorEditing??=structuredClone(saved)):saved
+ const bioVisible=own||d.public,links=(own?d.links:d.public?d.links.filter(v=>v.public):[])
+ const safeUrl=value=>/^https?:\/\//i.test(value||'')
+ const scene='<div class="rc-town" aria-hidden="true"></div>'
+ const view=self&&!editing?btn('creator-guest',guest?'本人视角':'游客预览','rc-view'):''
+ const toggle=own?(editing?'<label class="rc-toggle rc-toggle-edit" role="switch" aria-checked="'+d.public+'"><span>公开展示</span><input type="checkbox" data-creator-public '+(d.public?'checked':'')+'><i></i></label>':'<button type="button" class="rc-toggle" data-act="creator-toggle" role="switch" aria-checked="'+d.public+'"><span>公开展示</span><i></i></button>'):''
+ const linkCard=l=>'<a class="rc-link-row '+(own&&!l.public?'private':'')+'" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+(/^github\.com(?:\/|$)/i.test(l.url.replace(/^https?:\/\//i,''))?pxGithub:pxLink)+'<b>'+esc(l.name||'外部主页')+'</b><span>'+esc(l.url.replace(/^https?:\/\//i,''))+(own&&!l.public?' · 仅本人':'')+'</span>'+pxOut+'</a>'
+ const creator=editing?'<section class="rc-section rc-editing"><h2 class="rc-tab">'+pxStar+'创作者资料</h2>'+toggle+
+  '<label class="rc-bio-edit">个人简介<textarea rows="2" name="creatorBio" maxlength="120" data-creator-bio placeholder="介绍你的创作方向、兴趣或正在做的事">'+esc(d.bio)+'</textarea><small data-creator-count>'+d.bio.length+' / 120</small></label>'+
+  '<div class="rc-links-title"><b>外部主页</b><span>'+d.links.length+' / 5</span></div>'+
+  d.links.map((l,i)=>'<div class="rc-link-edit"><div class="rc-link-edit-head"><span>主页 '+(i+1)+'</span><div class="rc-link-tools">'+btn('creator-up:'+i,'↑','rc-iconbtn','上移链接',i?'':'disabled')+btn('creator-down:'+i,'↓','rc-iconbtn','下移链接',i<d.links.length-1?'':'disabled')+btn('creator-remove:'+i,'删除','rc-iconbtn rc-remove','删除此主页')+'</div></div>'+
+   '<div class="rc-link-fields">'+field('名称','creatorName'+i,l.name,'GitHub、个人网站','maxlength="40"')+field('URL','creatorUrl'+i,l.url,'https://','type="url" maxlength="500"')+'</div>'+
+   '<label class="rc-mini-switch"><input type="checkbox" name="creatorLinkPublic'+i+'" '+(l.public?'checked':'')+'>对外公开</label></div>').join('')+
+  (d.links.length<5?btn('creator-add','＋ 添加主页','rc-add'):hint('已达到 5 条主页上限。'))+
+  '<div class="rc-edit-actions">'+btn('creator-cancel','取消','link')+btn('creator-save','保存资料','purple')+'</div></section>'
+  :(bioVisible&&(d.bio||links.length)?'<section class="rc-section"><h2 class="rc-tab">'+pxStar+'创作者资料</h2>'+toggle+(own?btn('creator-edit','编辑','rc-editlink'):'')+
+   (d.bio?'<p class="rc-bio">'+esc(d.bio)+'</p>':'')+(links.length?'<div class="rc-link-list">'+links.map(l=>safeUrl(l.url)?linkCard(l):'').join('')+'</div>':'')+'</section>'
+  :(own?'<section class="rc-section"><h2 class="rc-tab">'+pxStar+'创作者资料</h2>'+toggle+btn('creator-edit','添加资料','rc-editlink')+'<p class="rc-bio rc-bio-empty">还没有创作者资料。</p></section>':''))
+ const role=mine(u).length?'银河居民 · 创作者':'银河居民'
+ const store=u.shop?'<div class="rc-shops"><button type="button" class="rc-btn rc-primary" data-act="shop:'+id+'">'+pxShop+'<span>'+esc(u.shop.name)+'</span></button><button type="button" class="rc-btn" data-act="honor:'+id+'">'+pxCup+'店内荣誉</button></div>':''
+ const account=(own?'<footer class="rc-footer">'+(db.admin?btn('admin','<svg viewBox="0 0 24 24"><path fill="#d6affc" d="m10 1 4 0 1 3 2 1 3-1 2 4-2 2v3l3 1-2 5-3-1-3 2-1 3h-4l-1-3-3-2-3 1-2-5 3-1v-3L2 8l2-4 3 1 2-1Z"/><circle cx="12" cy="12" r="2.7"/></svg>管理账号','rc-btn fbtn'):'')+btn('editprofile','<svg viewBox="0 0 24 24"><path fill="#e3c1ff" d="M2 22l1-6L17 2h2l3 3v2L8 21ZM4 16l4 4m5-14 5 5"/></svg>编辑昵称与头像','rc-btn fbtn')+btn('password','<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="2"/><path d="M7 10V6a5 5 0 0 1 10 0v4m-5 5v2"/></svg>修改密码','rc-btn fbtn')+btn('logout','<svg viewBox="0 0 24 24"><path d="M12 5V3H4q-2 0-2 2v14q0 2 2 2h8v-2M9 12h12m-5-5 5 5-5 5"/></svg>退出登录','rc-btn fbtn fbtn-out')+'</footer>':'')
+ const identity='<div class="rc-identity">'+scene+'<div class="rc-avatar">'+avatar(u,100)+'</div>'+view+
+  '<div class="rc-name"><span>'+esc(u.name)+'</span><small>#'+id+'</small></div>'+
+  '<div class="rc-stats">'+badge('Lv.'+level(u))+badge(u.xp+' XP')+badge(mine(u).length+' 件主创项目')+'</div>'+
+  '<div class="rc-role">'+pxStar+role+'</div></div>'
+ modal(pxCard+'居民身份证','<section class="rc-card">'+identity+'<div class="rc-line"></div>'+store+creator+account+'</section>')
 }
 function admin(){
  modal('团队成员管理',form('users',area('批量导入邮箱和昵称','csv','','每行一位，例如 user@example.org,新店长','required')+'<label>或选择 CSV 文件<input id="userscsv" type="file" accept=".csv,text/csv"></label>'+hint('已存在的邮箱不会重置密码。请提醒新成员用完整小写邮箱首次登录并改密。')+submit('创建新账号'))+'<hr>'+
@@ -1009,6 +1046,22 @@ async function act(str,source){
   return go(a,x,y)
  }
  switch(a){
+ case 'creator-toggle':creatorDrafts[me.id].public=!creatorDrafts[me.id].public;profile(me);break
+ case 'creator-guest':profile(me,!creatorGuest);break
+ case 'creator-edit':profile(me,false,true);break
+ case 'creator-cancel':profile(me);break
+ case 'creator-save':{
+  readCreatorEditor();const invalid=creatorEditing.links.find(v=>v.url&&!/^https?:\/\//i.test(v.url))
+  if(invalid){toast('主页 URL 请以 http:// 或 https:// 开头');return}
+  creatorDrafts[me.id]=creatorEditing;profile(me);toast('创作者资料已在本次原型会话中保存');break
+ }
+ case 'creator-add':readCreatorEditor();if(creatorEditing.links.length<5)creatorEditing.links.push({name:'',url:'',public:true});profile(me,false,true);break
+ case 'creator-remove':readCreatorEditor();creatorEditing.links.splice(+j,1);profile(me,false,true);break
+ case 'creator-up':case 'creator-down':{
+  readCreatorEditor();const rows=creatorEditing.links,i=+j,n=i+(a==='creator-up'?-1:1)
+  if(n>=0&&n<rows.length)[rows[i],rows[n]]=[rows[n],rows[i]]
+  profile(me,false,true);break
+ }
  case 'open-rent-selector':return findLot()
  case 'feedback-open':feedbackFrom=location.hash||'#live/home';feedbackFiles=[];go('feedback');break
  case 'copy-service':await navigator.clipboard.writeText(location.origin);toast('服务地址已复制');break
@@ -1347,7 +1400,7 @@ function syncGrantTree(onlyModule){
  for(const parent of $$('[data-object-all]')){const key=parent.dataset.objectAll,items=$$('[name="'+(key==='projects'?'projectIds':'cinemaIds')+'"]'),checked=items.filter(input=>input.checked).length;parent.checked=items.length>0&&checked===items.length;parent.indeterminate=checked>0&&checked<items.length;parent.setAttribute('aria-checked',parent.indeterminate?'mixed':String(parent.checked));const count=$('[data-object-count="'+key+'"]');if(count)count.textContent=checked+' / '+items.length+' 项'}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)safe(()=>act(b.dataset.act,b));else{const a=e.target.closest('[data-live-link]');if(a&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();const [,dest,id]=a.hash.split('/');go(dest,+id||0)}}})
-document.addEventListener('input',e=>{const counter=$('[data-counter="'+e.target.name+'"]');if(counter)counter.textContent=e.target.value.length+' / '+e.target.maxLength})
+document.addEventListener('input',e=>{const counter=$('[data-counter="'+e.target.name+'"]');if(counter)counter.textContent=e.target.value.length+' / '+e.target.maxLength;const creatorCount=$('[data-creator-count]');if(creatorCount&&e.target.matches('[data-creator-bio]'))creatorCount.textContent=e.target.value.length+' / 120'})
 document.addEventListener('submit',e=>{e.preventDefault();safe(async()=>{failedForm=e.target;try{await submitForm(e.target,Object.fromEntries(new FormData(e.target,e.submitter)))}catch(error){fail(error.message)}finally{failedForm=null}})})
 document.addEventListener('input',e=>{
  if(e.target.id==='search'){query=e.target.value;$('#results').innerHTML=result()}
@@ -1359,6 +1412,7 @@ document.addEventListener('input',e=>{
  }
 })
 document.addEventListener('change',async e=>{
+ if(e.target.matches('[data-creator-public]'))e.target.closest('.rc-toggle').setAttribute('aria-checked',e.target.checked)
  const t=e.target
  if(page==='agent'&&(t.matches('[name="grantScope"]')||t.matches('[data-module-check]'))){
   const moduleId=t.dataset.moduleAction||t.dataset.moduleCheck,items=$$('[name="grantScope"]').filter(input=>input.dataset.moduleAction===moduleId)
