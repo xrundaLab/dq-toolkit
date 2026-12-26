@@ -1,0 +1,264 @@
+{
+  "version": "0.1",
+  "source": "资料包 02_建筑知识库.md（V0.1 · 2026-12-25）。前四列为已证实资料的儿童化转述与观察问答；点读问题不计分，正式计分只用 quiz.json 的 Q01–Q05。",
+  "disclaimer": "教学示意，非测绘复原",
+  "pinyin": {
+    "重檐": "chóng yán",
+    "庑殿": "wǔ diàn",
+    "斗栱": "dǒu gǒng",
+    "狻猊": "suān ní",
+    "獬豸": "xiè zhì"
+  },
+  "beastOrder": [
+    "龙",
+    "凤",
+    "狮子",
+    "天马",
+    "海马",
+    "狻猊",
+    "押鱼",
+    "獬豸",
+    "斗牛",
+    "行什"
+  ],
+  "beastLeader": "骑凤仙人",
+  "beastNote": "从檐角端向内依次排列，限定同一排。按故宫词条用字。",
+  "groups": [
+    {
+      "id": "beasts",
+      "name": "屋脊神兽",
+      "short": "数一数檐角的队伍",
+      "knowledgeIds": [
+        "K03"
+      ]
+    },
+    {
+      "id": "platform",
+      "name": "台基与丹陛石",
+      "short": "看三层石台与斜铺的长石",
+      "knowledgeIds": [
+        "K06",
+        "K07",
+        "K08"
+      ]
+    },
+    {
+      "id": "roof",
+      "name": "屋顶与斗拱",
+      "short": "两道檐下面谁在托着",
+      "knowledgeIds": [
+        "K02",
+        "K04"
+      ]
+    },
+    {
+      "id": "bays",
+      "name": "开间与柱",
+      "short": "用柱子数一数间",
+      "knowledgeIds": [
+        "K01",
+        "K05"
+      ]
+    },
+    {
+      "id": "three",
+      "name": "三殿对照",
+      "short": "太和殿、中和殿、保和殿",
+      "knowledgeIds": [
+        "K09",
+        "K10",
+        "K11"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "K01",
+      "title": "太和殿·面阔与进深",
+      "art": "bays",
+      "kid": "看两根相邻的檐柱，它们之间的宽度算一“间”。太和殿正面有十一间，向里有五间。",
+      "clue": "正面宽，侧面短。两柱间加一条横线",
+      "question": "数十一间，应点柱子还是空当？",
+      "answer": "点相邻柱子之间。",
+      "wrong": "再看看：两根柱子之间的空当，才算一“间”。",
+      "quizIds": [],
+      "sources": [
+        "https://www.dpm.org.cn/explore/building/236465.html"
+      ],
+      "distractor": "点柱子本身"
+    },
+    {
+      "id": "K02",
+      "title": "重檐庑殿顶",
+      "art": "roof",
+      "kid": "先找上下两道伸出来的屋檐。再从上方看，顶上有一道长脊，屋面向四边倾斜。",
+      "clue": "上层屋顶一正脊、四斜脊，正脊两头有大吻",
+      "question": "两道檐就说明能上二楼吗？",
+      "answer": "只能看出屋檐有两重。",
+      "wrong": "再想想：我们看到的只是屋檐，不是楼梯。",
+      "pinyin": [
+        "重檐",
+        "庑殿"
+      ],
+      "quizIds": [
+        "Q02"
+      ],
+      "sources": [
+        "https://www.dpm.org.cn/lemmas/241669.html",
+        "https://www.dpm.org.cn/explore/building/236465.html"
+      ],
+      "distractor": "能，两道檐就说明能上二楼"
+    },
+    {
+      "id": "K03",
+      "title": "檐角走兽",
+      "art": "beasts",
+      "kid": "沿着一个檐角往上看。把领头的骑凤仙人单独圈出来，后面的一队才是我们要数的十个走兽。",
+      "clue": "从龙数到行什，限定同一排。走兽既装饰屋角，也能体现建筑等级",
+      "question": "数到十一怎么办？",
+      "answer": "看看是否把骑凤仙人也算进去了。",
+      "wrong": "再看一眼：最前面领头的骑凤仙人，要单独圈出来。",
+      "quizIds": [
+        "Q03"
+      ],
+      "sources": [
+        "https://www.dpm.org.cn/lemmas/241413.html",
+        "https://young.dpm.org.cn/en/info/1097?source=mobile",
+        "https://www.dpm.org.cn/explore/building/236465.html"
+      ],
+      "distractor": "数错了，一定少了一只"
+    },
+    {
+      "id": "K04",
+      "title": "斗栱（斗拱）",
+      "art": "brackets",
+      "kid": "方块一样的“斗”和弓一样的“栱”交错组合，托住伸出去的屋檐。",
+      "clue": "屋檐下面、柱头上方及柱间都有成组构件",
+      "question": "沿柱子往上找，哪里像一组伸出的小手臂？",
+      "answer": "檐下的斗栱。",
+      "wrong": "提示：沿着一根柱子向上，快到屋檐时停下来。",
+      "pinyin": [
+        "斗栱"
+      ],
+      "quizIds": [
+        "Q04"
+      ],
+      "sources": [
+        "https://www.dpm.org.cn/lemmas/241374.html",
+        "https://www.dpm.org.cn/explore/building/236465.html"
+      ],
+      "distractor": "屋顶最高的长脊"
+    },
+    {
+      "id": "K05",
+      "title": "檐柱与殿内贴金云龙巨柱",
+      "art": "bays",
+      "kid": "外面一排柱子帮我们数开间。里面宝座两旁另有六根大柱，金色的龙盘在柱上。",
+      "clue": "外柱看排列，内柱用室内资料卡看龙纹",
+      "question": "六根指整座殿的全部柱子吗？",
+      "answer": "只指宝座两侧这组巨柱。",
+      "wrong": "再读一遍：六根大柱在“里面宝座两旁”。",
+      "quizIds": [],
+      "sources": [
+        "https://www.dpm.org.cn/explore/building/236465.html"
+      ],
+      "distractor": "是，整座殿一共六根柱子"
+    },
+    {
+      "id": "K06",
+      "title": "三重须弥座台基",
+      "art": "platform",
+      "kid": "三座殿一起站在层层升高的石台上。太和殿前宽阔的平台叫丹陛，也叫月台。",
+      "clue": "沿侧面找三层栏杆和台面",
+      "question": "数三层时数每级台阶吗？",
+      "answer": "看三层大平台的边线。",
+      "wrong": "提示：要数的是一层一层的大平台，不是台阶。",
+      "quizIds": [],
+      "sources": [
+        "https://www.dpm.org.cn/classify_detail/160855.html",
+        "https://yllhj.beijing.gov.cn/ztxx/lhysh/sh/202111/t20211111_2534853.shtml"
+      ],
+      "distractor": "要数，每级台阶都算一层"
+    },
+    {
+      "id": "K07",
+      "title": "丹陛石",
+      "art": "platform",
+      "kid": "看石阶中间斜铺的长石。两边一级一级，中间可以连着雕出一整幅图。",
+      "clue": "阶梯和斜面相邻，石面常见龙凤、祥云",
+      "question": "画连续的云纹，哪一块最合适？",
+      "answer": "中间的斜石。",
+      "wrong": "再看看：一级一级的是台阶，中间斜铺的才是整块长石。",
+      "quizIds": [],
+      "sources": [
+        "https://yllhj.beijing.gov.cn/ztxx/lhysh/sh/202111/t20211111_2534853.shtml",
+        "https://www.dpm.org.cn/lemmas/244764.html"
+      ],
+      "distractor": "两边一级一级的台阶"
+    },
+    {
+      "id": "K08",
+      "title": "保和殿后云龙阶石",
+      "art": "stone",
+      "kid": "在保和殿后面，石头上刻了九条龙。顺着浮起的云找龙，再看下方像海浪的纹样。",
+      "clue": "边框卷草，中部云龙，下部江崖海水。明代遗物，乾隆时重新雕饰",
+      "question": "九条龙的这块大石雕在哪儿？",
+      "answer": "保和殿后。",
+      "wrong": "提示：它是三座大殿里最北那一座的“背面”。",
+      "artNote": "纹样节选：局部示意只画龙、云、水各一处，不设数龙题。",
+      "quizIds": [
+        "Q05"
+      ],
+      "sources": [
+        "https://www.dpm.org.cn/Uploads/pdf/1600/T00094_00.pdf"
+      ],
+      "distractor": "太和门前"
+    },
+    {
+      "id": "K09",
+      "title": "太和殿与大典",
+      "art": "three",
+      "kid": "这里曾举行重要典礼。抬头看到的重檐庑殿顶，也是古代建筑高等级的标志。",
+      "clue": "远看台基与屋顶，近看走兽",
+      "question": "举行盛大典礼，三殿里先找哪一座？",
+      "answer": "太和殿。",
+      "wrong": "再想想：三大殿里从南往北的第一座。",
+      "quizIds": [],
+      "sources": [
+        "https://www.dpm.org.cn/building/talk/223525.html",
+        "https://www.dpm.org.cn/lemmas/241669.html"
+      ],
+      "distractor": "中和殿"
+    },
+    {
+      "id": "K10",
+      "title": "中和殿·单檐四角攒尖顶",
+      "art": "three",
+      "kid": "四个方向的屋面向中间收起，顶上有金色宝顶。皇帝去太和殿参加大典前，曾在这里稍作休息。",
+      "clue": "方形平面、一道檐、中心一点",
+      "question": "三殿哪一座最像撑开的方伞？",
+      "answer": "中和殿。",
+      "wrong": "再看看：屋顶收成一个尖、顶上有一点的是哪一座？",
+      "quizIds": [],
+      "sources": [
+        "https://www.dpm.org.cn/explore/building/236464.html"
+      ],
+      "distractor": "太和殿"
+    },
+    {
+      "id": "K11",
+      "title": "保和殿·重檐歇山顶",
+      "art": "three",
+      "kid": "它也有两道屋檐。清代这里办过宴会，从乾隆年间开始还举行过殿试，也就是皇帝主持的科举考试最后一关。",
+      "clue": "在中和殿以北，上下檐角各列九个小兽",
+      "question": "只看两道檐，能断定是太和殿吗？",
+      "answer": "还得看位置和屋顶形状。",
+      "wrong": "提示：保和殿也有两道屋檐哦。",
+      "quizIds": [],
+      "sources": [
+        "https://www.dpm.org.cn/explore/building/236434.html"
+      ],
+      "distractor": "能，两道檐就是太和殿"
+    }
+  ]
+}

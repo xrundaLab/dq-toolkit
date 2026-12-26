@@ -1,0 +1,230 @@
+{
+  "version": "0.1",
+  "locale": "zh-CN",
+  "durationSec": 900,
+  "stationOrder": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05"
+  ],
+  "rules": {
+    "maxAttempts": 2,
+    "showHintAfterWrong": 1,
+    "showExplanationOnCorrectOrExhausted": true,
+    "allowSkip": true,
+    "pointsPerCorrect": 1,
+    "maxPoints": 5
+  },
+  "questions": [
+    {
+      "id": "Q01",
+      "type": "single_choice",
+      "stationId": "S02",
+      "view": "map",
+      "knowledgeIds": [],
+      "prompt": "从午门向北，过了内金水桥，先到哪座门？",
+      "options": [
+        {
+          "id": "A",
+          "text": "保和殿"
+        },
+        {
+          "id": "B",
+          "text": "太和门"
+        },
+        {
+          "id": "C",
+          "text": "太和殿"
+        }
+      ],
+      "answerId": "B",
+      "hint": "先找名字里带“门”的地标。",
+      "explanation": "桥北是太和门，再往北越过广场才到太和殿。",
+      "sourceUrls": [
+        "https://www.dpm.org.cn/explore/building/236454.html",
+        "https://www.dpm.org.cn/explore/building/236439.html",
+        "https://img.dpm.org.cn/Uploads/pdf/5041/T00066_00.pdf",
+        "https://www.dpm.org.cn/Visit.html"
+      ]
+    },
+    {
+      "id": "Q02",
+      "type": "single_choice",
+      "stationId": "S03",
+      "view": "roof",
+      "knowledgeIds": [
+        "K02",
+        "K10"
+      ],
+      "prompt": "找太和殿。哪张屋顶观察卡和它相符？",
+      "options": [
+        {
+          "id": "A",
+          "text": "上下两道檐，顶上有一条长正脊"
+        },
+        {
+          "id": "B",
+          "text": "一道檐，四角向中央尖顶收拢"
+        },
+        {
+          "id": "C",
+          "text": "上下两道檐，顶上收成一点"
+        }
+      ],
+      "answerId": "A",
+      "hint": "分别描一遍屋檐和屋顶最高处。",
+      "explanation": "太和殿是重檐庑殿顶。单檐、中央攒尖的是中和殿。",
+      "sourceUrls": [
+        "https://www.dpm.org.cn/explore/building/236465.html",
+        "https://www.dpm.org.cn/lemmas/241669.html",
+        "https://www.dpm.org.cn/explore/building/236464.html"
+      ]
+    },
+    {
+      "id": "Q03",
+      "type": "single_choice",
+      "stationId": "S03",
+      "view": "beasts",
+      "knowledgeIds": [
+        "K03"
+      ],
+      "prompt": "只数太和殿一个檐角的一排走兽，骑凤仙人另算。有几个？",
+      "options": [
+        {
+          "id": "A",
+          "text": "九个"
+        },
+        {
+          "id": "B",
+          "text": "十一个"
+        },
+        {
+          "id": "C",
+          "text": "十个"
+        }
+      ],
+      "answerId": "C",
+      "hint": "从龙开始，每个只点一次，到行什停下。",
+      "explanation": "这一排是十个走兽。骑凤仙人单独标记，不算在十个里。",
+      "sourceUrls": [
+        "https://www.dpm.org.cn/explore/building/236465.html",
+        "https://www.dpm.org.cn/lemmas/241413.html",
+        "https://young.dpm.org.cn/en/info/1097?source=mobile"
+      ]
+    },
+    {
+      "id": "Q04",
+      "type": "single_choice",
+      "stationId": "S03",
+      "view": "brackets",
+      "knowledgeIds": [
+        "K04",
+        "K05",
+        "K06"
+      ],
+      "prompt": "想找交错组合、托住屋檐的斗栱，应该放大哪里？",
+      "options": [
+        {
+          "id": "A",
+          "text": "柱子下方的石台"
+        },
+        {
+          "id": "B",
+          "text": "柱头附近、屋檐下面"
+        },
+        {
+          "id": "C",
+          "text": "屋顶最高的长脊"
+        }
+      ],
+      "answerId": "B",
+      "hint": "从一根外柱向上，看到屋檐时停下。",
+      "explanation": "柱头上方能找到斗栱，柱子之间的檐下也能找到。",
+      "sourceUrls": [
+        "https://www.dpm.org.cn/explore/building/236465.html",
+        "https://www.dpm.org.cn/lemmas/241374.html"
+      ]
+    },
+    {
+      "id": "Q05",
+      "type": "single_choice",
+      "stationId": "S05",
+      "view": "rear",
+      "knowledgeIds": [
+        "K07",
+        "K08"
+      ],
+      "prompt": "要给刻着九条龙的那块大石雕加地图标记，放在哪里？",
+      "options": [
+        {
+          "id": "A",
+          "text": "保和殿后"
+        },
+        {
+          "id": "B",
+          "text": "太和门前"
+        },
+        {
+          "id": "C",
+          "text": "中和殿屋顶"
+        }
+      ],
+      "answerId": "A",
+      "hint": "先找到三座大殿里最北的一座，再看它的背面。",
+      "explanation": "保和殿后有云龙阶石。石面中间刻云和龙，下方能找到江崖海水。",
+      "sourceUrls": [
+        "https://www.dpm.org.cn/explore/building/236464.html",
+        "https://www.dpm.org.cn/explore/building/236434.html",
+        "https://www.dpm.org.cn/Uploads/pdf/1600/T00094_00.pdf"
+      ]
+    }
+  ],
+  "fieldTaskNotice": "跟随领队，在允许停留处远观。看不清或不开放，可选未看到，回课内看图。",
+  "fieldTasks": [
+    {
+      "id": "T01",
+      "stationId": "S01",
+      "prompt": "看看午门两边的建筑，伸向你还是远离你？用手在空中画个轮廓。",
+      "sourceUrls": [
+        "https://www.dpm.org.cn/explore/building/236454.html"
+      ]
+    },
+    {
+      "id": "T02",
+      "stationId": "S02",
+      "prompt": "过桥前看一眼水面，过桥后找太和门。说出河与门的先后。",
+      "sourceUrls": [
+        "https://img.dpm.org.cn/Uploads/pdf/5041/T00066_00.pdf",
+        "https://www.dpm.org.cn/explore/building/236439.html"
+      ]
+    },
+    {
+      "id": "T03",
+      "stationId": "S03",
+      "prompt": "站稳后望向一个檐角。能分清领头的骑凤仙人和后面的队伍吗？",
+      "sourceUrls": [
+        "https://www.dpm.org.cn/lemmas/241413.html",
+        "https://young.dpm.org.cn/en/info/1097?source=mobile"
+      ]
+    },
+    {
+      "id": "T04",
+      "stationId": "S04",
+      "prompt": "比较中和殿与太和殿。用一根手指画出尖顶，再画出长脊。",
+      "sourceUrls": [
+        "https://www.dpm.org.cn/explore/building/236464.html",
+        "https://www.dpm.org.cn/explore/building/236465.html"
+      ]
+    },
+    {
+      "id": "T05",
+      "stationId": "S05",
+      "prompt": "若能看到保和殿后石雕，找一条龙和一处水纹。",
+      "sourceUrls": [
+        "https://www.dpm.org.cn/Uploads/pdf/1600/T00094_00.pdf"
+      ]
+    }
+  ]
+}

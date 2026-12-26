@@ -1,0 +1,28 @@
+// 原创线性图标（24×24，描边风格）
+const wrap = (inner, vb = '0 0 24 24') => `<svg viewBox="${vb}" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`
+export const icons = {
+  home: wrap('<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/><path d="M10 20v-5h4v5"/>'),
+  map: wrap('<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>'),
+  hall: wrap('<path d="M3 10.5 12 4l9 6.5"/><path d="M5 10.5h14"/><path d="M6.5 10.5V19M17.5 10.5V19"/><path d="M9.5 10.5V19M14.5 10.5V19"/><path d="M4 19.5h16"/>'),
+  book: wrap('<path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H12v18H5.5A2.5 2.5 0 0 0 3 23z"/><path d="M21 5.5A2.5 2.5 0 0 0 18.5 3H12v18h6.5A2.5 2.5 0 0 1 21 23z"/><path d="M21 18.5A2.5 2.5 0 0 0 18.5 16H12"/>'),
+  flag: wrap('<path d="M5 21V4"/><path d="M5 4.5c3-2 6 2 9 0s5 0 5 0v8s-2-2-5 0-6-2-9 0"/>'),
+  card: wrap('<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M6 16c.5-1.8 1.4-2.5 2.5-2.5s2 .7 2.5 2.5"/><path d="M14 9.5h4.5M14 13h4.5M14 16.5h3"/>'),
+  speaker: wrap('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  check: wrap('<path d="M5 12.5 10 17.5 19 7"/>'),
+  close: wrap('<path d="M6 6l12 12M18 6 6 18"/>'),
+  arrowRight: wrap('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  arrowUp: wrap('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+  chevronDown: wrap('<path d="M6 9l6 6 6-6"/>'),
+  info: wrap('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  print: wrap('<path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/>'),
+  download: wrap('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>'),
+  refresh: wrap('<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/>'),
+  eye: wrap('<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+  rotate: wrap('<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v5h5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
+  pin: wrap('<path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>'),
+  star: wrap('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.9 6.7 19.7l1.1-5.9-4.3-4.1 5.9-.8z"/>'),
+  lock: wrap('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  camera: wrap('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  pause: wrap('<path d="M8 5v14M16 5v14"/>'),
+  target: wrap('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
+}

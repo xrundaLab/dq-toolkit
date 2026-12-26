@@ -1,0 +1,9 @@
+node_modules/
+test/
+tools/
+screenshots/
+docs/
+.git/
+.DS_Store
+*.md
+compose.yaml

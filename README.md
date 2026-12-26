@@ -48,3 +48,11 @@ DQ 维护的 Skill、插件和小工具，供团队查阅、安装和追踪版�
 - [galaxy-mall Skill 源码](skills/galaxy-mall/SKILL.md) · [当前下载包](galaxy-mall/web/galaxy-mall.zip)
 
 安装 Skill 时保留完整目录并检查包版本。现行 Skill 仍要求本地草稿及若干单次精确委托；跨步骤授权和线上草稿工作流是本轮计划，不能按已实现能力承诺。产品版本和部署状态以 CHANGELOG、验收记录及已批准发布提交为准。
+
+## 故宫数字研学 · 前课 Demo
+
+**故宫小小探索家——出发前，先走进紫禁城。** 面向小学生的故宫研学前课 H5 Demo（V0.2）：五幕式线性研学旅程——进入故宫、沿中轴线行走、走进太和殿（Three.js 数字空间）、建筑细节探索、研学挑战与出发。场景是主角，完成一个动作才开放下一步；无 WebGL 时自动降级。原生 HTML/CSS/JS + 本地化 Three.js，零运行时依赖；Node.js 24 静态服务，容器端口 3000，`GET /health` 健康检查，学习进度只保存在本机。
+
+- [项目说明、本地启动与 Coolify 部署](forbidden-city-study/README.md) · [资料来源与素材授权](forbidden-city-study/CONTENT-SOURCES.md) · [更新记录](forbidden-city-study/CHANGELOG.md)
+
+当前为开发分支上的可演示版本，已完成本地自动化验证（手机端 / 桌面端 / 无 WebGL 降级）；线上部署待确认后以 `forbidden-city-study/` 为构建上下文发布，不修改仓库现有 Pages 发布配置。
