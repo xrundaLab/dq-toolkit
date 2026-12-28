@@ -24,6 +24,7 @@ db.exec(`
  PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL;
  CREATE TABLE IF NOT EXISTS account(id INTEGER PRIMARY KEY,email TEXT UNIQUE,secret TEXT,enabled INTEGER DEFAULT 1);
  CREATE TABLE IF NOT EXISTS token(hash TEXT PRIMARY KEY,uid INTEGER,expires INTEGER,grantData TEXT,used TEXT);
+ CREATE TABLE IF NOT EXISTS password_reset(uid INTEGER PRIMARY KEY,proof TEXT NOT NULL,expires INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,issuer INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS auth_audit(id INTEGER PRIMARY KEY,uid INTEGER,grantId INTEGER,action TEXT,detail TEXT,at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS grant_spend(hash TEXT PRIMARY KEY,coins INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS project_draft(id TEXT PRIMARY KEY,owner INTEGER NOT NULL,status TEXT NOT NULL,rev INTEGER NOT NULL,body TEXT NOT NULL,projectId INTEGER,created INTEGER NOT NULL,updated INTEGER NOT NULL,source TEXT NOT NULL DEFAULT '本人');
@@ -90,6 +91,17 @@ const binding=a=>digest(encode(stable(Object.fromEntries(Object.entries(a).filte
 const validKey=key=>typeof key==='string'&&/^[a-zA-Z0-9_-]{12,90}$/.test(key)
 const secret=async(s,salt=random())=>salt+':'+(await promisify(scrypt)(s,salt,64)).toString('hex')
 const equal=(a,b)=>timingSafeEqual(Buffer.from(digest(a)),Buffer.from(digest(b)))
+const resetProof=uid=>one('select * from password_reset where uid=?',uid)
+const resetAudit=(actor,target,action,result)=>run('insert into auth_audit(uid,grantId,action,detail,at) values(?,NULL,?,?,?)',actor,action,encode({target,result}),Date.now())
+function validNewPassword(pw,email){
+ const value=str(pw,180)
+ check(value.length>=10&&value.toLowerCase()!==email&&value===pw,'新密码至少 10 位，不可等于邮箱或首尾含空格')
+ return value
+}
+function revokeAccountTokens(uid){
+ run('delete from grant_spend where hash in (select hash from token where uid=?)',uid)
+ run('delete from token where uid=?',uid)
+}
 run('insert or ignore into world values(1,?)',encode(start()))
 function tx(fn){
  db.exec('BEGIN IMMEDIATE')
@@ -288,13 +300,43 @@ async function handler(req,res){
  }
  if(path==='/api/config'&&get)return send(res,{gate:false})
  if(path==='/api/permissions'&&get)return send(res,permissionCatalog)
+ if(path==='/api/password-reset/complete'&&!get){
+  check(!bearer,'此操作仅供本人使用',403)
+  rate('password-reset-complete',60)
+  const email=str(a.email,160).toLowerCase(),code=typeof a.code==='string'?a.code:''
+  rate('password-reset-email:'+email,10)
+  const acct=one('select * from account where email=? and enabled=1',email)
+  const proof=acct&&acct.email!==admin?resetProof(acct.id):null
+  const invalid='重置证明无效、已过期或尝试次数过多，请联系管理员'
+  if(!proof||proof.expires<=Date.now()||proof.attempts>=5){
+   if(acct&&proof)resetAudit(null,acct.id,'passwordResetComplete','rejected')
+   check(false,invalid,401)
+  }
+  if(!/^[a-f0-9]{32}$/.test(code)||!equal(digest(code),proof.proof)){
+   run('update password_reset set attempts=attempts+1 where uid=? and proof=?',acct.id,proof.proof)
+   resetAudit(null,acct.id,'passwordResetComplete','rejected')
+   check(false,invalid,401)
+  }
+  const pw=validNewPassword(a.password,email),next=await secret(pw)
+  tx(()=>{
+   const current=resetProof(acct.id),target=one('select * from account where id=? and enabled=1',acct.id)
+   // Recheck after asynchronous hashing: a newer issuance or password change invalidates this attempt.
+   check(target&&target.email!==admin&&target.secret===acct.secret&&current?.proof===proof.proof&&current.expires>Date.now()&&current.attempts<5,invalid,401)
+   run('update account set secret=? where id=?',next,acct.id)
+   run('delete from password_reset where uid=?',acct.id)
+   revokeAccountTokens(acct.id)
+   resetAudit(acct.id,acct.id,'passwordResetComplete','success')
+  })
+  // No login session is granted by reset. Sign in with the new password separately.
+  return send(res,{ok:true})
+ }
  if(path==='/api/login'&&!get&&!bearer){
   rate('logins',90)
   const email=str(a.email,160).toLowerCase(),pw=str(a.password,180)
   rate('login:'+email,12)
   const acct=one('select * from account where email=? and enabled=1',email)
   const valid=acct?.secret?equal(await secret(pw,acct.secret.split(':')[0]),acct.secret):equal(pw,email)
-  check(acct&&valid,'账号或密码有误',401)
+  check(acct&&valid&&(acct.secret||!resetProof(acct.id)),'账号或密码有误',401)
   check(one('select id from account where id=? and enabled=1 and secret is ?',acct.id,acct.secret),'账号已变更',401)
   cookie(res,issue(acct.id));return send(res,{reset:!acct.secret})
  }
@@ -338,18 +380,37 @@ async function handler(req,res){
  if(!bearer&&!get&&path==='/api/logout'){run('delete from token where hash=?',hash);cookie(res,'');return send(res,{})}
  if(!bearer&&!get&&path==='/api/password'){
   rate('change:'+uid,8)
-  const pw=str(a.password,180)
-  check(pw.length>=10&&pw.toLowerCase()!==t.email&&pw===a.password,'新密码至少 10 位，不可等于邮箱或首尾含空格')
+  const pw=validNewPassword(a.password,t.email)
+  check(t.secret||!resetProof(uid),'请通过重置证明设置新密码',403)
   if(t.secret)check(equal(t.secret,await secret(str(a.old,180),t.secret.split(':')[0])),'原密码不正确')
   const next=await secret(pw)
   const token=tx(()=>{
-   check(lookup(hash)?.secret===t.secret,'登录已过期',401)
+   check(lookup(hash)?.secret===t.secret&&(t.secret||!resetProof(uid)),'登录已过期',401)
    run('update account set secret=? where id=?',next,uid)
-   run('delete from token where uid=?',uid);return issue(uid)
+   run('delete from password_reset where uid=?',uid)
+   revokeAccountTokens(uid);return issue(uid)
   })
   cookie(res,token);return send(res,{})
  }
  if(!t.secret){if(get&&path==='/api/state')return send(res,{reset:true});check(false,'请先修改初始密码',403)}
+ if(path==='/api/admin/password-reset'&&!get){
+  check(isAdmin,'仅管理员本人可重置普通成员密码',403)
+  rate('password-reset-issue:'+uid,12)
+  check(Number.isSafeInteger(a.id)&&a.id>0,'无效账号')
+  const target=one('select id,email,enabled,secret from account where id=?',a.id)
+  if(!target||target.id===uid||target.email===admin||!target.enabled){
+   resetAudit(uid,a.id,'passwordResetIssue','rejected')
+   check(false,'仅可重置已启用的普通成员账号',403)
+  }
+  const code=randomBytes(16).toString('hex'),expires=Date.now()+15*60000
+  tx(()=>{
+   run('insert into password_reset(uid,proof,expires,attempts,issuer) values(?,?,?,0,?) on conflict(uid) do update set proof=excluded.proof,expires=excluded.expires,attempts=0,issuer=excluded.issuer',target.id,digest(code),expires,uid)
+   // An unactivated account must not retain its email-only first-login session after issuance.
+   if(!target.secret)revokeAccountTokens(target.id)
+   resetAudit(uid,target.id,'passwordResetIssue','success')
+  })
+  return send(res,{email:target.email,code,expires})
+ }
  if(raw)return upload(req,res,uid,g,hash)
  if(get&&path==='/api/project-drafts'){
   check(!g||g.version===1&&g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','create','edit'].includes(a)))||g.op==='read'||g.op==='publish','委托未包含项目草稿读取',403)
@@ -506,7 +567,7 @@ async function handler(req,res){
     check(Number.isSafeInteger(expires)&&expires>=60000&&expires<=30*day,'凭证有效期须为 1 分钟至 30 天')
     const grant=normalizeGrant(a,uid),token=issue(uid,grant),tokenHash=digest(token)
     run('update token set expires=? where hash=?',Date.now()+expires,tokenHash)
-    run("insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),'issue',?,?)",uid,tokenHash,JSON.stringify({scopes:grant.scopes,expires}),Date.now())
+    run("insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),'issue',?,?)",uid,tokenHash,JSON.stringify({scopes:grant.scopes,expires,...(grant.harness?{harness:grant.harness}:{})}),Date.now())
     return {token,grant,expires:Date.now()+expires}
    }
    const grant=scope(d,uid,a,isAdmin,x);return {token:issue(uid,grant),grant}
@@ -520,6 +581,7 @@ async function handler(req,res){
    if(a.csv)return {added:add(d,a.csv)}
    check(+a.id!==uid&&typeof a.enabled==='boolean','不能停用自己')
    run('update account set enabled=? where id=?',+a.enabled,+a.id)
+   run('update password_reset set expires=0 where uid=?',+a.id)
    run('delete from token where uid=?',+a.id);return {}
   }
   check(path==='/api/action','无效接口',404)

@@ -11,6 +11,59 @@ function selectCinemaReel(items,orders,failed,state,now,naturalSlots=2){
  else if(natural.length){current={id:natural[naturalAt++%natural.length].id,paid:false};phase=paid.length?(phase+1)%(naturalSlots+1):0}
  return {current,paidAt,naturalAt,phase}
 }
+// Limited Markdown: escape every user fragment, emit only fixed tags and HTTP(S) links.
+function renderCinemaMarkdown(value){
+ const inline=(text,depth=0)=>{
+  if(depth>=3)return esc(text)
+  const token=/\[([^\]\n]+)\]\(([^\s()]+)\)|\*\*([^*\n]+)\*\*/g
+  let out='',at=0
+  for(const m of text.matchAll(token)){
+   out+=esc(text.slice(at,m.index))
+   if(m[3]!==undefined)out+='<strong>'+inline(m[3],depth+1)+'</strong>'
+   else{
+    const label=esc(m[1]).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    let safe=false
+    try{const u=new URL(m[2]);safe=/^https?:\/\//i.test(m[2])&&['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&!/[\x00-\x20\x7f<>"'\\]/.test(m[2])}catch{}
+    out+=safe?'<a href="'+esc(m[2])+'" target="_blank" rel="noopener noreferrer">'+label+'</a>':label
+   }
+   at=m.index+m[0].length
+  }
+  return out+esc(text.slice(at))
+ }
+ const lines=String(value??'').replace(/\r\n?/g,'\n').split('\n')
+ const heading=/^\s{0,3}(#{1,6})\s+(.+?)\s*$/
+ const list=/^\s{0,3}([-+*]|\d{1,9}[.)])\s+(.+)$/
+ const cells=line=>line.trim().replace(/^\|/,'').replace(/(?<!\\)\|$/,'').split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,'|'))
+ const tableAt=i=>{
+  if(i+1>=lines.length||!lines[i].includes('|')||!lines[i+1].includes('|'))return null
+  const head=cells(lines[i]),rule=cells(lines[i+1])
+  return head.length>1&&head.length===rule.length&&rule.every(c=>/^:?-{3,}:?$/.test(c))?{head,rule}:null
+ }
+ const out=[]
+ for(let i=0;i<lines.length;){
+  if(!lines[i].trim()){i++;continue}
+  const h=heading.exec(lines[i]),l=list.exec(lines[i]),table=tableAt(i)
+  if(h){const tag='h'+Math.min(4,h[1].length+1);out.push('<'+tag+'>'+inline(h[2])+'</'+tag+'>');i++;continue}
+  if(table){
+   const {head,rule}=table,align=rule.map(c=>c.endsWith(':')?(c.startsWith(':')?'center':'right'):'left')
+   const row=(values,tag)=>'<tr>'+head.map((_,n)=>'<'+tag+' class="md-align-'+align[n]+'">'+inline(values[n]??'')+'</'+tag+'>').join('')+'</tr>'
+   i+=2
+   let body=''
+   while(i<lines.length&&lines[i].trim()&&lines[i].includes('|')&&!heading.test(lines[i])&&!list.test(lines[i])){body+=row(cells(lines[i]),'td');i++}
+   out.push('<div class="md-table-scroll" tabindex="0" role="region" aria-label="正文表格"><table><thead>'+row(head,'th')+'</thead><tbody>'+body+'</tbody></table></div>');continue
+  }
+  if(l){
+   const ordered=/^\d/.test(l[1]),tag=ordered?'ol':'ul',start=ordered?parseInt(l[1],10):1
+   let items=''
+   while(i<lines.length){const item=list.exec(lines[i]);if(!item||/^\d/.test(item[1])!==ordered)break;items+='<li>'+inline(item[2])+'</li>';i++}
+   out.push('<'+tag+(ordered&&start!==1?' start="'+start+'"':'')+'>'+items+'</'+tag+'>');continue
+  }
+  const paragraph=[inline(lines[i++])]
+  while(i<lines.length&&lines[i].trim()&&!heading.test(lines[i])&&!list.test(lines[i])&&!tableAt(i))paragraph.push(inline(lines[i++]))
+  out.push('<p>'+paragraph.join('<br>')+'</p>')
+ }
+ return out.join('')
+}
 // Cinema views share the Mall session and action API.
 const cinemaUI=(()=>{
  const labels={video:'视频',article:'图文',web:'网页'}
@@ -77,14 +130,6 @@ const cinemaUI=(()=>{
    '<div class="cinema-filters">'+[['all','全部'],...Object.entries(labels)].map(([k,v])=>btn('cinema-filter:'+k,v,'cinema-pill '+(filter===k?'on':''))).join('')+
    '<span>按发布时间排序</span></div><div id="cinema-results">'+results()+'</div></section></div>'
  }
- function markdown(s){
-  return esc(s).split(/\n\s*\n/).map(block=>{
-   const lines=block.split('\n'),heading=lines[0].match(/^(#{1,3})\s+(.*)$/)
-   if(heading){const level=Math.min(4,heading[1].length+1);return '<h'+level+'>'+heading[2]+'</h'+level+'>'+(lines.length>1?'<p>'+lines.slice(1).join('<br>')+'</p>':'')}
-   if(lines.every(x=>/^\s*[-*]\s+/.test(x)))return '<ul>'+lines.map(x=>'<li>'+x.replace(/^\s*[-*]\s+/,'')+'</li>').join('')+'</ul>'
-   return '<p>'+lines.join('<br>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')+'</p>'
-  }).join('')
- }
  function detail(){
   const c=find(pid)
   if(!c)return '<div class="cinema-empty"><h2>内容不存在或无权查看</h2>'+btn('cinema','返回影院')+'</div>'
@@ -102,7 +147,7 @@ const cinemaUI=(()=>{
   const management=(own(c)?(c.status==='draft'?btn('cinema-publish:'+c.id,'发布','purple','确认发布'):'')+(c.status!=='blocked'?btn('cinema-edit:'+c.id,'编辑','secondary','编辑内容'):'')+(c.status==='published'?btn('cinema-withdraw:'+c.id,'下架','secondary','下架内容'):'')+(c.type==='video'&&c.status==='published'&&me.shop?btn('cinema-book:'+c.id,'推广展映','link'):'')+(c.status==='draft'?btn('cinema-delete-draft:'+c.id,'删稿','link','删除草稿'):''):'')+(db.admin&&['published','blocked'].includes(c.status)&&(!own(c)||c.status==='blocked')?btn('cinema-moderate:'+c.id,c.status==='blocked'?'恢复':'下架','secondary',c.status==='blocked'?'管理员恢复内容':'管理员下架内容'):'')
   const managementArea=management?'<div class="detail-management" aria-label="内容管理">'+management+'</div>':''
   const summary=c.summary?'<section class="detail-section detail-intro"><h2>内容简介</h2><p>'+esc(c.summary)+'</p></section>':''
-  const body=c.body?'<section class="detail-section article-text"><h2>正文说明</h2>'+markdown(c.body)+'</section>':''
+  const body=c.body?'<section class="detail-section article-text"><h2>正文说明</h2>'+renderCinemaMarkdown(c.body)+'</section>':''
   const recommendation=(c.recommendation||c.external?.reason)?'<section class="detail-section detail-recommendation"><h2>推荐理由</h2>'+para(c.recommendation||c.external.reason)+'</section>':''
   const secondary=c.type==='video'?recommendation+summary+body:summary+body+recommendation
   const articleCopy=summary+recommendation+body,articleMeta=links+source

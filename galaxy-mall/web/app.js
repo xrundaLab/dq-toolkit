@@ -618,6 +618,7 @@ function takeLoginReturn(hash){
 }
 box.addEventListener('close',()=>{
  if(page!=='login')try{sessionStorage.removeItem(LOGIN_RETURN_KEY)}catch{}
+ if(box.querySelector('[name="resetProofOnce"]'))box.innerHTML=''
 })
 function restoreLoginScroll(value){
  if(!value||location.hash!==value.hash)return
@@ -640,7 +641,17 @@ function loginPage(reset=false){
  hint(reset?'第一次入街，先设置自己的密码。':'银河商业街　·　团队成员入口')+
  (reset?passwordForm(true)+btn('logout','返回登录','link'):form('login',field('邮箱','email','','团队分配的邮箱','type=email autocomplete=username required')+
  field('密码','password','','首次登录请使用完整邮箱','type=password autocomplete=current-password required')+
- submit('进入商业街　→','gold')))+'</section></main>'
+ submit('进入商业街　→','gold'))+btn('reset-password-form','已有管理员重置码','link'))+'</section></main>'
+}
+function resetPasswordPage(){
+ page='login'
+ app.innerHTML='<main class="entry"><section class="ticket"><h1>'+pix(7,48)+'设置新密码</h1>'+
+ hint('请向管理员核实身份后私下取得一次性重置码。邮箱本身不能重置密码。')+
+ form('reset-password-complete',field('登录邮箱','email','','','type=email autocomplete=username required')+
+ field('一次性重置码','code','','管理员私下提供','type=password autocomplete=off required maxlength=32')+
+ field('新密码','password','','至少 10 位，不可等于邮箱','type=password autocomplete=new-password minlength=10 required')+
+ field('再输一次','again','','','type=password autocomplete=new-password required')+
+ submit('设置新密码'))+btn('reset-password-back','返回登录','link')+'</section></main>'
 }
 let leavingLogin=false,loginEntry=false
 async function leaveLogin(){
@@ -715,7 +726,7 @@ function readCreatorEditor(){
 }
 function admin(){
  modal('团队成员管理',form('users',area('批量导入邮箱和昵称','csv','','每行一位，例如 user@example.org,新店长','required')+'<label>或选择 CSV 文件<input id="userscsv" type="file" accept=".csv,text/csv"></label>'+hint('已存在的邮箱不会重置密码。请提醒新成员用完整小写邮箱首次登录并改密。')+submit('创建新账号'))+'<hr>'+
- db.accounts.map(a=>row('<div class="grow">'+username(a.id)+hint(esc(a.email))+'</div>'+badge(a.active?'已激活':'待改密')+(a.id===me.id?'':btn('toggle:'+a.id,a.enabled?'停用':'启用')),'record')).join('')+
+ db.accounts.map(a=>row('<div class="grow">'+username(a.id)+hint(esc(a.email))+'</div>'+badge(a.active?'已激活':'待改密')+(a.id===me.id?'':row((a.enabled?btn('reset-account:'+a.id,'重置密码','secondary'):'')+btn('toggle:'+a.id,a.enabled?'停用':'启用'),'wraprow')),'record')).join('')+
  (db.debts?.length?para('基金待拨付 '+db.debts.length+' 项'):''))
 }
 function proj(p){
@@ -779,10 +790,10 @@ function agent(){
  const objectTree=(key,label,rows,count)=>count?'<div class="grant-object-tree"><label class="grant-object-tree-parent"><input type="checkbox" data-object-all="'+key+'"><span>'+label+'</span><small data-object-count="'+key+'">0 / '+count+' 项</small></label><div class="grant-object-tree-items" role="group" aria-label="'+label+'">'+rows+'</div></div>':hint(key==='projects'?'暂无本人项目':'暂无本人影院内容')
  const scopeUi='<section class="grant-scope"><h3>操作范围</h3>'+select('项目','projectsRange',[['own','本人全部项目及新建草稿'],['selected','指定项目']], 'own')+'<div class="grant-object-picker" data-picker="projects">'+field('搜索项目','projectSearch','','输入项目名称')+objectTree('projects','本人项目',projectRows,items.length)+'</div>'+select('银河影院','cinemaRange',[['own','本人全部内容及新建草稿'],['selected','指定内容']], 'own')+'<div class="grant-object-picker" data-picker="cinema">'+field('搜索影院内容','cinemaSearch','','输入内容名称')+objectTree('cinema','本人影院内容',cinemaRows,cinemaItems.length)+'</div>'+hint('本人全部范围包含之后创建的草稿。指定范围只允许所选对象；素材、广告、经营和个人资料权限限于当前账号。')+'</section>'
  const grantList=db.grants.map(g=>{const d=g.grantData;const text=d.version===1?d.scopes.map(s=>s.module+': '+s.actions.join('、')+'（'+(s.range==='own'?'本人全部':'指定 '+s.ids.join('、'))+'）').join('；'):actionName[d.op]
-  return row('<div class="grow"><b>'+esc(text)+'</b>'+hint('截止 '+time(g.expires)+(d.maxCoins!=null?' · 金额上限 '+d.maxCoins+' 币 · 已用 '+g.spent+' 币':'')+(g.used?' · '+esc(g.used):''))+'</div>'+btn('revoke:'+g.id,'撤销'),'record')}).join('')||nothing()
- const skillIntro=panel('Skill 接入与使用',para('下载完整 Skill，在宿主 Agent 中安装后，让 Agent 根据来源和你的意图研究资料、准备素材并写入线上项目或影院草稿。默认由 Agent 建稿，你审核发布；明确授予发布权限后，Agent 才能自主发布。')+
+  return row('<div class="grow"><b>'+esc((d.harness?d.harness+' · ':'')+text)+'</b>'+hint('截止 '+time(g.expires)+(d.maxCoins!=null?' · 金额上限 '+d.maxCoins+' 币 · 已用 '+g.spent+' 币':'')+(g.used?' · '+esc(g.used):''))+'</div>'+btn('revoke:'+g.id,'撤销'),'record')}).join('')||nothing()
+ const skillIntro=panel('Skill 接入与使用',para('下载完整 Skill，在宿主 Agent 中安装后，让 Agent 根据来源和你的意图研究资料、准备素材并写入线上项目或影院草稿。默认由 Agent 建稿，你审核发布；明确要求发布、有效发布授权及质量验收通过后，Agent 才能发布。')+
   row('<a href="/galaxy-mall.zip" download class="linkout">下载新版 Skill 安装包 ↓</a>','wraprow')+
-  '<h3>连接银河Mall</h3><div class="connection-card"><div><b>服务地址</b><code>'+esc(location.origin)+'</code></div>'+btn('copy-service','复制地址')+'</div>'+hint('凭证只在签发时显示。将地址和凭证放入 Agent 的本机安全配置，不要粘贴到公开对话或链接。'))
+  '<h3>连接银河Mall</h3><div class="connection-card"><div><b>服务地址</b><code>'+esc(location.origin)+'</code></div>'+btn('copy-service','复制地址')+'</div>'+hint('每个宿主分别签发一张凭证。只在签发时显示，将地址与凭证配置在该宿主受保护的环境或秘密存储中。有效凭证后续可复用，勿粘贴进对话、链接或共享配置。'))
  if(guestMode){
   const permissions=tree.map(module=>'<li><b>'+esc(module.label)+'</b>：'+esc(module.actions.map(action=>action.label).join('、'))+'</li>').join('')
   return title('Bot','银河助手',btn('rules','银河Mall玩法'))+'<div class="assistant-page">'+skillIntro+
@@ -793,8 +804,8 @@ function agent(){
  return title('Bot','银河助手',btn('rules','银河Mall玩法'))+
  '<div class="assistant-page">'+skillIntro+
  panel('权限配置与凭证签发',hint('一次凭证可以覆盖连续工作流。谨慎权限在明确授权后可由 Agent 自主执行，不逐次确认。高危身份安全、越权和不可逆操作保留保护。建议默认创建/编辑草稿并由你发布。')+
- row(btn('grant-all','选择全部可委托权限','secondary')+btn('grant-clear','清空选择','link'),'wraprow')+'<div class="permission-tree">'+permissionRows+'</div>'+scopeUi+
- '<div class="grant-settings">'+select('凭证有效期','grantExpiry',[['3600000','1 小时'],['86400000','24 小时'],['604800000','7 天'],['2592000000','30 天']],'86400000')+
+ hint('推荐先选「内容创作（建稿）」：本人项目/影院读、建稿、编辑及素材读、上传，不含发布。需发布请显式勾选对应发布项；资金、有效期和对象范围由你控制。')+row(btn('grant-content','内容创作（建稿）','purple')+btn('grant-all','选择全部可委托权限','secondary')+btn('grant-clear','清空选择','link'),'wraprow')+'<div class="permission-tree">'+permissionRows+'</div>'+scopeUi+
+ '<div class="grant-settings">'+select('连接宿主','grantHarness',[['','未指定'],['DSH','DSH'],['Codex','Codex'],['WorkBuddy','WorkBuddy'],['Other','其他宿主']], '')+select('凭证有效期','grantExpiry',[['3600000','1 小时'],['86400000','24 小时'],['604800000','7 天'],['2592000000','30 天']],'86400000')+
  field('累计金额上限（选填）','grantBudget','','例如支持和广告合计最多 100 银河币','min="0" max="100000" step="1" type="number"')+'</div>'+btn('grant-issue','签发工作流凭证','purple'))+
  panel('已签发凭证',grantList)+'</div>'
 }
@@ -906,7 +917,7 @@ let locked=false,retry=null
 async function api(path,a){
  const res=await fetch('/api/'+path,a?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)}:{})
  const out=await res.json()
- if(res.status===401&&path!=='login'&&!shareOpening&&!guestMode)loginPage(false)
+ if(res.status===401&&path!=='login'&&path!=='password-reset/complete'&&!shareOpening&&!guestMode)loginPage(false)
  if(!res.ok){const error=Error(out.error||'请求失败');error.status=res.status;throw error}
  return out
 }
@@ -936,7 +947,7 @@ function publicMarketRoute(hash){if(!hash||hash==='#live/home'||/^#live\/home(?:
 function guestWorld(data){
  const visitor={id:-1,name:'游客',face:0,wear:[],xp:0,cash:0,coins:0,refunds:[],owns:[],tasks:{},hideQuest:true},publicPerson={id:0,name:'公开居民',face:0,wear:[],shop:null}
  const teamIds=data.projects.flatMap(p=>p.team||[]).map(t=>t.id).filter(id=>id!==0&&!data.shops.some(s=>s.id===id)),people=[visitor,publicPerson,...data.shops.map(s=>({id:s.id,name:'店铺店主',face:0,wear:[],xp:0,cash:0,coins:0,refunds:[],owns:[],tasks:{},shop:s})),...new Set(teamIds)].map(x=>typeof x==='number'?{id:x,name:'合作成员',face:0,wear:[],shop:null}:x)
- me=visitor;db={people,projects:data.projects.map(p=>({...p,owner:p.shopId,visits:[],funds:0,hold:0,budget:0,votes:[],reviews:[],pitches:[],leads:[]})),orders:[],pending:[],invest:[],log:[],news:data.news||{newest:[],pitches:[],wealth:[],ambassadors:[],reputation:[],opportunities:[],ads:[]},cinema:data.cinema,cinemaConfig:{naturalSlots:2},promotions:data.promotions||{placements:[]},permissions:data.permissions||{tree:[]},grants:[],rules:data.rules,ruleVersion:data.ruleVersion,projectFilters:data.projectFilters,version:'0.5.2',issued:Date.now(),fund:0,admin:false,pid:-1}
+ me=visitor;db={people,projects:data.projects.map(p=>({...p,owner:p.shopId,visits:[],funds:0,hold:0,budget:0,votes:[],reviews:[],pitches:[],leads:[]})),orders:[],pending:[],invest:[],log:[],news:data.news||{newest:[],pitches:[],wealth:[],ambassadors:[],reputation:[],opportunities:[],ads:[]},cinema:data.cinema,cinemaConfig:{naturalSlots:2},promotions:data.promotions||{placements:[]},permissions:data.permissions||{tree:[]},grants:[],rules:data.rules,ruleVersion:data.ruleVersion,projectFilters:data.projectFilters,version:'0.5.3',issued:Date.now(),fund:0,admin:false,pid:-1}
 }
 function loginRequired(label='此操作'){
  saveLoginReturn(true)
@@ -1035,6 +1046,8 @@ async function act(str,source){
  const [a,j,k]=str.split(':'),x=+j||0,y=+k||0
  if(a==='logout'){await api('logout',{});location.replace('/');return}
  if(a==='guest-login'){loginPage(false);return}
+ if(a==='reset-password-form'){resetPasswordPage();return}
+ if(a==='reset-password-back'){loginPage(false);return}
  if(a==='guest-market'){location.hash='#live/home/0/0';return}
  if(guestMode&&a==='home'){location.hash='#live/home/0/0';return}
  if(guestMode&&a==='market'){location.hash='#live/public-market';return}
@@ -1169,6 +1182,7 @@ async function act(str,source){
  case 'mediadeleteok':return transact({op:'mediaDelete',id:j},()=>{mediaItems=mediaItems.filter(x=>x.id!==j);showMediaEditor()})
  case 'bookslot':if(!db.promotions.placements.some(s=>s.id===x&&s.orderable!==false))return;slotId=x;adProject=mine()[0].id;return showAdBooking()
  case 'slotpreview':return go(db.promotions.placements.find(s=>s.id===x).route.split('/').at(-1))
+ case 'grant-content':{const preset=new Set(db.permissions?.presets?.content||[]);$$('[name="grantScope"]').forEach(i=>i.checked=preset.has(i.value));syncGrantTree();break}
  case 'grant-all':$$('[name="grantScope"]').forEach(i=>i.checked=true);syncGrantTree();break
  case 'grant-clear':$$('[name="grantScope"]').forEach(i=>i.checked=false);syncGrantTree();break
  case 'grant-expand':{
@@ -1193,7 +1207,8 @@ async function act(str,source){
    return {module,actions,range:scoped?'selected':'own',ids}
   })
   const budget=$('[name="grantBudget"]').value
-  const result=await api('grant',{scopes,expiresInMs:+$('[name="grantExpiry"]').value,...(budget===''?{}:{maxCoins:+budget})})
+  const harness=$('[name="grantHarness"]')?.value
+  const result=await api('grant',{scopes,...(harness?{harness}:{}),expiresInMs:+$('[name="grantExpiry"]').value,...(budget===''?{}:{maxCoins:+budget})})
   await sync();render();showToken(result.token);break
  }
  case 'library':{
@@ -1211,6 +1226,23 @@ async function act(str,source){
  case 'bio':profile(U(x));break
  case 'password':modal('修改密码',passwordForm(false));break
  case 'admin':admin();break
+ case 'reset-account':{
+  const target=db.admin&&db.accounts.find(r=>r.id===x&&r.id!==me.id&&r.enabled)
+  if(!target)throw Error('仅可重置已启用的普通成员账号')
+  confirmBox('重置密码',para('目标：'+(U(target.id)?.name||'居民')+' #'+target.id+' · '+target.email)+hint('确认后签发 15 分钟内有效的一次性重置码。请核实身份后私下告知本人。重置完成后该账号的旧密码、登录会话和 Agent 授权失效，业务数据不变；未激活账号的邮箱初始登录立即停用。'),'reset-account-confirm:'+x,'确认签发重置码');break
+ }
+ case 'reset-account-confirm':{
+  if(!db.admin)throw Error('仅管理员可操作')
+  const r=await api('admin/password-reset',{id:x})
+  modal('重置码已签发',para('登录邮箱：'+r.email)+hint('仅此一次展示，15 分钟内有效。请通过已核实的私下渠道告知本人，不要写入共享聊天、日志或截图。')+
+   field('一次性重置码','resetProofOnce',r.code,'','readonly autocomplete=off')+
+   row(btn('copy-reset-proof','复制重置码','secondary')+btn('close','完成','purple'),'wraprow'));break
+ }
+ case 'copy-reset-proof':{
+  const input=$('[name="resetProofOnce"]')
+  if(input){await navigator.clipboard.writeText(input.value);toast('重置码已复制，请私下交付')}
+  break
+ }
  case 'toggle':{
   let t=db.accounts.find(r=>r.id===x)
   confirmBox((t.enabled?'停用':'启用')+'账号',para(t.email),'status:'+x+':'+(t.enabled?0:1));break
@@ -1259,7 +1291,7 @@ async function act(str,source){
 }
 function showToken(token){
  modal('工作流凭证已签发',panel('凭证（仅展示一次）',area('GALAXY_TOKEN','token',token,'','readonly')+btn('copy-token','复制凭证','secondary')+hint('凭证只存放在 Agent 本机受保护的配置中，不放入聊天、链接、日志或项目资料。'))+
-  panel('下一步',para('在 Agent 的本地安全配置中填写服务地址和凭证，然后让 Agent 继续完成这次工作流。')+row(btn('close','完成','purple'),'wraprow')))
+  panel('下一步',para('在该宿主的安全配置中设置 GALAXY_URL 与 GALAXY_TOKEN，再运行 mall.py connection-check 验证连接。有有效凭证时继续复用，不重复签发；若宿主没有持久秘密存储，只在受保护的执行环境配置。')+row(btn('close','完成','purple'),'wraprow')))
 }
 function showAdBooking(){
  const slot=db.promotions.placements.find(s=>s.id===slotId)
@@ -1369,6 +1401,11 @@ async function submitForm(f,a){
   return transact(payload,()=>page==='publish'?render():go('project',target),'项目宣传资料已保存')
  }
  case 'login':{await api('login',a);if(loginEntry){loginEntry=false;history.back();setTimeout(()=>{if(page==='login'&&!leavingLogin)boot().catch(bootError)},800);return}return boot()}
+ case 'reset-password-complete':{
+  if(a.password!==a.again)throw Error('两次输入的密码不同')
+  await api('password-reset/complete',{email:a.email,code:a.code,password:a.password})
+  loginPage(false);toast('密码已设置，请使用新密码登录');return
+ }
  case 'password':if(a.password!==a.again)throw Error('两次输入的密码不同');await api('password',a);box.close();return boot()
  case 'users':{const r=await api('users',a);await sync();admin();toast('新建 '+r.added.length+' 个账号');return}
  case 'relocate':case 'rent':{

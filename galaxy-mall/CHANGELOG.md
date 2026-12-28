@@ -1,5 +1,27 @@
 # 银河Mall 版本记录
 
+## V0.5.3 候选 · Issue #48（未部署）
+
+- 管理员为已启用普通成员签发 15 分钟单次重置证明；邮箱+证明直接设新密码，完成后正常登录，旧会话与 Agent 凭证撤销。证明仅保存摘要，限制失败次数，审计无密码/证明/凭证。保留原账号资产与管理员本人改密、存量密码。
+- #45/#46 WorkBuddy 基线 9417260 独立验收通过，无 P0/P1，按产品决策接受宿主持久化限制、新会话升级与视频展示现状。#47/#48 按定向复验收口；应用版本 0.5.3，Skill 0.5.3-rc.1。
+
+## V0.5.3 候选 · Issue #47（未部署）
+
+- 影院正文统一安全 Markdown 渲染：标题、粗体、列表、HTTP(S) 链接、简单 GFM 表格；纯文字兼容，表格局部横向滚动。保留既有详情布局，原始 HTML 仅转义展示。
+- 定向 Node 渲染/escaping 测试 4/4；桌面/390px 视觉复验待 WorkBuddy。
+
+## Issue #46 · Skill 0.5.2-connect.1（下一版候选，未部署）
+
+- 助手页提供推荐内容创作预设（点击应用）（不含发布、资金或删除权限）、独立宿主标记，保留自定义范围、期限、额度及撤销。标记仅供管理，不代表绑定设备。
+- 新增只读 connection-check 检查有效凭证、任务 scope 及指定对象范围；复用现有多权限机制，不重复签发；无秘密明文持久化及自动连接协议。
+- 宿主安全配置和实际支持边界见 [连接指南](../skills/galaxy-mall/references/harness-connect.md)；原生一键配对需另行评估，WorkBuddy 验证真实宿主体验。
+
+## Issue #45 · Skill 0.5.2-sop.1（下一版候选，未部署）
+
+- 基于 V0.5.2 正式发布合并提交，升级 Agent 内容生产 SOP：默认独立 16:9 封面、图文 2–4 张有价值配图、真实来源及具名链接、线上草稿回读与视觉检查、明确意图和权限下的发布及匿名公开回读。
+- 区分 Agent 质量门槛与 API 最低条件，保留纯文字例外、人类发布条件、授权与数据边界；未修改业务 API、数据库或图像生成能力。
+- 重建站内 Skill 下载 ZIP、同步静态资源 pin；已安装旧 Skill 的 Agent 应在独立验收中完整替换旧目录。真实 Agent、浏览器及公开分享验证待 WorkBuddy/产品负责人。详见 [#45](https://github.com/xrundaLab/dq-toolkit/issues/45)。
+
 ## V0.5.2 · 2026-12-26 · 正式发布候选
 
 - 在 V0.5.1 之上交付游客模式、居民身份证与创作者资料持久化：合并 PR [#35](https://github.com/xrundaLab/dq-toolkit/pull/35)、[#36](https://github.com/xrundaLab/dq-toolkit/pull/36)、[#38](https://github.com/xrundaLab/dq-toolkit/pull/38)、[#39](https://github.com/xrundaLab/dq-toolkit/pull/39)，独立验收基准 `9aacd98`；合并至 main 见 [PR #44](https://github.com/xrundaLab/dq-toolkit/pull/44)。

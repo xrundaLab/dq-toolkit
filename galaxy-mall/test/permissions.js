@@ -36,3 +36,22 @@ test('permission tree contains only implemented module actions and maps server o
  assert.throws(()=>normalizeGrant({scopes:[{module:'projects',actions:['upload']}]},1),{status:400})
  assert.throws(()=>normalizeGrant({scopes:[{module:'feedback',actions:['upload']}]},1),{status:400})
 })
+
+test('content preset is ordinary, host metadata cannot expand authority, legacy grants remain valid',()=>{
+ const groups={}
+ for(const item of permissionCatalog.presets.content){const [module,action]=item.split(':');(groups[module]??=[]).push(action)}
+ assert.deepEqual(groups,{projects:['read','create','edit'],cinema:['read','create','edit'],media:['read','upload']})
+ const scopes=Object.entries(groups).map(([module,actions])=>({module,actions,range:'own'}))
+ const grant=normalizeGrant({scopes,harness:'Codex'},41)
+ assert.equal(grant.harness,'Codex');assert.equal(grant.risk,'ordinary')
+ assert.equal(allows(grant,'cinema','publish',{owner:41}),false)
+ assert.equal(allows(grant,'projects','publish',{owner:41}),false)
+ assert.equal(allows(grant,'economy','support',{owner:41}),false)
+ assert.equal(allows(grant,'media','delete',{owner:41}),false)
+ assert.equal(allows(grant,'media','upload',{creating:true}),true)
+ assert.equal(allows(grant,'cinema','edit',{owner:42}),false)
+ assert.equal(normalizeGrant({scopes},41).harness,undefined)
+ assert.throws(()=>normalizeGrant({scopes,harness:'arbitrary value'},41),{status:400})
+ grant.revokedAt=Date.now()
+ assert.equal(allows(grant,'media','upload',{creating:true}),false)
+})

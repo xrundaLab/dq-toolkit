@@ -106,6 +106,32 @@ def api(path, data=None, binary=None):
         raise ValueError("银河Mall 请求失败（HTTP "+str(exc.code)+"). "+detail) from None
 
 
+
+def connection_status(state, needs):
+    """Report only connection metadata; never the raw state or bearer."""
+    grant = state.get("grant")
+    if not isinstance(grant, dict):
+        raise ValueError("未识别为 Agent 工作流凭证")
+    version = grant.get("version")
+    if version != 1:
+        return {"connected": True, "legacy": True, "expires": state.get("expires"),
+                "message": "旧式凭证仅供原操作使用；连续建稿须多权限凭证。", "missing": needs}
+    scopes = grant.get("scopes", [])
+    available = {}
+    for scope in scopes:
+        for action in scope["actions"]:
+            name = scope["module"] + "." + action
+            available.setdefault(name, set()).add(scope["range"])
+    missing = [name for name in needs if name not in available or
+               name.endswith(".create") and "own" not in available[name]]
+    restricted = [name for name in needs if name in available and
+                  "own" not in available[name] and name not in missing]
+    return {"connected": True, "legacy": False, "expires": state.get("expires"),
+            "harness": grant.get("harness"), "scopes": {
+                name: sorted(ranges) for name, ranges in sorted(available.items())},
+            "missing": missing, "restricted": restricted,
+            "message": "指定对象权限仍由服务端逐请求校验，不等于全部对象授权。"}
+
 def public_api(path):
     root = os.environ.get("GALAXY_URL","").rstrip("/")
     if not root:
@@ -228,6 +254,8 @@ def main():
     ledger = sub.add_parser("ledger")
     ledger.add_argument("--before", type=int)
     sub.add_parser("rules")
+    connection = sub.add_parser("connection-check", help="只读验证已有凭证和所需 scope，不输出凭证或业务数据")
+    connection.add_argument("--need", action="append", default=[], metavar="MODULE.ACTION")
     public = sub.add_parser("public-read", help="匿名只读查询明确公开的已发布影院、项目或店铺")
     public.add_argument("type", choices=["cinema","project","shop"])
     public.add_argument("id")
@@ -304,6 +332,15 @@ def main():
             cmd.add_argument("text")
             cmd.add_argument("--machine",action="store_true")
     a = parser.parse_args()
+    if a.op == "connection-check":
+        if any(not re.fullmatch(r"[a-z]+\.[a-z]+", need) for need in a.need):
+            raise ValueError("--need 应为 module.action，例如 projects.create")
+        result = connection_status(api("state"), a.need)
+        result["service"] = os.environ["GALAXY_URL"].rstrip("/")
+        show(result)
+        if result["missing"]:
+            sys.exit(2)
+        return
     if a.op == "public-read":
         if a.type == "cinema" and not re.fullmatch(r"[a-f0-9-]{36}",a.id):
             raise ValueError("影院内容 ID 格式无效")
