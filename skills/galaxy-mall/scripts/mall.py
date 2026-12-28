@@ -431,7 +431,7 @@ def main():
                 try: detail=json.load(exc).get("error","")
                 except Exception: detail=""
                 raise ValueError("安全授权失败："+detail) from None
-            except (OSError,ValueError,RuntimeError,KeyError,TypeError) as exc:
+            except Exception as exc:
                 if "authorization_pending" in str(exc): time.sleep(response["interval"]);continue
                 cancelled=cancel_device(root,response)
                 raise ValueError(str(exc)+("；待完成请求已取消" if cancelled else "；取消请求未确认，服务端将在短期有效期后过期")) from None
