@@ -200,10 +200,18 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
   return JSON.parse(out.stdout)
  }
  await exec('python3',['-m','zipfile','-e','web/galaxy-mall.zip',folder])
- const projectWorkflow=await owner('grant',{expiresInMs:3600000,scopes:[
+ const projectWorkflow=await owner('grant',{harness:'Codex',expiresInMs:3600000,scopes:[
   {module:'projects',actions:['read','create','edit'],range:'own'},
   {module:'media',actions:['read','upload'],range:'own'}
  ]})
+ const preflight=await cli(projectWorkflow.token,'connection-check','--need','projects.create','--need','media.upload')
+ assert.equal(preflight.connected,true);assert.equal(preflight.harness,'Codex');assert.deepEqual(preflight.missing,[])
+ assert(!JSON.stringify(preflight).includes(projectWorkflow.token))
+ const another=await owner('grant',{harness:'WorkBuddy',scopes:[{module:'projects',actions:['read'],range:'own'}]})
+ const otherId=(await owner('state')).grants.find(g=>g.grantData.harness==='WorkBuddy').id
+ await owner('revoke',{id:otherId})
+ await client(another.token)('state',undefined,401)
+ assert.equal((await cli(projectWorkflow.token,'connection-check')).connected,true)
  await client(projectWorkflow.token)('action',{op:'feedback',p:1,rev:1,text:'这项能力未授权到权限目录',key:key()},403)
  const projectImage=join(folder,'project-cover.png');writeFileSync(projectImage,readFileSync('web/assets/avatars/3.png'))
  const projectCover=await cli(projectWorkflow.token,'media-upload',projectImage,'--key',key(),'--commit')

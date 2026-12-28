@@ -11,6 +11,8 @@ const moduleActions=Object.fromEntries(definitions.map(m=>[m.id,new Set(m.action
 const actionSet=new Set(definitions.flatMap(m=>m.actions.map(a=>a[0])))
 const cautious=new Set(['publish','withdraw','like','support','promote','cancel','delete'])
 const highRisk=new Set(['manage'])
+const harnesses=['DSH','Codex','WorkBuddy','Other']
+const contentPreset=['projects:read','projects:create','projects:edit','cinema:read','cinema:create','cinema:edit','media:read','media:upload']
 
 export function normalizeGrant(input,uid){
  if(!input||!Array.isArray(input.scopes)||!input.scopes.length)throw Object.assign(Error('至少选择一项权限'),{status:400})
@@ -24,7 +26,10 @@ export function normalizeGrant(input,uid){
  })
  const maxCoins=input.maxCoins==null?null:Number(input.maxCoins)
  if(maxCoins!==null&&(!Number.isSafeInteger(maxCoins)||maxCoins<0||maxCoins>100000))throw Object.assign(Error('累计金额上限无效'),{status:400})
- return {version:1,uid,scopes,maxCoins,createdAt:Date.now(),risk:scopes.some(s=>s.actions.some(a=>cautious.has(a)))?'cautious':'ordinary'}
+ const harness=input.harness??null
+ if(harness!==null&&!harnesses.includes(harness))throw Object.assign(Error('无效宿主标记'),{status:400})
+ // A display label only; never grants scope or proves caller identity.
+ return {version:1,uid,scopes,maxCoins,...(harness?{harness}:{}),createdAt:Date.now(),risk:scopes.some(s=>s.actions.some(a=>cautious.has(a)))?'cautious':'ordinary'}
 }
 
 export function allows(grant,module,action,{id,owner,creating=false}={}){
@@ -60,5 +65,5 @@ export const permissionCatalog=Object.freeze({
  modules:definitions.map(m=>m.id),
  actions:[...actionSet],
  tree:definitions.map(m=>({id:m.id,label:m.label,actions:m.actions.map(([id,label,risk])=>({id,label,risk:risk??'普通'}))})),
- cautious:[...cautious],highRisk:[...highRisk]
+ cautious:[...cautious],highRisk:[...highRisk],harnesses:[...harnesses],presets:{content:[...contentPreset]}
 })

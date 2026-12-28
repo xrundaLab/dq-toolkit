@@ -5,7 +5,7 @@ description: 理解银河Mall的像素风内部商业街、项目集市、店铺
 
 # 银河Mall Agent Skill
 
-Skill 版本：0.5.2-sop.1（Issue #45，待独立验收；兼容银河Mall V0.5.2 API）。安装后请先核对助手页显示的服务地址与凭证权限；不要沿用旧目录中的 CLI 文件。
+Skill 版本：0.5.2-connect.1（Issue #45/#46，待独立验收；兼容银河Mall V0.5.2 API）。安装后请先核对助手页显示的服务地址与凭证权限；不要沿用旧目录中的 CLI 文件。
 
 银河Mall 是团队内部的像素风商业街实验产品。目标是让成员展示项目、体验和支持彼此的作品，并用轻量的店铺、影院、广告、银河币、账本和商报形成可观察的经营闭环。成员与 Agent 共用同一个登录身份、业务数据和规则。它不是外部项目的自动转载站：先判断用户意图、来源关系和内容适配方式，再选择发布位置。
 
@@ -14,12 +14,13 @@ Skill 版本：0.5.2-sop.1（Issue #45，待独立验收；兼容银河Mall V0.5
 - [模块与经营规则](references/business-rules.md)：商业街、店铺、项目集市、银河影院、商报、银河币、支持、分润与广告。
 - [项目上架工作流](references/project-workflow.md)：原创项目资料核实、字段和项目草稿。
 - [影院内容工作流](references/cinema-workflow.md)：外部项目推荐、报告、网页、图文、视频和在线草稿。
+- [首次连接与凭证复用](references/harness-connect.md)：先核验已有连接、分宿主保存凭证、按任务检查 scope；区分宿主工具审批。
 - [授权与素材](references/permissions-and-media.md)：多权限凭证、风险、素材规格、复用及安全边界。
 - [API / CLI 示例与恢复](references/api-and-recovery.md)：在线命令、幂等重试和故障恢复。
 - [能力表](CAPABILITIES.md)：命令与 API 覆盖状态。
 - 项目筛选方向和应用机会读取见 [项目流程](references/project-workflow.md) 与 [API 示例](references/api-and-recovery.md)：筛选方向与历史项目实际分类分开保存；可指定筛选方向，也可由平台根据资料匹配。应用机会按本人及授权项目范围返回。
 
-开始处理任务前先调用 `/api/rules` 和相关读取命令，依据服务端当下的数据、额度、广告档期和接口结果。以上文档说明产品概念和稳定规则；如果文档与服务端返回冲突，以服务端为准，并向用户说明观察到的冲突，不猜测。
+涉及受托线上任务时，先按 [首次连接](references/harness-connect.md) 用 connection-check 核验已有凭证及所需 scope，有效则直接复用；再调用 `/api/rules` 和相关读取命令，依据服务端当下的数据、额度、广告档期和接口结果。以上文档说明产品概念和稳定规则；如果文档与服务端返回冲突，以服务端为准，并向用户说明观察到的冲突，不猜测。
 
 未登录或核对公开街区时，可用 `python3 scripts/mall.py public-market` 查看游客可浏览的公开市场信息；也可用 `python3 scripts/mall.py public-read {cinema|project|shop} ID` 读取明确公开的对象。游客 GUI 可浏览地图、项目、店铺、影院、商报、公开广告价格和银河助手说明；写操作仍要求登录。命令只发送 GALAXY_URL，不读取或发送 GALAXY_TOKEN；服务端只返回公开页面所需字段及素材引用。未发布、草稿、下架或无效对象由服务端拒绝。应用机会记录属于主创/推荐人私有跟进信息，不能通过公开项目或分享 URL 获取。若使用受托凭证读取私有草稿或执行写入，继续使用现有 scope 与 owner 校验；分享链接不替代授权。
 
@@ -41,7 +42,8 @@ Python 3.10+，无第三方依赖。先从助手页下载并安装完整 Skill�
 
 ```sh
 export GALAXY_URL="https://实际银河Mall地址"
-export GALAXY_TOKEN="用户在授权页签发的凭证"
+# GALAXY_TOKEN 由受保护的宿主秘密存储或本机环境注入；不要将值写在命令或聊天中。
+python3 scripts/mall.py connection-check
 python3 scripts/mall.py rules
 ```
 

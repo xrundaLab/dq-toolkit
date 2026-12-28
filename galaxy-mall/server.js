@@ -506,7 +506,7 @@ async function handler(req,res){
     check(Number.isSafeInteger(expires)&&expires>=60000&&expires<=30*day,'凭证有效期须为 1 分钟至 30 天')
     const grant=normalizeGrant(a,uid),token=issue(uid,grant),tokenHash=digest(token)
     run('update token set expires=? where hash=?',Date.now()+expires,tokenHash)
-    run("insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),'issue',?,?)",uid,tokenHash,JSON.stringify({scopes:grant.scopes,expires}),Date.now())
+    run("insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),'issue',?,?)",uid,tokenHash,JSON.stringify({scopes:grant.scopes,expires,...(grant.harness?{harness:grant.harness}:{})}),Date.now())
     return {token,grant,expires:Date.now()+expires}
    }
    const grant=scope(d,uid,a,isAdmin,x);return {token:issue(uid,grant),grant}

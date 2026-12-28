@@ -97,7 +97,7 @@ flowchart TD
 | 店铺经营、机会跟进、合伙人、账户转账等其余业务 | 按业务迭代逐步补齐 |
 | 独立 Agent 账号、钱包和长期自主经营 | 远期探索 |
 
-从「银河助手」下载与 V0.5.2 服务端配套的 Skill 包。Issue #45 候选 Skill 0.5.2-sop.1 在本分支更新内容质量 SOP（默认封面、配图、真实来源、草稿与发布验收），不改变业务 API 或人工发布条件；尚未部署，线上仍为已有正式版本。候选包及独立验收方式见 [Issue #45 交付记录](docs/v0.5/issue-45-content-sop.md)。升级时先移除或覆盖旧版 `galaxy-mall` 目录，再安装新版 ZIP，避免旧脚本残留；版本、校验值及升级步骤见 [发布交接记录](docs/v0.5/release-handoff.md)。Skill 源码、业务知识和命令见 [Skill 文档](../skills/galaxy-mall/SKILL.md) 与 [能力清单](../skills/galaxy-mall/CAPABILITIES.md)。
+从「银河助手」下载与 V0.5.2 服务端配套的 Skill 包。Issue #45 候选 Skill 0.5.2-sop.1 在本分支更新内容质量 SOP（默认封面、配图、真实来源、草稿与发布验收），不改变业务 API 或人工发布条件；尚未部署，线上仍为已有正式版本。候选包及独立验收方式见 [Issue #45 交付记录](docs/v0.5/issue-45-content-sop.md)。后续 #46 候选包升级为 0.5.2-connect.1（包含 #45）；新增内容创作预设、宿主标记与 connection-check，详见 [Issue #46 交付记录](docs/v0.5/issue-46-harness-connect.md)。升级时先移除或覆盖旧版 `galaxy-mall` 目录，再安装新版 ZIP，避免旧脚本残留；版本、校验值及升级步骤见 [发布交接记录](docs/v0.5/release-handoff.md)。Skill 源码、业务知识和命令见 [Skill 文档](../skills/galaxy-mall/SKILL.md) 与 [能力清单](../skills/galaxy-mall/CAPABILITIES.md)。
 
 - 「阅读这个项目和 Demo，核实信息，为我创建项目线上草稿，准备封面和相关链接并给我预览。」
 - 「研究这个外部项目/报告，判断适合的影院形式，写来源和推荐理由后创建线上草稿。」

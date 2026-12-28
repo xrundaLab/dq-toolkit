@@ -779,10 +779,10 @@ function agent(){
  const objectTree=(key,label,rows,count)=>count?'<div class="grant-object-tree"><label class="grant-object-tree-parent"><input type="checkbox" data-object-all="'+key+'"><span>'+label+'</span><small data-object-count="'+key+'">0 / '+count+' 项</small></label><div class="grant-object-tree-items" role="group" aria-label="'+label+'">'+rows+'</div></div>':hint(key==='projects'?'暂无本人项目':'暂无本人影院内容')
  const scopeUi='<section class="grant-scope"><h3>操作范围</h3>'+select('项目','projectsRange',[['own','本人全部项目及新建草稿'],['selected','指定项目']], 'own')+'<div class="grant-object-picker" data-picker="projects">'+field('搜索项目','projectSearch','','输入项目名称')+objectTree('projects','本人项目',projectRows,items.length)+'</div>'+select('银河影院','cinemaRange',[['own','本人全部内容及新建草稿'],['selected','指定内容']], 'own')+'<div class="grant-object-picker" data-picker="cinema">'+field('搜索影院内容','cinemaSearch','','输入内容名称')+objectTree('cinema','本人影院内容',cinemaRows,cinemaItems.length)+'</div>'+hint('本人全部范围包含之后创建的草稿。指定范围只允许所选对象；素材、广告、经营和个人资料权限限于当前账号。')+'</section>'
  const grantList=db.grants.map(g=>{const d=g.grantData;const text=d.version===1?d.scopes.map(s=>s.module+': '+s.actions.join('、')+'（'+(s.range==='own'?'本人全部':'指定 '+s.ids.join('、'))+'）').join('；'):actionName[d.op]
-  return row('<div class="grow"><b>'+esc(text)+'</b>'+hint('截止 '+time(g.expires)+(d.maxCoins!=null?' · 金额上限 '+d.maxCoins+' 币 · 已用 '+g.spent+' 币':'')+(g.used?' · '+esc(g.used):''))+'</div>'+btn('revoke:'+g.id,'撤销'),'record')}).join('')||nothing()
- const skillIntro=panel('Skill 接入与使用',para('下载完整 Skill，在宿主 Agent 中安装后，让 Agent 根据来源和你的意图研究资料、准备素材并写入线上项目或影院草稿。默认由 Agent 建稿，你审核发布；明确授予发布权限后，Agent 才能自主发布。')+
+  return row('<div class="grow"><b>'+esc((d.harness?d.harness+' · ':'')+text)+'</b>'+hint('截止 '+time(g.expires)+(d.maxCoins!=null?' · 金额上限 '+d.maxCoins+' 币 · 已用 '+g.spent+' 币':'')+(g.used?' · '+esc(g.used):''))+'</div>'+btn('revoke:'+g.id,'撤销'),'record')}).join('')||nothing()
+ const skillIntro=panel('Skill 接入与使用',para('下载完整 Skill，在宿主 Agent 中安装后，让 Agent 根据来源和你的意图研究资料、准备素材并写入线上项目或影院草稿。默认由 Agent 建稿，你审核发布；明确要求发布、有效发布授权及质量验收通过后，Agent 才能发布。')+
   row('<a href="/galaxy-mall.zip" download class="linkout">下载新版 Skill 安装包 ↓</a>','wraprow')+
-  '<h3>连接银河Mall</h3><div class="connection-card"><div><b>服务地址</b><code>'+esc(location.origin)+'</code></div>'+btn('copy-service','复制地址')+'</div>'+hint('凭证只在签发时显示。将地址和凭证放入 Agent 的本机安全配置，不要粘贴到公开对话或链接。'))
+  '<h3>连接银河Mall</h3><div class="connection-card"><div><b>服务地址</b><code>'+esc(location.origin)+'</code></div>'+btn('copy-service','复制地址')+'</div>'+hint('每个宿主分别签发一张凭证。只在签发时显示，将地址与凭证配置在该宿主受保护的环境或秘密存储中。有效凭证后续可复用，勿粘贴进对话、链接或共享配置。'))
  if(guestMode){
   const permissions=tree.map(module=>'<li><b>'+esc(module.label)+'</b>：'+esc(module.actions.map(action=>action.label).join('、'))+'</li>').join('')
   return title('Bot','银河助手',btn('rules','银河Mall玩法'))+'<div class="assistant-page">'+skillIntro+
@@ -793,8 +793,8 @@ function agent(){
  return title('Bot','银河助手',btn('rules','银河Mall玩法'))+
  '<div class="assistant-page">'+skillIntro+
  panel('权限配置与凭证签发',hint('一次凭证可以覆盖连续工作流。谨慎权限在明确授权后可由 Agent 自主执行，不逐次确认。高危身份安全、越权和不可逆操作保留保护。建议默认创建/编辑草稿并由你发布。')+
- row(btn('grant-all','选择全部可委托权限','secondary')+btn('grant-clear','清空选择','link'),'wraprow')+'<div class="permission-tree">'+permissionRows+'</div>'+scopeUi+
- '<div class="grant-settings">'+select('凭证有效期','grantExpiry',[['3600000','1 小时'],['86400000','24 小时'],['604800000','7 天'],['2592000000','30 天']],'86400000')+
+ hint('推荐先选「内容创作（建稿）」：本人项目/影院读、建稿、编辑及素材读、上传，不含发布。需发布请显式勾选对应发布项；资金、有效期和对象范围由你控制。')+row(btn('grant-content','内容创作（建稿）','purple')+btn('grant-all','选择全部可委托权限','secondary')+btn('grant-clear','清空选择','link'),'wraprow')+'<div class="permission-tree">'+permissionRows+'</div>'+scopeUi+
+ '<div class="grant-settings">'+select('连接宿主','grantHarness',[['','未指定'],['DSH','DSH'],['Codex','Codex'],['WorkBuddy','WorkBuddy'],['Other','其他宿主']], '')+select('凭证有效期','grantExpiry',[['3600000','1 小时'],['86400000','24 小时'],['604800000','7 天'],['2592000000','30 天']],'86400000')+
  field('累计金额上限（选填）','grantBudget','','例如支持和广告合计最多 100 银河币','min="0" max="100000" step="1" type="number"')+'</div>'+btn('grant-issue','签发工作流凭证','purple'))+
  panel('已签发凭证',grantList)+'</div>'
 }
@@ -1169,6 +1169,7 @@ async function act(str,source){
  case 'mediadeleteok':return transact({op:'mediaDelete',id:j},()=>{mediaItems=mediaItems.filter(x=>x.id!==j);showMediaEditor()})
  case 'bookslot':if(!db.promotions.placements.some(s=>s.id===x&&s.orderable!==false))return;slotId=x;adProject=mine()[0].id;return showAdBooking()
  case 'slotpreview':return go(db.promotions.placements.find(s=>s.id===x).route.split('/').at(-1))
+ case 'grant-content':{const preset=new Set(db.permissions?.presets?.content||[]);$$('[name="grantScope"]').forEach(i=>i.checked=preset.has(i.value));syncGrantTree();break}
  case 'grant-all':$$('[name="grantScope"]').forEach(i=>i.checked=true);syncGrantTree();break
  case 'grant-clear':$$('[name="grantScope"]').forEach(i=>i.checked=false);syncGrantTree();break
  case 'grant-expand':{
@@ -1193,7 +1194,8 @@ async function act(str,source){
    return {module,actions,range:scoped?'selected':'own',ids}
   })
   const budget=$('[name="grantBudget"]').value
-  const result=await api('grant',{scopes,expiresInMs:+$('[name="grantExpiry"]').value,...(budget===''?{}:{maxCoins:+budget})})
+  const harness=$('[name="grantHarness"]')?.value
+  const result=await api('grant',{scopes,...(harness?{harness}:{}),expiresInMs:+$('[name="grantExpiry"]').value,...(budget===''?{}:{maxCoins:+budget})})
   await sync();render();showToken(result.token);break
  }
  case 'library':{
@@ -1259,7 +1261,7 @@ async function act(str,source){
 }
 function showToken(token){
  modal('工作流凭证已签发',panel('凭证（仅展示一次）',area('GALAXY_TOKEN','token',token,'','readonly')+btn('copy-token','复制凭证','secondary')+hint('凭证只存放在 Agent 本机受保护的配置中，不放入聊天、链接、日志或项目资料。'))+
-  panel('下一步',para('在 Agent 的本地安全配置中填写服务地址和凭证，然后让 Agent 继续完成这次工作流。')+row(btn('close','完成','purple'),'wraprow')))
+  panel('下一步',para('在该宿主的安全配置中设置 GALAXY_URL 与 GALAXY_TOKEN，再运行 mall.py connection-check 验证连接。有有效凭证时继续复用，不重复签发；若宿主没有持久秘密存储，只在受保护的执行环境配置。')+row(btn('close','完成','purple'),'wraprow')))
 }
 function showAdBooking(){
  const slot=db.promotions.placements.find(s=>s.id===slotId)
