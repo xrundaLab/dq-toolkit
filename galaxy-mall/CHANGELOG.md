@@ -1,5 +1,11 @@
 # 银河Mall 版本记录
 
+## Issue #45 · Skill 0.5.2-sop.1（下一版候选，未部署）
+
+- 基于 V0.5.2 正式发布合并提交，升级 Agent 内容生产 SOP：默认独立 16:9 封面、图文 2–4 张有价值配图、真实来源及具名链接、线上草稿回读与视觉检查、明确意图和权限下的发布及匿名公开回读。
+- 区分 Agent 质量门槛与 API 最低条件，保留纯文字例外、人类发布条件、授权与数据边界；未修改业务 API、数据库或图像生成能力。
+- 重建站内 Skill 下载 ZIP、同步静态资源 pin；已安装旧 Skill 的 Agent 应在独立验收中完整替换旧目录。真实 Agent、浏览器及公开分享验证待 WorkBuddy/产品负责人。详见 [#45](https://github.com/xrundaLab/dq-toolkit/issues/45)。
+
 ## V0.5.2 · 2026-12-26 · 正式发布候选
 
 - 在 V0.5.1 之上交付游客模式、居民身份证与创作者资料持久化：合并 PR [#35](https://github.com/xrundaLab/dq-toolkit/pull/35)、[#36](https://github.com/xrundaLab/dq-toolkit/pull/36)、[#38](https://github.com/xrundaLab/dq-toolkit/pull/38)、[#39](https://github.com/xrundaLab/dq-toolkit/pull/39)，独立验收基准 `9aacd98`；合并至 main 见 [PR #44](https://github.com/xrundaLab/dq-toolkit/pull/44)。

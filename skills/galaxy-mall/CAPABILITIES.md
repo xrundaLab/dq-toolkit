@@ -1,4 +1,4 @@
-# GalaxyMall Skill 能力清单（V0.5 开发版）
+# GalaxyMall Skill 能力清单（0.5.2-sop.1，Issue #45 待独立验收）
 
 | 能力 | 入口 | 当前状态 |
 | --- | --- | --- |
@@ -9,6 +9,7 @@
 | 多模块、多动作、本人全部/指定对象授权 | `GET /api/permissions`, `POST /api/grant`, `POST /api/revoke` | 服务端和授权页已实现；回归通过，待真实 Agent 人工验收 |
 | 个人素材上传 | `media-upload` / `POST /api/media/upload` | 新多权限 scope 可连续上传；旧凭证兼容 |
 | 影院视频/图文/网页、封面、1–5 个来源链接 | `cinema-save` / `POST /api/action` `cinemaSave` | 服务端和表单已接入，自动化回归通过 |
+| 内容质量 SOP（封面、配图、来源、草稿回读、视觉检查与发布验证） | 主 SKILL.md、影院/项目工作流；现有 cover/images/body/recommendation/links/external 与 showcase | 现有 API 字段支持；默认质量是 Agent 规范而非服务端强制条件；图片制作及实际浏览依赖宿主，缺能力明确标记待验；#45 真实 Agent 验收待 WorkBuddy |
 | 线上影院草稿预览与登录返回 | `#live/cinema/{id}` 和编辑页 | 已有登录/归属校验、草稿编辑；待真实 Agent 人工验收 |
 | 项目线上草稿与预览发布 | `project-draft-save`, `project-draft-publish`, `/api/project-drafts` | 已实现服务端 API 和编辑路由；待真实 Agent 人工验收 |
 | 多具名相关链接 | cinema `links` / project showcase pages | 服务端限制和影院表单已接入；待真实页面验收 |
