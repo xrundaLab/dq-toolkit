@@ -182,6 +182,17 @@ def public_post(url, data):
         raise ValueError("授权请求失败（HTTP "+str(exc.code)+"). "+detail) from None
 
 
+def cancel_device(root, request_data):
+    try:
+        public_post(root+"/api/device/cancel",{
+            "device_code":request_data["device_code"],
+            "client_proof":request_data["client_proof"]
+        })
+        return True
+    except Exception:
+        return False
+
+
 def package(doc):
     def string(key):
         v = doc.get(key)
@@ -408,8 +419,8 @@ def main():
                         api("state")
                     except Exception:
                         from credential_store import delete
-                        delete(credential_target())
-                        public_post(root+"/api/device/cancel",{"device_code":response["device_code"],"client_proof":response["client_proof"]})
+                        try: delete(credential_target())
+                        except Exception: pass
                         raise
                     store_name="macOS Keychain" if sys.platform=="darwin" else "Windows Credential Manager" if sys.platform=="win32" else "Linux Secret Service"
                     summary="；".join(s["module"]+"."+action for s in result["grant"]["scopes"] for action in s["actions"])
@@ -420,14 +431,15 @@ def main():
                 try: detail=json.load(exc).get("error","")
                 except Exception: detail=""
                 raise ValueError("安全授权失败："+detail) from None
-            except (OSError,ValueError) as exc:
+            except (OSError,ValueError,RuntimeError,KeyError,TypeError) as exc:
                 if "authorization_pending" in str(exc): time.sleep(response["interval"]);continue
-                raise
+                cancelled=cancel_device(root,response)
+                raise ValueError(str(exc)+("；待完成请求已取消" if cancelled else "；取消请求未确认，服务端将在短期有效期后过期")) from None
             except KeyboardInterrupt:
-                public_post(root+"/api/device/cancel",{"device_code":response["device_code"],"client_proof":response["client_proof"]})
-                raise ValueError("连接请求已取消；未保留有效凭证") from None
-        public_post(root+"/api/device/cancel",{"device_code":response["device_code"],"client_proof":response["client_proof"]})
-        raise ValueError("授权请求已超时并取消，请重新发起连接")
+                cancelled=cancel_device(root,response)
+                raise ValueError("连接请求已取消；"+("待完成请求已清理" if cancelled else "取消未确认，请求将在短期有效期后过期")) from None
+        cancelled=cancel_device(root,response)
+        raise ValueError("授权请求已超时"+("并取消" if cancelled else "；取消未确认，请求将在短期有效期后过期")+"，请重新发起连接")
     if a.op == "disconnect":
         os.environ["GALAXY_HARNESS"]=a.harness
         from credential_store import delete

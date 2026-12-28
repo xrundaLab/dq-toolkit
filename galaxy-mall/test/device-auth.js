@@ -20,8 +20,8 @@ test('device authorization binds browser approval, client proof and one-time exc
   const method=payload===undefined?'GET':'POST',body=payload===undefined?undefined:JSON.stringify(payload)
   return new Promise((resolve,reject)=>{
    const req=Readable.from(body?[Buffer.from(body)]:[])
-   Object.assign(req,{method,url:'/api/'+path,headers:{...(body?{'content-type':'application/json'}:{}),...extra},socket:{remoteAddress:'127.0.0.1'}})
-   const hs={};const res={headersSent:false,setHeader(k,v){hs[k.toLowerCase()]=v},writeHead(status){this.status=status;this.headersSent=true},end(data){try{resolve({status:this.status,body:JSON.parse(data),headers:hs})}catch(e){reject(e)}}}
+   Object.assign(req,{method,url:path.startsWith('/')?path:'/api/'+path,headers:{...(body?{'content-type':'application/json'}:{}),...extra},socket:{remoteAddress:'127.0.0.1'}})
+   const hs={};const res={headersSent:false,setHeader(k,v){hs[k.toLowerCase()]=v},writeHead(status){this.status=status;this.headersSent=true},end(data){let value;try{value=JSON.parse(data)}catch{value=String(data)}resolve({status:this.status,body:value,headers:hs})}}
    Promise.resolve(handler(req,res)).catch(reject)
   })
  }
@@ -39,6 +39,14 @@ test('device authorization binds browser approval, client proof and one-time exc
   return r.body
  }
  const p=await make()
+ const page=await request('/authorize?code='+p.user_code)
+ assert.equal(page.status,200)
+ assert.match(page.body,/<script src="\/device-authorize\.js" defer><\/script>/)
+ assert.doesNotMatch(page.body,/<script>[^<]+<\/script>/)
+ assert.match(page.headers['content-security-policy'],/default-src 'self'/)
+ assert.doesNotMatch(page.headers['content-security-policy'],/script-src[^;]*unsafe-inline/)
+ const script=await request('/device-authorize.js')
+ assert.equal(script.status,200);assert.match(script.body,/已提交确认，等待宿主完成凭证交换/)
  assert.equal((await request('device/poll',{device_code:p.device_code,client_proof:'0'.repeat(64)})).status,403)
  assert.equal((await request('device/poll',{device_code:p.device_code,client_proof:p.client_proof})).status,202)
  const info=await browser('info',{user_code:p.user_code})

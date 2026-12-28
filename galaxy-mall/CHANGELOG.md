@@ -7,6 +7,7 @@
 - Skill 增加连接检查、缺少授权时的一键发起、存储回读验证及断开管理；macOS Keychain、Windows Credential Manager 和 Linux Secret Service 使用系统凭据适配器。WorkBuddy/DSH/Codex 实机能力分别验收，当前不宣称通过。
 - 助手页新增安全连接说明；安装包和静态资源校验清单随候选更新。未部署生产。
 - 助手页不再直接签发或显示原始工作流凭证；保留权限目录与凭证撤销管理。旧版 GALAXY_TOKEN 客户端/API 仍兼容。
+- 修复 WorkBuddy 首轮验收的证明摘要二次哈希、授权页 CSP 脚本阻断及连接失败状态处理；外部授权脚本纳入静态资源 pin 和 Skill 安装包。Node 24 定向 HTTP/浏览器回归通过；WorkBuddy、DSH、Codex 宿主复验待完成。
 
 ## V0.5.3 候选 · Issue #48（未部署）
 

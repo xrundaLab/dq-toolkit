@@ -48,6 +48,7 @@ if(!all('pragma table_info(media)').some(c=>c.name==='duration'))db.exec('alter 
 if(!all('pragma table_info(media)').some(c=>c.name==='purpose'))db.exec("alter table media add column purpose TEXT NOT NULL DEFAULT 'general'")
 if(!all('pragma table_info(project_draft)').some(c=>c.name==='source'))db.exec("alter table project_draft add column source TEXT NOT NULL DEFAULT '本人'")
 const encode=JSON.stringify,random=()=>randomBytes(32).toString('hex'),digest=s=>createHash('sha256').update(s).digest('hex')
+const equalDigest=(a,b)=>typeof a==='string'&&typeof b==='string'&&/^[a-f0-9]{64}$/.test(a)&&/^[a-f0-9]{64}$/.test(b)&&timingSafeEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'))
 const ownMedia=(uid,id)=>typeof id==='string'?one('select * from media where uid=? and id=?',uid,id):null
 const cinema=cinemaStore(db,id=>typeof id==='string'?one('select * from media where id=?',id):null,showcaseUses,
  entry=>run('insert into ledger(ref,src,dest,details) values(?,?,?,?)',entry.ref||'',entry.from,entry.to,JSON.stringify(entry)))
@@ -151,7 +152,7 @@ function cookie(res,s){res.setHeader('Set-Cookie',name+'='+s+'; HttpOnly; SameSi
 function send(res,data,code=200,type='application/json'){
  res.writeHead(code,{'Content-Type':type});res.end(type==='application/json'?encode(data):data)
 }
-const assets={'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/art.js':['art.js','text/javascript'],'/ui.css':['ui.css','text/css'],'/galaxy-mall.zip':['galaxy-mall.zip','application/zip']}
+const assets={'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/device-authorize.js':['device-authorize.js','text/javascript; charset=utf-8'],'/art.js':['art.js','text/javascript'],'/ui.css':['ui.css','text/css'],'/galaxy-mall.zip':['galaxy-mall.zip','application/zip']}
 for(const [kind,count] of [['avatars',6],['shops',4]]){
  for(let i=0;i<count;i++){
   const file='assets/'+kind+'/'+i+'.png'
@@ -277,7 +278,7 @@ async function upload(req,res,uid,g,hash){
 function deviceAuthorizePage(res,url,send){
  const code=new URL(url,'https://localhost').searchParams.get('code')||''
  if(!/^[A-Z2-9]{8}$/.test(code))return send(res,'授权链接无效，请回到宿主重新发起。',400,'text/plain; charset=utf-8')
- const html=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>银河助手安全连接</title><style>body{margin:0;background:#10172b;color:#f2f5ff;font:16px system-ui;display:grid;place-items:center;min-height:100vh}.card{width:min(560px,calc(100% - 36px));background:#1b2642;border:1px solid #52668f;border-radius:16px;padding:24px;box-sizing:border-box}h1{font-size:24px}button{background:#a5e75a;border:0;border-radius:9px;padding:12px 18px;font-weight:700;cursor:pointer;margin:8px 8px 0 0}button.deny{background:#344360;color:white}input{display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0;background:#10172b;color:white;border:1px solid #66799e;border-radius:8px}.muted{color:#bac6df}#error{color:#ffb4aa;white-space:pre-wrap}</style><main class="card"><h1>银河助手安全连接</h1><p class="muted">这是短时授权请求。核对账号、环境与权限后再继续。</p><section id="login" hidden><label>邮箱<input id="email" autocomplete="username"></label><label>密码<input id="password" type="password" autocomplete="current-password"></label><button id="signin">登录并返回授权</button></section><section id="approval" hidden><p>当前账号：<b id="account"></b></p><p>执行环境：<b id="service"></b></p><p>宿主：<b id="harness"></b></p><p>权限：<b id="scopes"></b></p><p>请求有效至：<b id="expires"></b></p><button id="approve">确认授权</button><button class="deny" id="deny">拒绝</button></section><p id="message"></p><p id="error"></p></main><script>const code=${JSON.stringify(code)};const req=async(path,body)=>{const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'请求失败');return d};async function load(){try{const d=await req('device/info',{user_code:code});document.querySelector('#account').textContent=d.user.name+'（账号 #'+d.user.id+'）';document.querySelector('#service').textContent=d.service;document.querySelector('#harness').textContent=d.harness;document.querySelector('#scopes').textContent=d.scopes.map(s=>s.module+': '+s.actions.join('、')+'（'+(s.range==='own'?'本人范围':'指定对象')+'）').join('；')+(d.maxCoins===null?'':'；累计额度 '+d.maxCoins+' 银河币');document.querySelector('#expires').textContent='请求截止 '+new Date(d.expires).toLocaleString()+'；凭证有效至 '+new Date(d.credentialExpires).toLocaleString();document.querySelector('#approval').hidden=false;document.querySelector('#login').hidden=true}catch(e){if(e.message.includes('登录')){document.querySelector('#login').hidden=false;document.querySelector('#approval').hidden=true}else document.querySelector('#error').textContent=e.message}}document.querySelector('#signin').onclick=async()=>{try{await req('login',{email:document.querySelector('#email').value,password:document.querySelector('#password').value});document.querySelector('#password').value='';await load()}catch(e){document.querySelector('#error').textContent=e.message}};document.querySelector('#approve').onclick=async()=>{try{await req('device/approve',{user_code:code,confirm:true});document.querySelector('#approval').hidden=true;document.querySelector('#message').textContent='授权已确认。请回到宿主等待安全连接完成；此页面不会显示凭证。'}catch(e){document.querySelector('#error').textContent=e.message}};document.querySelector('#deny').onclick=async()=>{try{await req('device/deny',{user_code:code});document.querySelector('#approval').hidden=true;document.querySelector('#message').textContent='已取消此次连接请求。'}catch(e){document.querySelector('#error').textContent=e.message}};load();</script></html>`
+ const html=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>银河助手安全连接</title><style>body{margin:0;background:#10172b;color:#f2f5ff;font:16px system-ui;display:grid;place-items:center;min-height:100vh}.card{width:min(560px,calc(100% - 36px));background:#1b2642;border:1px solid #52668f;border-radius:16px;padding:24px;box-sizing:border-box}h1{font-size:24px}button{background:#a5e75a;border:0;border-radius:9px;padding:12px 18px;font-weight:700;cursor:pointer;margin:8px 8px 0 0}button.deny{background:#344360;color:white}input{display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0;background:#10172b;color:white;border:1px solid #66799e;border-radius:8px}.muted{color:#bac6df}#error{color:#ffb4aa;white-space:pre-wrap}</style><main class="card"><h1>银河助手安全连接</h1><p class="muted">这是短时授权请求。核对账号、环境与权限后再继续。</p><section id="login" hidden><label>邮箱<input id="email" autocomplete="username"></label><label>密码<input id="password" type="password" autocomplete="current-password"></label><button id="signin">登录并返回授权</button></section><section id="approval" hidden><p>当前账号：<b id="account"></b></p><p>执行环境：<b id="service"></b></p><p>宿主：<b id="harness"></b></p><p>权限：<b id="scopes"></b></p><p>请求有效至：<b id="expires"></b></p><button id="approve">确认授权</button><button class="deny" id="deny">拒绝</button></section><p id="message"></p><p id="error"></p></main><script src="/device-authorize.js" defer></script></html>`
  return send(res,html,200,'text/html; charset=utf-8')
 }
 async function handler(req,res){
@@ -327,8 +328,9 @@ async function handler(req,res){
   rate('device-poll:'+req.socket.remoteAddress,90)
   check(/^[a-f0-9]{64}$/.test(a.device_code||'')&&/^[a-f0-9]{64}$/.test(a.client_proof||''),'授权请求无效',400)
   const row=one('select * from device_auth where id=?',digest(a.device_code))
-  check(row&&row.expires>Date.now()&&row.status!=='pending-expired','授权请求已过期或不存在',410)
-  check(equal(row.proof,a.client_proof),'客户端证明不匹配',403)
+  check(row&&row.expires>Date.now(),'授权请求已过期或不存在',410)
+  if(['denied','cancelled','expired','consumed'].includes(row.status))return send(res,{error:row.status},410)
+  check(equalDigest(row.proof,digest(a.client_proof)),'客户端证明不匹配',403)
   if(row.status==='pending')return send(res,{status:'authorization_pending'},202)
   if(row.status==='denied'||row.status==='cancelled'||row.status==='expired')return send(res,{error:row.status},410)
   check(row.status==='approved','授权状态无效',410)
@@ -347,7 +349,7 @@ async function handler(req,res){
  }
  if(path==='/api/device/cancel'&&!get){
   const row=one('select * from device_auth where id=?',digest(a.device_code||''))
-  if(row&&equal(row.proof,a.client_proof||'')){
+  if(row&&equalDigest(row.proof,typeof a.client_proof==='string'?digest(a.client_proof):'')){
    if(row.status==='consumed'&&row.grantId){
     run("insert into auth_audit(uid,grantId,action,detail,at) values(?,?,'revoke',?,?)",row.uid,row.grantId,encode({reason:'device-client-cleanup'}),Date.now())
     run('delete from grant_spend where hash=(select hash from token where rowid=?)',row.grantId)

@@ -4,19 +4,22 @@
 
 - [x] 正式基线 `7ffe12c73810f9cb0e6a21eb5e712debe78cfc1f` 已核实为 `origin/main` 当前提交；从该 SHA 建立独立分支 `codex/issue-50-universal-auth`，候选分支未改写。
 - [x] HTTPS 短时设备请求、256 位客户端证明、独立 8 字符用户码、登录后用户确认、账号/宿主/服务端 scope 绑定、一次性交换、失败限流、过期、拒绝及取消状态已实现。
-- [x] 服务端复用 `normalizeGrant`、token/owner/scope、额度、期限、撤销、审计机制；默认仅内容建稿权限。
-- [x] macOS Keychain 合成凭证读写回读与删除清理通过；Windows Credential Manager 代码路径已实现但本机未实测；Linux 仅在 `secret-tool` 可用时使用 Secret Service。
-- [x] `node --check`（server、UI 与定向 HTTP 回归用例）通过；授权页 inline JavaScript 单独语法检查通过；Python 3.12 compile、connection-check 单测 2/2 与 CLI help 通过；合成 Keychain 往返/清理通过；安装 ZIP 11/11 源文件一致（排除字节码缓存）；30 项静态资源 pin 无差异。
-- [x] 安装包 SHA-256：`fd08176f3832ef9b87b92d04afc1bfc3f01448601a45fa33e09d8045c9ff999a`；`app.js` SHA-256：`d2f225f918d68deace0bc426007473bc288adb89268260f78c75c08107c80c47`。
+- [x] 复用 `normalizeGrant`、token/owner/scope、额度、期限、撤销、审计机制；默认仅内容建稿权限。
+- [x] WorkBuddy 首轮 P0 修复：轮询和取消仅对原始客户端证明做一次 SHA-256，再将摘要以恒定时间比较；错误证明仍拒绝，终态请求先返回 410，凭证交换与重放保护保留。
+- [x] 授权确认页使用独立同源 `/device-authorize.js`，CSP 未加入 `unsafe-inline` 或全局放宽脚本策略；浏览器检查页面渲染、账号/环境/宿主/scope/有效期展示、外部脚本加载、无脚本 CSP 违规和无页面异常。
+- [x] 授权页只显示已提交确认并等待宿主交换/存储/连接检查，不声称已连接。Skill 在凭证交换、系统存储回读及连接检查失败时尽力取消待完成请求并清理凭证；宿主真实系统存储与失败注入需由 WorkBuddy/DSH/Codex 分别复验。
+- [x] Node 24 `test/device-auth.js` 1/1；WorkBuddy 提供的 HTTP 回归脚本在隔离数据库副本上运行，33/33 通过；Node 24 浏览器检查 13 项全部通过，包括真实 HTTPS 授权确认、正确证明一次性交换、授权状态读取及取消撤销。
+- [x] Python 3.12 Skill 编译与连接检查定向测试通过；安装 ZIP 及静态资源 pin 已重建，结果以本轮提交和校验清单为准。
+- [x] 原始 WorkBuddy 证据目录与数据库未修改；回归在其隔离副本上执行。没有部署生产。
 
 ## 宿主独立验收
 
 | 宿主 | 当前证据 | 状态 |
 | --- | --- | --- |
-| WorkBuddy | 本机应用可读取，已在既有会话；尚未启动干净新会话、加载此 Skill、发起真实授权或验证跨会话 Keychain 复用 | 待产品负责人确认授权后实测 |
-| DSH | 本机应用可读取，已在既有会话；原生私有 YAML 不当作系统安全存储，本轮未连接其凭据服务接口 | 待验证原生凭据适配与真实新会话 |
-| Codex | 本轮执行环境可读写 macOS Keychain；尚未在 Codex Agent 新会话内发起连接及跨会话读取 | 待宿主侧实测 |
+| WorkBuddy | 本机应用可读取，已在既有会话；尚未启动干净新会话、加载此 Skill、发起真实授权或验证跨会话 Keychain 复用 | 待本轮修复包的 WorkBuddy 定向复验（授权流程、失败清理与 Keychain 回读） |
+| DSH | 本机应用可读取，已在既有会话；原生私有 YAML 不当作系统安全存储，本轮未连接其凭据服务接口 | 待本轮修复包定向复验原生凭据适配与新会话连接 |
+| Codex | 本轮执行环境可读写 macOS Keychain；尚未在 Codex Agent 新会话内发起连接及跨会话读取 | 待本轮修复包定向复验新会话连接、凭据复用和失败状态 |
 
-## 未完成的本机回归
+## 验收边界
 
-当前机器 Node.js 为 20.11.1，而应用要求 Node.js 24；本机无 Docker/Podman、未发现 Node 24。已新增 `test/device-auth.js` 覆盖错误证明、等待、账号/服务/scope 绑定、拒绝、撤销、过期和重放；SQLite 服务端 HTTP 集成回归在本机未能运行，不能记为通过。Python 当前默认版本为 3.9.6，已改用已安装的 Python 3.12 做 Skill 检查。代码未部署生产。
+WorkBuddy/DSH/Codex 桌面宿主的真实新会话、各自系统凭据适配和存储/连接失败注入仍由独立定向复验确认；本地 HTTP 与 Chrome 验证不代替宿主验收。代码未部署生产。

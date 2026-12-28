@@ -16,7 +16,7 @@ loader = mall / "assets-loader.js"
 source = loader.read_text(encoding="utf8")
 line = next(l for l in source.splitlines() if l.startswith("const pins="))
 names = [p[0] for p in json.loads(line[len("const pins="):])]
-names += ["cinema-ui.js", "cinema.css"] + ["assets/cinema-" + n + ".svg" for n in ("scene", "building", "article", "web")]
+names += ["cinema-ui.js", "cinema.css", "device-authorize.js"] + ["assets/cinema-" + n + ".svg" for n in ("scene", "building", "article", "web")]
 pins = []
 for name in dict.fromkeys(names):
     data = (mall / "web" / name).read_bytes()
