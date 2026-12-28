@@ -26,6 +26,8 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS token(hash TEXT PRIMARY KEY,uid INTEGER,expires INTEGER,grantData TEXT,used TEXT);
  CREATE TABLE IF NOT EXISTS password_reset(uid INTEGER PRIMARY KEY,proof TEXT NOT NULL,expires INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,issuer INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS auth_audit(id INTEGER PRIMARY KEY,uid INTEGER,grantId INTEGER,action TEXT,detail TEXT,at INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS device_auth(id TEXT PRIMARY KEY,proof TEXT NOT NULL,userCode TEXT NOT NULL UNIQUE,harness TEXT NOT NULL,service TEXT NOT NULL,scopes TEXT NOT NULL,maxCoins INTEGER,credentialTtl INTEGER NOT NULL,expires INTEGER NOT NULL,status TEXT NOT NULL,uid INTEGER,grantId INTEGER,created INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS deviceAuthExpiry ON device_auth(expires);
  CREATE TABLE IF NOT EXISTS grant_spend(hash TEXT PRIMARY KEY,coins INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS project_draft(id TEXT PRIMARY KEY,owner INTEGER NOT NULL,status TEXT NOT NULL,rev INTEGER NOT NULL,body TEXT NOT NULL,projectId INTEGER,created INTEGER NOT NULL,updated INTEGER NOT NULL,source TEXT NOT NULL DEFAULT '本人');
  CREATE INDEX IF NOT EXISTS projectDraftOwner ON project_draft(owner,updated);
@@ -272,12 +274,19 @@ async function upload(req,res,uid,g,hash){
   if(file&&!committed){try{unlinkSync(file)}catch(e){if(e.code!=='ENOENT')console.error(e)}}
  }
 }
+function deviceAuthorizePage(res,url,send){
+ const code=new URL(url,'https://localhost').searchParams.get('code')||''
+ if(!/^[A-Z2-9]{8}$/.test(code))return send(res,'授权链接无效，请回到宿主重新发起。',400,'text/plain; charset=utf-8')
+ const html=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>银河助手安全连接</title><style>body{margin:0;background:#10172b;color:#f2f5ff;font:16px system-ui;display:grid;place-items:center;min-height:100vh}.card{width:min(560px,calc(100% - 36px));background:#1b2642;border:1px solid #52668f;border-radius:16px;padding:24px;box-sizing:border-box}h1{font-size:24px}button{background:#a5e75a;border:0;border-radius:9px;padding:12px 18px;font-weight:700;cursor:pointer;margin:8px 8px 0 0}button.deny{background:#344360;color:white}input{display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0;background:#10172b;color:white;border:1px solid #66799e;border-radius:8px}.muted{color:#bac6df}#error{color:#ffb4aa;white-space:pre-wrap}</style><main class="card"><h1>银河助手安全连接</h1><p class="muted">这是短时授权请求。核对账号、环境与权限后再继续。</p><section id="login" hidden><label>邮箱<input id="email" autocomplete="username"></label><label>密码<input id="password" type="password" autocomplete="current-password"></label><button id="signin">登录并返回授权</button></section><section id="approval" hidden><p>当前账号：<b id="account"></b></p><p>执行环境：<b id="service"></b></p><p>宿主：<b id="harness"></b></p><p>权限：<b id="scopes"></b></p><p>请求有效至：<b id="expires"></b></p><button id="approve">确认授权</button><button class="deny" id="deny">拒绝</button></section><p id="message"></p><p id="error"></p></main><script>const code=${JSON.stringify(code)};const req=async(path,body)=>{const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'请求失败');return d};async function load(){try{const d=await req('device/info',{user_code:code});document.querySelector('#account').textContent=d.user.name+'（账号 #'+d.user.id+'）';document.querySelector('#service').textContent=d.service;document.querySelector('#harness').textContent=d.harness;document.querySelector('#scopes').textContent=d.scopes.map(s=>s.module+': '+s.actions.join('、')+'（'+(s.range==='own'?'本人范围':'指定对象')+'）').join('；')+(d.maxCoins===null?'':'；累计额度 '+d.maxCoins+' 银河币');document.querySelector('#expires').textContent='请求截止 '+new Date(d.expires).toLocaleString()+'；凭证有效至 '+new Date(d.credentialExpires).toLocaleString();document.querySelector('#approval').hidden=false;document.querySelector('#login').hidden=true}catch(e){if(e.message.includes('登录')){document.querySelector('#login').hidden=false;document.querySelector('#approval').hidden=true}else document.querySelector('#error').textContent=e.message}}document.querySelector('#signin').onclick=async()=>{try{await req('login',{email:document.querySelector('#email').value,password:document.querySelector('#password').value});document.querySelector('#password').value='';await load()}catch(e){document.querySelector('#error').textContent=e.message}};document.querySelector('#approve').onclick=async()=>{try{await req('device/approve',{user_code:code,confirm:true});document.querySelector('#approval').hidden=true;document.querySelector('#message').textContent='授权已确认。请回到宿主等待安全连接完成；此页面不会显示凭证。'}catch(e){document.querySelector('#error').textContent=e.message}};document.querySelector('#deny').onclick=async()=>{try{await req('device/deny',{user_code:code});document.querySelector('#approval').hidden=true;document.querySelector('#message').textContent='已取消此次连接请求。'}catch(e){document.querySelector('#error').textContent=e.message}};load();</script></html>`
+ return send(res,html,200,'text/html; charset=utf-8')
+}
 async function handler(req,res){
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('Referrer-Policy','no-referrer')
  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
  const path=req.url.split('?')[0],get=req.method==='GET'
+ if(get&&path==='/authorize')return deviceAuthorizePage(res,req.url,send)
  if(get&&path==='/health')return send(res,{ok:!!one('select id from world'),ready:!pending()})
  if(pending())return init(req,res,path,send,origin)
  if(get&&Object.hasOwn(assets,path)){
@@ -289,7 +298,7 @@ async function handler(req,res){
  const raw=path==='/api/media/upload'&&!get
  if(!get){
   check(req.method==='POST'&&req.headers['content-type']?.split(';')[0]===(raw?'application/octet-stream':'application/json'),'请求格式错误',415)
-  if(!bearer)check(req.headers.origin===origin||local&&req.headers.origin==='http://localhost:'+port,'请求来源不一致，请核对 APP_ORIGIN',403)
+  if(!bearer){const deviceClient=['/api/device/request','/api/device/poll','/api/device/cancel'].includes(path);check(req.headers.origin===origin||local&&req.headers.origin==='http://localhost:'+port||deviceClient&&!req.headers.origin,'请求来源不一致，请核对 APP_ORIGIN',403)}
  }
  let a={}
  if(!get&&!raw){
@@ -300,6 +309,54 @@ async function handler(req,res){
  }
  if(path==='/api/config'&&get)return send(res,{gate:false})
  if(path==='/api/permissions'&&get)return send(res,permissionCatalog)
+ if(path==='/api/device/request'&&!get){
+  rate('device-request:'+req.socket.remoteAddress,12)
+  check(origin.startsWith('https://'),'设备授权只允许 HTTPS')
+  check(['DSH','Codex','WorkBuddy','Other'].includes(a.harness),'无效宿主')
+  const requested=a.scopes||permissionCatalog.presets.content.map(item=>{const [module,action]=item.split(':');return {module,actions:[action],range:'own'}})
+  const credentialTtl=Number(a.credential_ttl_ms??86400000),normalized=normalizeGrant({scopes:requested,harness:a.harness,maxCoins:a.max_coins??null},0)
+  check(Number.isSafeInteger(credentialTtl)&&credentialTtl>=60000&&credentialTtl<=30*day,'凭证有效期须为 1 分钟至 30 天')
+  const scopes=normalized.scopes
+  check(scopes.length>0,'请选择至少一项权限')
+  const device=random(),proof=random(),alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',userCode=Array.from(randomBytes(8),x=>alphabet[x&31]).join('')
+  const expires=Date.now()+5*60*1000
+  run("insert into device_auth(id,proof,userCode,harness,service,scopes,maxCoins,credentialTtl,expires,status,created) values(?,?,?,?,?,?,?,?,?,'pending',?)",digest(device),digest(proof),userCode,a.harness,origin,encode(scopes),normalized.maxCoins,credentialTtl,expires,Date.now())
+  return send(res,{device_code:device,client_proof:proof,user_code:userCode,verification_uri:origin+'/authorize?code='+userCode,expires_in:300,interval:2})
+ }
+ if(path==='/api/device/poll'&&!get){
+  rate('device-poll:'+req.socket.remoteAddress,90)
+  check(/^[a-f0-9]{64}$/.test(a.device_code||'')&&/^[a-f0-9]{64}$/.test(a.client_proof||''),'授权请求无效',400)
+  const row=one('select * from device_auth where id=?',digest(a.device_code))
+  check(row&&row.expires>Date.now()&&row.status!=='pending-expired','授权请求已过期或不存在',410)
+  check(equal(row.proof,a.client_proof),'客户端证明不匹配',403)
+  if(row.status==='pending')return send(res,{status:'authorization_pending'},202)
+  if(row.status==='denied'||row.status==='cancelled'||row.status==='expired')return send(res,{error:row.status},410)
+  check(row.status==='approved','授权状态无效',410)
+  const grant=normalizeGrant({scopes:JSON.parse(row.scopes),harness:row.harness,maxCoins:row.maxCoins},row.uid),expires=Date.now()+row.credentialTtl
+  let token,grantId
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   check(one('select status from device_auth where id=?',row.id)?.status==='approved','授权已被使用',410)
+   token=issue(row.uid,grant);run('update token set expires=? where hash=?',expires,digest(token))
+   grantId=one('select rowid from token where hash=?',digest(token)).rowid
+   run("insert into auth_audit(uid,grantId,action,detail,at) values(?,?,'issue',?,?)",row.uid,grantId,encode({scopes:grant.scopes,expires,harness:row.harness,channel:'device-auth'}),Date.now())
+   run("update device_auth set status='consumed',grantId=? where id=? and status='approved'",grantId,row.id)
+   db.exec('COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
+  return send(res,{access_token:token,token_type:'Bearer',expires_at:expires,service:row.service,grant})
+ }
+ if(path==='/api/device/cancel'&&!get){
+  const row=one('select * from device_auth where id=?',digest(a.device_code||''))
+  if(row&&equal(row.proof,a.client_proof||'')){
+   if(row.status==='consumed'&&row.grantId){
+    run("insert into auth_audit(uid,grantId,action,detail,at) values(?,?,'revoke',?,?)",row.uid,row.grantId,encode({reason:'device-client-cleanup'}),Date.now())
+    run('delete from grant_spend where hash=(select hash from token where rowid=?)',row.grantId)
+    run('delete from token where rowid=?',row.grantId)
+   }
+   run("update device_auth set status='cancelled' where id=? and status in ('pending','approved','consumed')",row.id)
+  }
+  return send(res,{ok:true})
+ }
  if(path==='/api/password-reset/complete'&&!get){
   check(!bearer,'此操作仅供本人使用',403)
   rate('password-reset-complete',60)
@@ -362,6 +419,27 @@ async function handler(req,res){
  }
  check(t&&!!t.grantData===!!bearer,'请重新登录',401)
  const uid=t.uid,isAdmin=!bearer&&t.email===admin,g=bearer?JSON.parse(t.grantData):null
+ if(path==='/api/device/info'&&!get){
+  check(!bearer,'请在浏览器登录后授权',401)
+  rate('device-info:'+uid,60)
+  const code=str(a.user_code,8).toUpperCase(),row=one('select * from device_auth where userCode=?',code)
+  check(row&&row.expires>Date.now()&&row.status==='pending','请求已取消或过期，请从助手重新发起',410)
+  return send(res,{user:{id:uid,name:t.email},harness:row.harness,service:row.service,scopes:JSON.parse(row.scopes),expires:row.expires,credentialExpires:Date.now()+row.credentialTtl,maxCoins:row.maxCoins})
+ }
+ if(path==='/api/device/approve'&&!get||path==='/api/device/deny'&&!get){
+  check(!bearer,'请用本人浏览器会话确认',401)
+  rate('device-approve:'+uid,20)
+  const code=str(a.user_code,8).toUpperCase(),row=one('select * from device_auth where userCode=?',code)
+  check(row&&row.expires>Date.now()&&row.status==='pending','请求已取消或过期，请重新发起',410)
+  if(path==='/api/device/deny')run("update device_auth set status='denied',uid=? where id=? and status='pending'",uid,row.id)
+  else{
+   check(a.confirm===true,'需要明确确认授权')
+   const scopes=JSON.parse(row.scopes),grant=normalizeGrant({scopes,harness:row.harness,maxCoins:row.maxCoins},uid)
+   run("update device_auth set status='approved',uid=? where id=? and status='pending'",uid,row.id)
+   run("insert into auth_audit(uid,grantId,action,detail,at) values(?,NULL,'deviceApprove',?,?)",uid,encode({harness:row.harness,scopes:grant.scopes,service:row.service}),Date.now())
+  }
+  return send(res,{ok:true})
+ }
  if(publicMatch&&bearer){
   const d=JSON.parse(one('select json from world').json),type=publicMatch[1],id=publicMatch[2],owner=type==='cinema'?cinema.get(id)?.owner:type==='project'?d.projects.find(p=>p.id===Number(id))?.owner:type==='shop'?Number(id):null
   const allowed=type!=='shop'&&g?.version===1&&g.scopes.some(s=>s.module===(type==='cinema'?'cinema':'projects')&&s.actions.includes('read')&&(s.range==='own'?owner===uid:s.ids.includes(type==='cinema'?id:Number(id))))

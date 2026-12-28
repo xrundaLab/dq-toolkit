@@ -6,7 +6,7 @@
 | 项目集市筛选分类 | `/api/rules` 的 `projectFilters` 与可选 `facet` 字段 | 已有十个筛选方向；可在上架/编辑时指定独立筛选方向，不替代四种历史项目实际分类值 |
 | 公开街区与分享对象只读查询 | `public-market`、`public-read cinema|project|shop ID` / `GET /api/public/market`, `GET /api/public/{type}/{id}` | 只返回已发布影院、公开项目和公开店铺所需字段；命令不发送 GALAXY_TOKEN，私有草稿与非公开对象由服务端拒绝 |
 | 本人相关应用机会 | `opportunities` / `GET /api/opportunities` | 项目查询 scope 内读取本人收到或推荐的机会；不能处理他人的机会 |
-| 首次连接与安全复用 | 助手页内容创作预设、宿主标记、connection-check --need MODULE.ACTION | 使用现有多 scope 凭证；无原生配对、无跨宿主共享；真实宿主持久复用待验 |
+| HTTPS 一键授权与安全复用 | `connect --harness`、`connection-check --need MODULE.ACTION`、`disconnect`；服务端短时用户码、客户端证明、浏览器账号确认、一次性交换 | macOS Keychain / Windows Credential Manager / Linux Secret Service 适配；跨会话取决于宿主实测。WorkBuddy、DSH、Codex 独立验收中 |
 | 多模块、多动作、本人全部/指定对象授权 | `GET /api/permissions`, `POST /api/grant`, `POST /api/revoke` | 服务端和授权页已实现；回归通过，待真实 Agent 人工验收 |
 | 个人素材上传 | `media-upload` / `POST /api/media/upload` | 新多权限 scope 可连续上传；旧凭证兼容 |
 | 影院视频/图文/网页、封面、1–5 个来源链接 | `cinema-save` / `POST /api/action` `cinemaSave` | 服务端和表单已接入，自动化回归通过 |

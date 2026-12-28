@@ -784,7 +784,7 @@ function screen(){const o=currentAd(2)[0];return round.screen(o,o?P(o.p):null)}
 function agent(){
  const items=db.projects.filter(p=>p.owner===me.id).map(p=>[p.id,p.name])
  const tree=db.permissions?.tree||[]
- const permissionRows=tree.map((module,i)=>'<section class="permission-tree-module" data-permission-module="'+module.id+'"><div class="permission-tree-parent"><button type="button" class="permission-tree-expand" data-act="grant-expand:'+module.id+'" aria-expanded="'+(i<2?'true':'false')+'" aria-label="'+(i<2?'折叠':'展开')+esc(module.label)+'">'+(i<2?'⌄':'›')+'</button><label class="permission-module-check"><input type="checkbox" data-module-check="'+module.id+'"><span>'+esc(module.label)+'</span></label><small class="permission-selection-count" data-module-count="'+module.id+'">0 / '+module.actions.length+' 项</small><button type="button" class="permission-module-all" data-act="grant-module:'+module.id+'">全选</button></div><div class="permission-tree-children" data-module-children="'+module.id+'" role="group" aria-label="'+esc(module.label)+'权限" '+(i<2?'':'hidden')+'>'+module.actions.map(action=>'<label class="permission-tree-item"><input type="checkbox" name="grantScope" data-module-action="'+module.id+'" value="'+module.id+':'+action.id+'"><span class="permission-tree-label">'+esc(action.label)+(action.risk==='谨慎'?badge('谨慎',3)+'<small class="permission-risk-note">明确授权后可自主执行</small>':'')+'</span></label>').join('')+'</div></section>').join('')
+ const permissionRows=tree.map((module,i)=>'<section class="permission-tree-module" data-permission-module="'+module.id+'"><div class="permission-tree-parent"><button type="button" class="permission-tree-expand" data-act="grant-expand:'+module.id+'" aria-expanded="'+(i<2?'true':'false')+'" aria-label="'+(i<2?'折叠':'展开')+esc(module.label)+'">'+(i<2?'⌄':'›')+'</button><label class="permission-module-check"><input type="checkbox" data-module-check="'+module.id+'" disabled><span>'+esc(module.label)+'</span></label><small class="permission-selection-count">仅在授权时选择</small></div><div class="permission-tree-children" data-module-children="'+module.id+'" role="group" aria-label="'+esc(module.label)+'权限" '+(i<2?'':'hidden')+'>'+module.actions.map(action=>'<label class="permission-tree-item"><input type="checkbox" name="grantScope" data-module-action="'+module.id+'" value="'+module.id+':'+action.id+'"><span class="permission-tree-label">'+esc(action.label)+(action.risk==='谨慎'?badge('谨慎',3)+'<small class="permission-risk-note">明确授权后可自主执行</small>':'')+'</span></label>').join('')+'</div></section>').join('')
  const projectRows=items.map(([id,name])=>'<label class="grant-object"><input type="checkbox" name="projectIds" value="'+id+'"><span>'+esc(name)+'</span></label>').join('')
  const cinemaItems=(db.cinema||[]).filter(c=>c.owner===me.id),cinemaRows=cinemaItems.map(c=>'<label class="grant-object"><input type="checkbox" name="cinemaIds" value="'+esc(c.id)+'"><span>'+esc(c.title)+' <small>'+esc(({draft:'草稿',published:'已发布',withdrawn:'已下架',blocked:'管理员下架'})[c.status]||c.status)+'</small></span></label>').join('')
  const objectTree=(key,label,rows,count)=>count?'<div class="grant-object-tree"><label class="grant-object-tree-parent"><input type="checkbox" data-object-all="'+key+'"><span>'+label+'</span><small data-object-count="'+key+'">0 / '+count+' 项</small></label><div class="grant-object-tree-items" role="group" aria-label="'+label+'">'+rows+'</div></div>':hint(key==='projects'?'暂无本人项目':'暂无本人影院内容')
@@ -793,7 +793,7 @@ function agent(){
   return row('<div class="grow"><b>'+esc((d.harness?d.harness+' · ':'')+text)+'</b>'+hint('截止 '+time(g.expires)+(d.maxCoins!=null?' · 金额上限 '+d.maxCoins+' 币 · 已用 '+g.spent+' 币':'')+(g.used?' · '+esc(g.used):''))+'</div>'+btn('revoke:'+g.id,'撤销'),'record')}).join('')||nothing()
  const skillIntro=panel('Skill 接入与使用',para('下载完整 Skill，在宿主 Agent 中安装后，让 Agent 根据来源和你的意图研究资料、准备素材并写入线上项目或影院草稿。默认由 Agent 建稿，你审核发布；明确要求发布、有效发布授权及质量验收通过后，Agent 才能发布。')+
   row('<a href="/galaxy-mall.zip" download class="linkout">下载新版 Skill 安装包 ↓</a>','wraprow')+
-  '<h3>连接银河Mall</h3><div class="connection-card"><div><b>服务地址</b><code>'+esc(location.origin)+'</code></div>'+btn('copy-service','复制地址')+'</div>'+hint('每个宿主分别签发一张凭证。只在签发时显示，将地址与凭证配置在该宿主受保护的环境或秘密存储中。有效凭证后续可复用，勿粘贴进对话、链接或共享配置。'))
+  '<h3>连接银河Mall</h3><div class="connection-card"><div><b>服务地址</b><code>'+esc(location.origin)+'</code></div>'+btn('copy-service','复制地址')+'</div>'+hint('Skill 会先检查本宿主安全存储中的现有连接；缺失或已撤销时自动发起 HTTPS 短时授权请求并打开此站点。你核对账号、环境、权限和有效期后确认一次，凭证会通过安全交换写入系统凭据管理器。旧版手工配置仅作兼容备选。'))
  if(guestMode){
   const permissions=tree.map(module=>'<li><b>'+esc(module.label)+'</b>：'+esc(module.actions.map(action=>action.label).join('、'))+'</li>').join('')
   return title('Bot','银河助手',btn('rules','银河Mall玩法'))+'<div class="assistant-page">'+skillIntro+
@@ -803,10 +803,7 @@ function agent(){
  }
  return title('Bot','银河助手',btn('rules','银河Mall玩法'))+
  '<div class="assistant-page">'+skillIntro+
- panel('权限配置与凭证签发',hint('一次凭证可以覆盖连续工作流。谨慎权限在明确授权后可由 Agent 自主执行，不逐次确认。高危身份安全、越权和不可逆操作保留保护。建议默认创建/编辑草稿并由你发布。')+
- hint('推荐先选「内容创作（建稿）」：本人项目/影院读、建稿、编辑及素材读、上传，不含发布。需发布请显式勾选对应发布项；资金、有效期和对象范围由你控制。')+row(btn('grant-content','内容创作（建稿）','purple')+btn('grant-all','选择全部可委托权限','secondary')+btn('grant-clear','清空选择','link'),'wraprow')+'<div class="permission-tree">'+permissionRows+'</div>'+scopeUi+
- '<div class="grant-settings">'+select('连接宿主','grantHarness',[['','未指定'],['DSH','DSH'],['Codex','Codex'],['WorkBuddy','WorkBuddy'],['Other','其他宿主']], '')+select('凭证有效期','grantExpiry',[['3600000','1 小时'],['86400000','24 小时'],['604800000','7 天'],['2592000000','30 天']],'86400000')+
- field('累计金额上限（选填）','grantBudget','','例如支持和广告合计最多 100 银河币','min="0" max="100000" step="1" type="number"')+'</div>'+btn('grant-issue','签发工作流凭证','purple'))+
+ panel('权限目录与安全连接',para('一键授权由新版 Skill 发起。浏览器只确认账号、环境、scope 和有效期；委托凭证通过客户端证明安全交换并保存到宿主系统凭据管理器，网页不会显示凭证。')+'<div class="permission-tree">'+permissionRows+'</div>'+hint('默认连接仅含内容创作建稿权限。按需自定义时在宿主连接命令中使用 --scope MODULE.ACTION；发布、额度和对象范围需显式选择。'))+
  panel('已签发凭证',grantList)+'</div>'
 }
 function draftBox(){
@@ -1060,7 +1057,7 @@ async function act(str,source){
  }
  // 游客可查看公开居民身份证：profile() 对非本人只渲染 public 的创作者资料，不含账户操作与私有字段。
  if(guestMode&&a==='bio'){const pub=await api('public/profile/'+x).catch(()=>null);if(!pub){toast('居民不存在');return}creatorDrafts[x]=pub.creator?{bio:pub.creator.bio,public:true,links:pub.creator.links.map(l=>({name:l.name,url:l.url,public:true})),updatedAt:0}:null;const u=U(x)||{id:+x,name:pub.name,face:pub.face,xp:pub.xp,shop:pub.shop?{...pub.shop}:null,wear:[],owns:[],cash:0,coins:0,refunds:[],tasks:{}};if(!U(x))db.people.push(u);profile(u,true);return}
- if(guestMode&&['profile','bank','my','quests','publish','decor','editprofile','open-rent-selector','rent','support','pay','feedback','pitch','lead','accept','decline','adopt','invite','progress','verify','stop','bookslot','placead','grant-issue','cinemaSave','cinema-withdraw','cinema-promote','cinema-cancel','library','draftbox','pitchbox','feedback-open','showcase'].includes(a)){loginRequired(({profile:'居民证',bank:'账本',my:'个人店铺',quests:'新手任务',publish:'上架项目',decor:'店铺装修',editprofile:'编辑资料',support:'支持项目',feedback:'提交反馈',pitch:'提交推广语',lead:'推荐应用机会',bookslot:'选择广告版位','grant-issue':'签发工作流凭证'}[a]||'此操作'));return}
+ if(guestMode&&['profile','bank','my','quests','publish','decor','editprofile','open-rent-selector','rent','support','pay','feedback','pitch','lead','accept','decline','adopt','invite','progress','verify','stop','bookslot','placead','cinemaSave','cinema-withdraw','cinema-promote','cinema-cancel','library','draftbox','pitchbox','feedback-open','showcase'].includes(a)){loginRequired(({profile:'居民证',bank:'账本',my:'个人店铺',quests:'新手任务',publish:'上架项目',decor:'店铺装修',editprofile:'编辑资料',support:'支持项目',feedback:'提交反馈',pitch:'提交推广语',lead:'推荐应用机会',bookslot:'选择广告版位'}[a]||'此操作'));return}
  if(page==='login')return
  if(a==='share-copy'){
   const url=location.origin+'/#live/'+j+'/'+k
@@ -1099,7 +1096,6 @@ async function act(str,source){
  case 'open-rent-selector':return findLot()
  case 'feedback-open':feedbackFrom=location.hash||'#live/home';feedbackFiles=[];go('feedback');break
  case 'copy-service':await navigator.clipboard.writeText(location.origin);toast('服务地址已复制');break
- case 'copy-token':await navigator.clipboard.writeText($('[name="token"]')?.value||'');toast('凭证已复制到剪贴板');break
  case 'draft-filter':draftKind=j==='project'?'project':j==='cinema'?'cinema':'全部';render();break
  case 'feedback-filter':feedbackKind=j||'全部';render();break
  case 'pitch-scope':pitchScope=j==='mine'?'mine':'all';render();break
@@ -1189,28 +1185,6 @@ async function act(str,source){
   const button=$('[data-act="grant-expand:'+j+'"]'),children=$('[data-module-children="'+j+'"]'),expanded=button?.getAttribute('aria-expanded')!=='true'
   if(button&&children){button.setAttribute('aria-expanded',String(expanded));button.setAttribute('aria-label',(expanded?'折叠':'展开')+button.closest('.permission-tree-module').querySelector('.permission-module-check span').textContent);button.textContent=expanded?'⌄':'›';children.hidden=!expanded}break
  }
- case 'grant-module':{
-  const inputs=$$('[name="grantScope"]').filter(i=>i.value.startsWith(j+':')),next=inputs.some(i=>!i.checked)
-  inputs.forEach(i=>i.checked=next);syncGrantTree(j);break
- }
- case 'grant-issue':{
-  const selected=$$('[name="grantScope"]:checked').map(i=>i.value.split(':'))
-  if(!selected.length)throw Error('请至少选择一项权限')
-  const modules=new Map()
-  for(const [module,action] of selected){if(!modules.has(module))modules.set(module,[]);modules.get(module).push(action)}
-  const getIds=name=>$$('[name="'+name+'"]:checked').map(o=>/^\d+$/.test(o.value)?Number(o.value):o.value)
-  const scopes=[...modules].map(([module,actions])=>{
-   const rangeName=module==='projects'?'projectsRange':'cinemaRange',idName=module==='projects'?'projectIds':'cinemaIds'
-   const scoped=['projects','cinema'].includes(module)&&$('[name="'+rangeName+'"]')?.value==='selected'
-   const ids=scoped?getIds(idName):[]
-   if(scoped&&!ids.length)throw Error(module==='projects'?'请选择至少一个项目':'请选择至少一条影院内容')
-   return {module,actions,range:scoped?'selected':'own',ids}
-  })
-  const budget=$('[name="grantBudget"]').value
-  const harness=$('[name="grantHarness"]')?.value
-  const result=await api('grant',{scopes,...(harness?{harness}:{}),expiresInMs:+$('[name="grantExpiry"]').value,...(budget===''?{}:{maxCoins:+budget})})
-  await sync();render();showToken(result.token);break
- }
  case 'library':{
   mediaItems=(await api('media')).items
   showPersonalMediaLibrary()
@@ -1281,17 +1255,8 @@ async function act(str,source){
   row(btn('cancelok:'+j,'确认退款','purple')+btn('close','返回')))
  }
  case 'cancelok':{const o=db.orders.find(o=>o.id===j);return transact({op:'cancel',id:j,p:o.p,rev:P(o.p).rev})}
- case 'issue':{
-  const result=await api('grant',pending)
-  await sync();render()
-  showToken(result.token);break
- }
  case 'revoke':await api('revoke',{id:x});await sync();update('已撤销');break
  }
-}
-function showToken(token){
- modal('工作流凭证已签发',panel('凭证（仅展示一次）',area('GALAXY_TOKEN','token',token,'','readonly')+btn('copy-token','复制凭证','secondary')+hint('凭证只存放在 Agent 本机受保护的配置中，不放入聊天、链接、日志或项目资料。'))+
-  panel('下一步',para('在该宿主的安全配置中设置 GALAXY_URL 与 GALAXY_TOKEN，再运行 mall.py connection-check 验证连接。有有效凭证时继续复用，不重复签发；若宿主没有持久秘密存储，只在受保护的执行环境配置。')+row(btn('close','完成','purple'),'wraprow')))
 }
 function showAdBooking(){
  const slot=db.promotions.placements.find(s=>s.id===slotId)
@@ -1441,12 +1406,6 @@ async function submitForm(f,a){
   const target=targetIndex>=0?{kind:'page',url:p.showcase.pages[targetIndex].url}:a.target==='project-url'?{kind:'page',url:p.url}:a.target==='project-repo'?{kind:'page',url:p.repo}:{kind:a.target}
   const payload={op,p:p.id,rev:p.rev,type:+a.type,creative:round.adContent(p,a.creative,a.copy),target,useBudget:a.account==='1'}
   return previewAd(payload)
- }
- case 'grant':{
-  const p=['read','ledger'].includes(a.op)?null:P(a.p)
-  if(['support','feedback'].includes(a.op)&&!p)throw Error('请选择项目')
-  pending={op:a.op,p:p?.id??null,rev:p?.rev,v:+a.v}
-  confirmBox('确认委托',para(actionName[a.op]+' · '+(p?'#'+p.id+' '+p.name+' / '+p.version:['read','ledger'].includes(a.op)?'只读查询':'新建项目')+(a.op==='support'?' · 扣除 '+a.v+' 币':''))+hint('此凭证可读取街区资料。签发后 30 分钟内有效。'),'issue','签发凭证');return
  }
  }
 }

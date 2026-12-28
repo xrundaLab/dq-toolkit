@@ -5,12 +5,24 @@ import json
 import os
 import re
 import sys
+import subprocess
+import time
+import webbrowser
 import uuid
 from pathlib import Path
 from urllib import request, error, parse
 
 TYPES = ["可体验", "制作中", "灵感众筹"]
 CATS = ["效率工具", "创意设计", "内容创作", "趣味游戏"]
+DEFAULT_SERVICE = "https://kikisunny-galaxy.labs.xrunda.com"
+
+
+def service_root():
+    return os.environ.get("GALAXY_URL", DEFAULT_SERVICE).rstrip("/")
+
+
+def credential_target():
+    return service_root()+"#"+os.environ.get("GALAXY_HARNESS", "Other")
 
 
 def show(data):
@@ -77,7 +89,7 @@ class NoRedirect(request.HTTPRedirectHandler):
 
 
 def api(path, data=None, binary=None):
-    root = os.environ.get("GALAXY_URL","").rstrip("/")
+    root = service_root()
     if not root:
         raise ValueError("要访问银河Mall，请先登录并确认服务地址；之后可在‘银河助手’页为这次工作流签发凭证。将服务地址和凭证通过本机安全配置提供给 Agent，不要把密码或凭证贴在聊天里。")
     url = parse.urlsplit(root)
@@ -86,8 +98,14 @@ def api(path, data=None, binary=None):
     ):
         raise ValueError("GALAXY_URL 应为助手页显示的根地址")
     token = os.environ.get("GALAXY_TOKEN","")
+    if not token:
+        try:
+            from credential_store import load
+            token = load(credential_target())
+        except Exception:
+            token = ""
     if not re.fullmatch("[0-9a-f]{64}",token):
-        raise ValueError("要继续访问或写入银河Mall，请先登录，在‘银河助手’页为这次工作流签发凭证，再通过本机安全配置设置 GALAXY_TOKEN。凭证不要贴在聊天里；没有授权前仍可继续分析已提供的资料。")
+        raise ValueError("当前没有安全连接。首次连接请运行 galaxy-mall connect，浏览器确认后 Skill 会自动安全保存并复用。不要复制凭证到聊天或环境变量。")
     req = request.Request(root+"/api/"+path, data=binary if binary is not None else json.dumps(data, ensure_ascii=False).encode() if data is not None else None,
                           headers={"Authorization":"Bearer "+token, "Content-Type":"application/octet-stream" if binary is not None else "application/json"})
     try:
@@ -133,7 +151,7 @@ def connection_status(state, needs):
             "message": "指定对象权限仍由服务端逐请求校验，不等于全部对象授权。"}
 
 def public_api(path):
-    root = os.environ.get("GALAXY_URL","").rstrip("/")
+    root = service_root()
     if not root:
         raise ValueError("请设置 GALAXY_URL；公开内容只读查询不需要登录凭证")
     url = parse.urlsplit(root)
@@ -151,6 +169,17 @@ def public_api(path):
         except Exception:
             detail=""
         raise ValueError("公开内容查询失败（HTTP "+str(exc.code)+"). "+detail) from None
+
+
+def public_post(url, data):
+    req=request.Request(url,data=json.dumps(data,ensure_ascii=False).encode(),headers={"Content-Type":"application/json","Accept":"application/json"},method="POST")
+    try:
+        with request.build_opener(NoRedirect()).open(req,timeout=15) as res: return json.load(res)
+    except error.HTTPError as exc:
+        try: detail=json.load(exc).get("error","")
+        except Exception: detail=""
+        if exc.code==202: return {"status":"authorization_pending"}
+        raise ValueError("授权请求失败（HTTP "+str(exc.code)+"). "+detail) from None
 
 
 def package(doc):
@@ -209,7 +238,7 @@ def exact_action(args, state):
             if not args.commit:
                 return show({"预览":payload,"预览地址":"登录后打开对应线上草稿","尚未提交":True})
             result = api("action", payload)
-            result["previewUrl"] = os.environ["GALAXY_URL"].rstrip("/") + "/" + result["previewUrl"]
+            result["previewUrl"] = service_root() + "/" + result["previewUrl"]
             return show(result)
     if grant.get("op") != command or not payload:
         raise ValueError("需要网页对应操作生成的单次精确委托")
@@ -227,9 +256,9 @@ def exact_action(args, state):
         return show(api("media/upload?"+query, binary=content))
     result = api("action", {**payload, "key":args.key})
     if result.get("route"):
-        result["url"] = os.environ["GALAXY_URL"].rstrip("/") + "/" + result["route"]
+        result["url"] = service_root() + "/" + result["route"]
     if result.get("url", "").startswith("#live/"):
-        result["url"] = os.environ["GALAXY_URL"].rstrip("/") + "/" + result["url"]
+        result["url"] = service_root() + "/" + result["url"]
     return show(result)
 
 
@@ -254,7 +283,15 @@ def main():
     ledger = sub.add_parser("ledger")
     ledger.add_argument("--before", type=int)
     sub.add_parser("rules")
+    connect = sub.add_parser("connect", help="打开浏览器确认并安全保存当前账号的银河Mall授权")
+    connect.add_argument("--harness", choices=["DSH", "Codex", "WorkBuddy", "Other"], default=os.environ.get("GALAXY_HARNESS", "Other"))
+    connect.add_argument("--scope", action="append", default=[], metavar="MODULE.ACTION", help="自定义授权；默认仅内容创作建稿权限")
+    connect.add_argument("--expiry-hours", type=float, default=24, help="授权凭证有效小时数（0.017 至 720）")
+    connect.add_argument("--max-coins", type=int, help="可选银河币累计额度上限")
+    disconnect = sub.add_parser("disconnect", help="从本机系统凭据存储删除此服务连接")
+    disconnect.add_argument("--harness", choices=["DSH", "Codex", "WorkBuddy", "Other"], default=os.environ.get("GALAXY_HARNESS", "Other"))
     connection = sub.add_parser("connection-check", help="只读验证已有凭证和所需 scope，不输出凭证或业务数据")
+    connection.add_argument("--harness", choices=["DSH", "Codex", "WorkBuddy", "Other"], default=os.environ.get("GALAXY_HARNESS", "Other"))
     connection.add_argument("--need", action="append", default=[], metavar="MODULE.ACTION")
     public = sub.add_parser("public-read", help="匿名只读查询明确公开的已发布影院、项目或店铺")
     public.add_argument("type", choices=["cinema","project","shop"])
@@ -332,11 +369,102 @@ def main():
             cmd.add_argument("text")
             cmd.add_argument("--machine",action="store_true")
     a = parser.parse_args()
+    if a.op == "connect":
+        os.environ["GALAXY_HARNESS"]=a.harness
+        root=service_root()
+        url=parse.urlsplit(root)
+        if not url.hostname or url.username or url.password or url.path or url.query or url.fragment or url.scheme!="https":
+            raise ValueError("安全连接需要助手页显示的 HTTPS 服务根地址")
+        try:
+            from credential_store import available, store, load
+            if not available(): raise RuntimeError("当前宿主没有可验证的系统安全凭据存储；本机安全连接未完成。请使用宿主原生受保护凭据服务，不能降级到明文文件。")
+        except ImportError:
+            raise ValueError("安全凭据适配器不可用") from None
+        preset=["projects.read","projects.create","projects.edit","cinema.read","cinema.create","cinema.edit","media.read","media.upload"]
+        names=a.scope or preset
+        scopes=[]
+        for value in names:
+            if not re.fullmatch(r"[a-z]+\.[a-z]+",value): raise ValueError("--scope 应为 module.action")
+            module,action=value.split("."); item=next((s for s in scopes if s["module"]==module),None)
+            if item is None: item={"module":module,"actions":[],"range":"own"};scopes.append(item)
+            item["actions"].append(action)
+        if not 1/60 <= a.expiry_hours <= 720: raise ValueError("授权有效期须为 1 分钟至 30 天")
+        response=public_post(root+"/api/device/request",{"harness":a.harness,"scopes":scopes,"credential_ttl_ms":int(a.expiry_hours*3600000),**({"max_coins":a.max_coins} if a.max_coins is not None else {})})
+        print("请在浏览器确认此次授权："+response["verification_uri"])
+        try: webbrowser.open(response["verification_uri"],new=2)
+        except Exception: pass
+        deadline=time.monotonic()+response["expires_in"]
+        while time.monotonic()<deadline:
+            try:
+                result=public_post(root+"/api/device/poll",{"device_code":response["device_code"],"client_proof":response["client_proof"]})
+                if result.get("status")=="authorization_pending": time.sleep(response["interval"]);continue
+                if result.get("access_token"):
+                    try:
+                        store(credential_target(),result["access_token"])
+                        saved=load(credential_target())
+                        if not saved or hashlib.sha256(saved.encode()).digest()!=hashlib.sha256(result["access_token"].encode()).digest():
+                            raise RuntimeError("系统凭据存储回读校验失败；请重新连接")
+                        os.environ["GALAXY_TOKEN"]=saved
+                        api("state")
+                    except Exception:
+                        from credential_store import delete
+                        delete(credential_target())
+                        public_post(root+"/api/device/cancel",{"device_code":response["device_code"],"client_proof":response["client_proof"]})
+                        raise
+                    store_name="macOS Keychain" if sys.platform=="darwin" else "Windows Credential Manager" if sys.platform=="win32" else "Linux Secret Service"
+                    summary="；".join(s["module"]+"."+action for s in result["grant"]["scopes"] for action in s["actions"])
+                    print("授权完成，可以回到对话继续操作。环境："+result["service"]+"；宿主："+a.harness+"；范围："+summary+"；有效至："+time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(result["expires_at"]/1000))+"；保存位置："+store_name)
+                    return
+            except error.HTTPError as exc:
+                if exc.code==202: time.sleep(response["interval"]);continue
+                try: detail=json.load(exc).get("error","")
+                except Exception: detail=""
+                raise ValueError("安全授权失败："+detail) from None
+            except (OSError,ValueError) as exc:
+                if "authorization_pending" in str(exc): time.sleep(response["interval"]);continue
+                raise
+            except KeyboardInterrupt:
+                public_post(root+"/api/device/cancel",{"device_code":response["device_code"],"client_proof":response["client_proof"]})
+                raise ValueError("连接请求已取消；未保留有效凭证") from None
+        public_post(root+"/api/device/cancel",{"device_code":response["device_code"],"client_proof":response["client_proof"]})
+        raise ValueError("授权请求已超时并取消，请重新发起连接")
+    if a.op == "disconnect":
+        os.environ["GALAXY_HARNESS"]=a.harness
+        from credential_store import delete
+        delete(credential_target())
+        print("已从本机安全凭据存储删除此服务连接")
+        return
     if a.op == "connection-check":
+        os.environ["GALAXY_HARNESS"]=a.harness
         if any(not re.fullmatch(r"[a-z]+\.[a-z]+", need) for need in a.need):
             raise ValueError("--need 应为 module.action，例如 projects.create")
-        result = connection_status(api("state"), a.need)
-        result["service"] = os.environ["GALAXY_URL"].rstrip("/")
+        if not os.environ.get("GALAXY_TOKEN"):
+            root=service_root()
+            try:
+                from credential_store import load
+                existing=load(credential_target())
+            except Exception:
+                existing=""
+            if not existing:
+                requested=list(dict.fromkeys(["projects.read","projects.create","projects.edit","cinema.read","cinema.create","cinema.edit","media.read","media.upload"]+a.need))
+                command=[sys.executable,str(Path(__file__).resolve()),"connect","--harness",os.environ.get("GALAXY_HARNESS","Other")]
+                for scope_name in requested: command.extend(["--scope",scope_name])
+                done=subprocess.run(command,check=False)
+                if done.returncode: raise ValueError("首次连接未完成；授权取消、失败或超时，本次任务尚未执行")
+                os.environ["GALAXY_TOKEN"]=load(credential_target())
+        try:
+            result = connection_status(api("state"), a.need)
+        except ValueError as exc:
+            if "凭证无效" not in str(exc): raise
+            os.environ.pop("GALAXY_TOKEN",None)
+            requested=list(dict.fromkeys(["projects.read","projects.create","projects.edit","cinema.read","cinema.create","cinema.edit","media.read","media.upload"]+a.need))
+            command=[sys.executable,str(Path(__file__).resolve()),"connect","--harness",os.environ.get("GALAXY_HARNESS","Other")]
+            for scope_name in requested: command.extend(["--scope",scope_name])
+            done=subprocess.run(command,check=False)
+            if done.returncode: raise ValueError("重新连接未完成；当前任务尚未执行")
+            os.environ["GALAXY_TOKEN"]=load(credential_target())
+            result=connection_status(api("state"),a.need)
+        result["service"] = service_root()
         show(result)
         if result["missing"]:
             sys.exit(2)
@@ -380,8 +508,8 @@ def main():
         item=next((x for x in api("cinema")["items"] if x["id"]==a.id),None)
         if not item:
             raise ValueError("影院草稿不存在或不在当前授权范围")
-        item["previewUrl"]=os.environ["GALAXY_URL"].rstrip("/")+"/#live/cinema/"+a.id
-        item["editUrl"]=os.environ["GALAXY_URL"].rstrip("/")+"/#live/cinema-edit/"+a.id
+        item["previewUrl"]=service_root()+"/#live/cinema/"+a.id
+        item["editUrl"]=service_root()+"/#live/cinema-edit/"+a.id
         return show(item)
     if a.op == "draft-delete":
         body={"type":a.type,"id":a.id,"key":str(uuid.uuid4()) if not a.key else a.key}
@@ -479,7 +607,7 @@ def main():
     if not a.commit:
         return show({"预览":body, "目标":item(p) if p else "新建", "尚未提交":True})
     result=api("action",body)
-    result["url"]=os.environ["GALAXY_URL"].rstrip("/")+"/#live/project/"+str(result["p"])
+    result["url"]=service_root()+"/#live/project/"+str(result["p"])
     show(result)
 
 
@@ -488,5 +616,5 @@ if __name__=="__main__":
         main()
     except error.HTTPError as e:
         sys.exit("请求失败 "+str(e.code)+" "+e.read().decode(errors="replace")[:250])
-    except (ValueError, OSError, KeyError, TypeError) as e:
+    except (ValueError, OSError, KeyError, TypeError, RuntimeError) as e:
         sys.exit("请检查输入或网络 "+str(e))

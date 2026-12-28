@@ -7,7 +7,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 mall = Path(__file__).resolve().parents[1]
 skill = mall.parent / "skills" / "galaxy-mall"
 with ZipFile(mall / "web" / "galaxy-mall.zip", "w", ZIP_DEFLATED) as archive:
-    for source in sorted(path for path in skill.rglob("*") if path.is_file()):
+    for source in sorted(path for path in skill.rglob("*") if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"):
         name = source.relative_to(skill).as_posix()
         entry = ZipInfo("galaxy-mall/" + name, (2026, 12, 23, 0, 0, 0))
         entry.compress_type = ZIP_DEFLATED
