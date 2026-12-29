@@ -1,5 +1,47 @@
 # 银河Mall 发布与 WorkBuddy 交接记录
 
+## V0.6.0 · 正式发布与部署交接
+
+### 发布边界
+
+- Issue #50 验收结论已由产品负责人确认接受。WorkBuddy 独立端到端验收通过；HTTP 安全回归 35/35、Chrome 17/17、失败注入 2/2。
+- DSH/Codex 真实宿主尚未实测。产品明确接受该限制且不阻塞本次发布；版本说明和 Skill 能力清单如实记录。
+- 生产业务冒烟由 WorkBuddy 执行。Codex 负责合并、正式 Tag/Release、配对备份、迁移兼容核验、Coolify 部署及技术健康检查。
+- 合并策略沿用 PR #44：merge commit，不 squash、不 rebase，不删除开发分支。
+
+### 版本与交付件
+
+- 应用与 Skill 版本：V0.6.0；生产 Skill 默认连接 `https://kikisunny-galaxy.labs.xrunda.com`。普通用户无需手工设置 `GALAXY_URL` 或 `GALAXY_TOKEN`；首次连接由 Skill 引导浏览器确认并存入宿主安全凭据存储。
+- 正式 Tag：`galaxy-mall-v0.6.0`；PR #51：<https://github.com/xrundaLab/dq-toolkit/pull/51>。
+- 生产 Skill 下载：<https://kikisunny-galaxy.labs.xrunda.com/galaxy-mall.zip>。
+- Skill ZIP：38,741 字节；SHA-256 `56a6f1e2ade81886eeb5a8d77d1247676b2a031beeef89d87ea67da7e58f9aa6`（11 个 Skill 文件逐字节一致）。部署后必须下载线上包并与此值比对。
+
+### SQLite 与授权兼容
+
+- 服务启动通过 `CREATE TABLE IF NOT EXISTS` 增加 `device_auth` 与过期索引；对既有 `token` 表不执行重建或清空，已有有效授权保留在原 `/data` 持久卷。
+- 部署前用生产 `backup.js` 对 SQLite 做一致性备份并复制全部媒体文件到 `/data` 以外的受控位置。既有备份工具会在备份副本中清除 bearer token；原生产数据库和线上有效授权不受影响。记录数据库完整性、账号/项目/影院/媒体/账本基线，以及媒体引用和文件长度。
+- Node 24 旧库兼容回归通过：旧 `media`、`project_draft` schema 启动后创建 `device_auth`、索引和可幂等字段迁移；原账号、有效 token 行和项目数据不变。部署时继续挂载原 `/data`，不得导入开发数据。
+
+### 部署与回滚
+
+- Coolify 资源沿用 `dq-toolkit:codex/add-galaxy-mall`，应用目录 `/galaxy-mall`、Dockerfile、Node 24、`DATA_DIR=/data`。部署前核对并记录资源、当前镜像提交、环境配置版本、自动部署状态和持久卷；锁定 V0.6.0 合并提交部署。
+- 保留当前运行镜像与原 `/data`。如新版本健康检查或迁移异常，回退到上一镜像并继续挂载原卷。仅在原数据卷不可用且备份已核验时，才将 SQLite 与对应 `media/` 成对恢复到新目录。
+
+### 定向技术检查
+
+- 发布前 Node 24 `npm test`：41/41 通过；Python 3.12 Skill 编译与连接检查 2/2 通过。
+- 部署后核对容器健康、`/health` `ok/ready` 与 `X-Galaxy-Version`、SQLite `integrity_check`、既有记录数量、授权表/索引存在及线上 Skill ZIP SHA-256。
+- 用 HEAD/GET 检查根路径与 `/favicon.ico`；再核实 `/api/public/market` 返回 200。
+- WorkBuddy 负责真实生产业务冒烟；DSH/Codex 宿主未测限制已接受，不在部署后声明为通过。
+
+### 发布状态（完成后填写）
+
+- 合并提交 / PR / Tag / Release：待合并。
+- 生产备份时间、数据库完整性和媒体配对核对：待部署前完成。
+- Coolify 镜像提交 / 部署时间 / 生产地址：待部署。
+- 生产健康、版本、授权结构、Skill 下载校验：待部署后检查。
+- 生产业务冒烟：交由 WorkBuddy 独立执行。
+
 ## V0.5.2 · 2026-12-26 · 发布候选（待合并、待部署）
 
 ### 发布边界

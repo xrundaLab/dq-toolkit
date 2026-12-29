@@ -1,13 +1,17 @@
 # 银河Mall 版本记录
 
-## V0.6.0 候选 · Issue #50（未部署）
+## V0.6.0 · 2026-12-29 · 正式发布
 
 - 增加 HTTPS 短时连接请求、登录后浏览器确认和独立客户端证明轮询交换。用户码不能交换长期凭证；客户端证明只用于一次交换，账号、服务环境、宿主和最小 scope 写入授权审计。
 - 复用现有多 scope、owner、额度、有效期、撤销和审计机制。取消、过期、限流、错客户端、重放均拒绝；旧手工配置仍兼容。
-- Skill 增加连接检查、缺少授权时的一键发起、存储回读验证及断开管理；macOS Keychain、Windows Credential Manager 和 Linux Secret Service 使用系统凭据适配器。WorkBuddy/DSH/Codex 实机能力分别验收，当前不宣称通过。
-- 助手页新增安全连接说明；安装包和静态资源校验清单随候选更新。未部署生产。
+- Skill 增加连接检查、缺少授权时的一键发起、存储回读验证及断开管理；macOS Keychain、Windows Credential Manager 和 Linux Secret Service 使用系统凭据适配器。生产正式地址作为默认值，普通用户无需手工设置 `GALAXY_URL` 或 `GALAXY_TOKEN`。
+- 修复 WorkBuddy 首轮验收发现的证明摘要比较、授权页 CSP 脚本阻断与连接失败状态问题；处理授权页 favicon 404。
+- WorkBuddy 独立端到端验收通过：一键授权、自动内容生产、跨会话凭证复用、撤销和重新连接；HTTP 安全回归 35/35、Chrome 17/17、失败注入 2/2。DSH/Codex 真实宿主尚未实测，产品接受此限制且不阻塞发布。
+- Node 24 自动化回归 41/41；旧 SQLite 兼容定向测试确认新增授权表/索引创建成功，既有账号、token 与业务数据保留。
+- 复用现有授权 scope、owner、额度、有效期、撤销与审计机制。取消、过期、限流、错客户端、重放均拒绝；旧手工配置仍兼容。
+- Skill 包及静态资源校验清单已更新。正式包 SHA-256 由发布交接记录给出。
+- V0.6.0 安装包 SHA-256：`56a6f1e2ade81886eeb5a8d77d1247676b2a031beeef89d87ea67da7e58f9aa6`（11 个 Skill 文件逐字节一致）。
 - 助手页不再直接签发或显示原始工作流凭证；保留权限目录与凭证撤销管理。旧版 GALAXY_TOKEN 客户端/API 仍兼容。
-- 修复 WorkBuddy 首轮验收的证明摘要二次哈希、授权页 CSP 脚本阻断及连接失败状态处理；外部授权脚本纳入静态资源 pin 和 Skill 安装包。Node 24 定向 HTTP/浏览器回归通过；WorkBuddy、DSH、Codex 宿主复验待完成。
 
 ## V0.5.3 候选 · Issue #48（未部署）
 

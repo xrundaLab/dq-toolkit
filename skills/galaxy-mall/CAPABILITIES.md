@@ -1,4 +1,4 @@
-# GalaxyMall Skill 能力清单（0.5.3-rc.1，#45/#46 已独立验收，#47/#48 待定向验收）
+# GalaxyMall Skill 能力清单（0.6.0，Issue #50 WorkBuddy 独立端到端验收通过）
 
 | 能力 | 入口 | 当前状态 |
 | --- | --- | --- |
@@ -6,7 +6,7 @@
 | 项目集市筛选分类 | `/api/rules` 的 `projectFilters` 与可选 `facet` 字段 | 已有十个筛选方向；可在上架/编辑时指定独立筛选方向，不替代四种历史项目实际分类值 |
 | 公开街区与分享对象只读查询 | `public-market`、`public-read cinema|project|shop ID` / `GET /api/public/market`, `GET /api/public/{type}/{id}` | 只返回已发布影院、公开项目和公开店铺所需字段；命令不发送 GALAXY_TOKEN，私有草稿与非公开对象由服务端拒绝 |
 | 本人相关应用机会 | `opportunities` / `GET /api/opportunities` | 项目查询 scope 内读取本人收到或推荐的机会；不能处理他人的机会 |
-| HTTPS 一键授权与安全复用 | `connect --harness`、`connection-check --need MODULE.ACTION`、`disconnect`；服务端短时用户码、客户端证明、浏览器账号确认、一次性交换 | macOS Keychain / Windows Credential Manager / Linux Secret Service 适配；跨会话取决于宿主实测。WorkBuddy、DSH、Codex 独立验收中 |
+| HTTPS 一键授权与安全复用 | `connect --harness`、`connection-check --need MODULE.ACTION`、`disconnect`；服务端短时用户码、客户端证明、浏览器账号确认、一次性交换 | WorkBuddy 一键授权、自动内容生产、跨会话复用、撤销和重新连接端到端验收通过；DSH/Codex 真实宿主尚未实测且已接受为非阻塞限制；OS 凭据适配可用性按宿主环境核实 |
 | 多模块、多动作、本人全部/指定对象授权 | `GET /api/permissions`, `POST /api/grant`, `POST /api/revoke` | 服务端和授权页已实现；回归通过，待真实 Agent 人工验收 |
 | 个人素材上传 | `media-upload` / `POST /api/media/upload` | 新多权限 scope 可连续上传；旧凭证兼容 |
 | 影院视频/图文/网页、封面、1–5 个来源链接 | `cinema-save` / `POST /api/action` `cinemaSave` | 服务端和表单已接入，自动化回归通过 |
@@ -20,4 +20,4 @@
 
 ## 当前限制
 
-内容事实必须来自实际资料。Skill 不生成图像或视频服务；使用宿主已有能力。不能访问来源或生成素材时如实说明。银河Mall V0.5.2 的独立验收已通过（无 P0/P1/P2 缺陷）；生产业务冒烟由 WorkBuddy 独立验证。店主名片 #30 与创作者资料持久化 #37 已随 V0.5.2 交付；全站 UI 巡检与 xRunS Design 规范融合 #31 保留在下一阶段。
+内容事实必须来自实际资料。Skill 不生成图像或视频服务；使用宿主已有能力。Issue #50 的 WorkBuddy 端到端授权与内容生产验收通过；DSH/Codex 真实宿主体验尚未验收，不代表其宿主已通过。生产发布后的业务冒烟由 WorkBuddy 负责。全站 UI 巡检与 xRunS Design 规范融合 #31 保留在下一阶段。

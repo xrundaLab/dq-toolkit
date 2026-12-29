@@ -2,6 +2,8 @@
 
 ## 任务开始
 
+生产服务默认地址为 `https://kikisunny-galaxy.labs.xrunda.com`。普通用户无需配置 `GALAXY_URL` 或 `GALAXY_TOKEN`；Skill 自动检查并使用宿主安全存储，缺少授权时发起浏览器确认。`GALAXY_URL` 仅供经批准的测试环境覆盖。
+
 1. 每次线上任务先运行 `python3 scripts/mall.py connection-check --harness WorkBuddy`，按实际宿主填写 `DSH`、`Codex` 或 `Other`，按需附加 `--need MODULE.ACTION`。也可设置非秘密标签 `GALAXY_HARNESS`。
 2. 有效凭证会从当前服务地址对应的安全存储读取并检查；不要读取、打印或转发凭证。
 3. 缺少连接、凭证失效或范围不足时，运行 `python3 scripts/mall.py connect --harness DSH|Codex|WorkBuddy|Other`。默认请求内容创作建稿预设，不含发布、资金、删除或管理员能力。可用重复的 `--scope MODULE.ACTION` 自定义权限，并以 `--expiry-hours` 和 `--max-coins` 设期限或额度。
@@ -17,6 +19,8 @@
 - 受管/云端宿主不可访问系统安全存储时，不降级为明文文件或共享环境变量；只可使用该宿主已验证的受保护存储，或明确提示当前无法完成持久连接。不得绕过网络、进程或浏览器审批。
 
 ## 管理和兼容
+
+WorkBuddy 已通过 Issue #50 独立端到端验收。DSH 与 Codex 真实宿主尚未实测，产品已接受此非阻塞限制；请勿将共享 Skill 适配层检查表述为宿主实测通过。
 
 - `python3 scripts/mall.py disconnect` 删除本机此服务的连接；服务端授权仍可在银河助手页按宿主、scope、有效期查看和撤销。撤销后现有会话及新会话均被服务端拒绝。
 - 过期、撤销、换账号或换环境后重新连接。服务端凭证绑定授权账号，并按 scope、额度、期限、撤销和审计校验；本机安全条目按服务地址和宿主隔离。已有 scope 不足时先报告缺少的权限；新连接必须由用户重新确认完整所需范围与额度，不能静默扩权或只申请一张会替换旧授权的残缺凭证。

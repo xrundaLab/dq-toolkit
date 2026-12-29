@@ -11,7 +11,7 @@ import {placements,placement,orderState} from './placements.js'
 import {game,start,newUser,week,day,check,str,migrateCreator,publicCreator} from './game.js'
 import {normalizeGrant,allows,grantAction,permissionCatalog} from './permissions.js'
 import {rules,ruleVersion,projectFilters} from './rules.js'
-const env=process.env,port=+(env.PORT||3000),host=env.HOST||'127.0.0.1',folder=env.DATA_DIR||'./data'
+const env=process.env,port=+(env.PORT||3000),host=env.HOST||'127.0.0.1',folder=env.DATA_DIR||'./data',version=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version
 const local=['127.0.0.1','localhost'].includes(host)
 const origin=env.APP_ORIGIN||'http://127.0.0.1:'+port
 if(!local&&!origin.startsWith('https://'))throw Error('请配置 HTTPS APP_ORIGIN')
@@ -287,8 +287,9 @@ async function handler(req,res){
  res.setHeader('Referrer-Policy','no-referrer')
  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
  const path=req.url.split('?')[0],get=req.method==='GET'
+ if(get&&path==='/favicon.ico'){res.writeHead(204,{'Cache-Control':'public, max-age=86400'});return res.end()}
  if(get&&path==='/authorize')return deviceAuthorizePage(res,req.url,send)
- if(get&&path==='/health')return send(res,{ok:!!one('select id from world'),ready:!pending()})
+ if(get&&path==='/health'){res.setHeader('X-Galaxy-Version',version);return send(res,{ok:!!one('select id from world'),ready:!pending()})}
  if(pending())return init(req,res,path,send,origin)
  if(get&&Object.hasOwn(assets,path)){
   const [file,type]=assets[path]
@@ -616,7 +617,7 @@ async function handler(req,res){
   }
   if(get&&path==='/api/state'){
    check(!g||g.version!==1||g.scopes.some(s=>s.actions.includes('read')),'委托未包含查询权限',403)
-  const v={...x.view(),promotions,version:JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version,cinemaConfig:{naturalSlots:cinemaNaturalSlots},cinema:cinema.view(uid,isAdmin),permissions:permissionCatalog}
+  const v={...x.view(),promotions,version,cinemaConfig:{naturalSlots:cinemaNaturalSlots},cinema:cinema.view(uid,isAdmin),permissions:permissionCatalog}
    if(bearer){
     if(g.version===1){
      const permits=(module,...actions)=>g.scopes.some(s=>s.module===module&&actions.some(a=>s.actions.includes(a)))

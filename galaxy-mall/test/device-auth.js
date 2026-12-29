@@ -47,6 +47,7 @@ test('device authorization binds browser approval, client proof and one-time exc
  assert.doesNotMatch(page.headers['content-security-policy'],/script-src[^;]*unsafe-inline/)
  const script=await request('/device-authorize.js')
  assert.equal(script.status,200);assert.match(script.body,/已提交确认，等待宿主完成凭证交换/)
+ assert.equal((await request('/favicon.ico')).status,204)
  assert.equal((await request('device/poll',{device_code:p.device_code,client_proof:'0'.repeat(64)})).status,403)
  assert.equal((await request('device/poll',{device_code:p.device_code,client_proof:p.client_proof})).status,202)
  const info=await browser('info',{user_code:p.user_code})
