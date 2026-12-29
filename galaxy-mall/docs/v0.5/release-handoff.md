@@ -34,13 +34,14 @@
 - 用 HEAD/GET 检查根路径与 `/favicon.ico`；再核实 `/api/public/market` 返回 200。
 - WorkBuddy 负责真实生产业务冒烟；DSH/Codex 宿主未测限制已接受，不在部署后声明为通过。
 
-### 发布状态（完成后填写）
+### 发布状态（2026-12-29）
 
-- 合并提交 / PR / Tag / Release：待合并。
-- 生产备份时间、数据库完整性和媒体配对核对：待部署前完成。
-- Coolify 镜像提交 / 部署时间 / 生产地址：待部署。
-- 生产健康、版本、授权结构、Skill 下载校验：待部署后检查。
-- 生产业务冒烟：交由 WorkBuddy 独立执行。
+- PR #51 已正式合并，merge commit `809ede6f25bbe48d4b5e9ac283d6696757fff8aa`；Tag `galaxy-mall-v0.6.0` 与 Release 已创建。
+- Release 附件 `galaxy-mall.zip` 下载核验通过：38,741 字节，SHA-256 `56a6f1e2ade81886eeb5a8d77d1247676b2a031beeef89d87ea67da7e58f9aa6`。
+- 当前生产 `/health` 仍返回 HTTP 200、`ok=true, ready=true`；生产 Skill 包报告 `0.5.3-rc.1`，尚未更新到 V0.6.0。
+- 当前执行环境无 Coolify 连接器/API、Coolify CLI、Docker 客户端/远端 context 或生产 SSH 目标。故尚未执行生产 SQLite/媒体配对备份，也未触发 Coolify 部署；不能将生产发布标记为完成。
+- 部署待续：先提供当前 Codex 会话可用的受权 Coolify 控制入口（或既有部署主机的受权终端连接），再按本节备份与回滚流程执行，部署后做本节定向技术检查。
+- WorkBuddy 负责部署后的生产业务冒烟；DSH/Codex 真实宿主尚未实测，此限制由产品接受且不阻塞 V0.6.0。
 
 ## V0.5.2 · 2026-12-26 · 发布候选（待合并、待部署）
 
