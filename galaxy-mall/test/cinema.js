@@ -30,6 +30,18 @@ test('已结束展映不可退款，生效订单按原价退款',()=>{
   assert.equal(entries.length,1)
  }finally{db.close()}
 })
+test('可见范围兼容旧发布与旧草稿',()=>{
+ const db=new DatabaseSync(':memory:')
+ try{
+  const cinema=cinemaStore(db,()=>null,()=>false,()=>{})
+  const insert=db.prepare('insert into cinema values(?,?,?)')
+  insert.run('legacy-public',7,JSON.stringify({id:'legacy-public',owner:7,status:'published',type:'article',title:'旧公开内容',rev:1}))
+  insert.run('legacy-draft',7,JSON.stringify({id:'legacy-draft',owner:7,status:'draft',type:'article',title:'旧草稿',rev:1}))
+  assert.equal(cinema.get('legacy-public').visibility,'public')
+  assert.equal(cinema.get('legacy-draft').visibility,'team')
+  assert.deepEqual(cinema.view(0,false).map(c=>c.id),['legacy-public'])
+ }finally{db.close()}
+})
 test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'galaxy-cinema-')),port=49000+Math.floor(Math.random()*8000)
  const origin='http://127.0.0.1:'+port,env={...process.env,DATA_DIR:dir,ADMIN_EMAIL:'owner@example.test',HOST:'127.0.0.1',PORT:String(port),APP_ORIGIN:origin}
@@ -57,7 +69,7 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
    assert.equal(r.status,status,path+' '+((await r.clone().json().catch(()=>({}))).error||''))
    return r.headers.get('content-type')?.startsWith('application/json')?r.json():r
   }
-  return {call,api:(p,b,s)=>call('/api/'+p,b,s),action:(a,s)=>call('/api/action',{key:key(),...a},s),
+  return {call,api:(p,b,s)=>call('/api/'+p,b,s),action:(a,s)=>call('/api/action',{key:key(),...a},s),mediaRequest:(id,method='GET',range)=>fetch(origin+'/media/'+id,{method,headers:{Cookie:cookie,...(token?{Authorization:'Bearer '+token}:{}),...(range?{Range:range}:{})}}),
    async open(email){await this.api('login',{email,password:email});await this.api('password',{password:'cinema-test-password'})},
    upload:(kind,b)=>call('/api/media/upload?'+new URLSearchParams({kind,title:kind,key:key()}),b),
    grant:async exact=>(await call('/api/grant',{op:exact.op,exact})).token}
@@ -87,6 +99,7 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  const workflowClient=client(workflow.token)
  const workflowMedia=await workflowClient.upload('image',readFileSync('web/assets/avatars/1.png'))
  const workflowDraft=await workflowClient.action({op:'cinemaSave',status:'draft',type:'web',title:'Agent 线上草稿',summary:'首版',cover:workflowMedia.id,body:'网页内容的补充正文',recommendation:'推荐给需要验证网页工具的人',images:[image.id],links:[{name:'产品官网',url:'https://example.org','type':'官网'}],external:{name:'参考资料',url:'https://example.org',reason:'来源链接',rights:true}})
+ assert.equal(workflowDraft.visibility,'team')
  const selectedCinema=await owner.api('grant',{scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[workflowDraft.id]}]})
  assert.deepEqual((await client(selectedCinema.token).api('cinema')).items.map(c=>c.id),[workflowDraft.id])
  const selectedMedia=await owner.api('grant',{scopes:[{module:'media',actions:['read'],range:'selected',ids:[workflowMedia.id]}]})
@@ -131,18 +144,46 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  const unrelatedGrant=await owner.api('grant',{scopes:[{module:'projects',actions:['read'],range:'selected',ids:[999]}]})
  assert.deepEqual((await client(unrelatedGrant.token).api('opportunities')).items,[])
  await owner.action({op:'showcase',p:1,rev:1,editRev:0,showcase:{pages:[],images:[{id:image.id,title:'封面'}],videos:[{id:file.id,title:'视频'}]}})
- const base={op:'cinemaSave',status:'published',title:'展映视频',summary:'视频介绍',type:'video',file:file.id}
+ const base={op:'cinemaSave',status:'published',visibility:'public',title:'展映视频',summary:'视频介绍',type:'video',file:file.id}
  const saveToken=await owner.grant(base),saveKey=key()
  const movie=await cli(saveToken,'cinema-save','--key',saveKey,'--commit')
  assert.equal(movie.agent,true)
  assert.equal((await cli(saveToken,'cinema-save','--key',saveKey,'--commit')).id,movie.id)
  const viewGrant=await owner.api('grant',{scopes:[{module:'cinema',actions:['view'],range:'own'}]})
  await client(viewGrant.token).action({op:'cinemaView',id:movie.id})
- const article=await guest.action({op:'cinemaSave',status:'published',type:'article',title:'图文',body:'# 内容'})
- await guest.action({op:'cinemaSave',status:'published',type:'article',title:'外部分享',body:'介绍',
+ const article=await guest.action({op:'cinemaSave',status:'published',visibility:'public',type:'article',title:'图文',body:'# 内容'})
+ await guest.action({op:'cinemaSave',status:'published',visibility:'public',type:'article',title:'外部分享',body:'介绍',
   external:{name:'开源工具',url:'https://example.org',reason:'便于协作',rights:false}},400)
  await guest.action({op:'cinemaSave',status:'published',type:'video',title:'越权素材',file:file.id},403)
- const web=await owner.action({op:'cinemaSave',status:'published',type:'web',title:'互动网页',file:html.id})
+ const web=await owner.action({op:'cinemaSave',status:'published',visibility:'public',type:'web',title:'互动网页',file:html.id})
+ const privateImage=await owner.upload('image',readFileSync('web/assets/avatars/4.png'))
+ const privateHtml=await owner.upload('html',Buffer.from('<!doctype html><html><body>团队资料</body></html>'))
+ await owner.action({op:'cinemaSave',status:'published',type:'article',title:'不能共享公开素材',body:'内部内容',cover:image.id},409)
+ const teamArticle=await owner.action({op:'cinemaSave',status:'published',type:'article',title:'客户内部方案',summary:'仅团队可见',body:'客户预算与方案正文',project:1,cover:privateImage.id,images:[privateImage.id]})
+ const teamWeb=await owner.action({op:'cinemaSave',status:'published',type:'web',title:'团队 HTML',file:privateHtml.id})
+ assert.equal(teamArticle.visibility,'team')
+ assert.equal((await owner.api('cinema')).items.some(c=>c.id===teamArticle.id),true)
+ assert.equal((await guest.api('cinema')).items.some(c=>c.id===teamArticle.id),true)
+ assert.equal((await guest.api('cinema')).items.some(c=>c.id===teamWeb.id),true)
+ const anonymous=client()
+ const anonymousMarket=await anonymous.api('public/market')
+ assert.equal(anonymousMarket.cinema.some(c=>c.id===teamArticle.id||c.title==='客户内部方案'),false)
+ assert.equal((await anonymous.api('public/cinema/'+teamArticle.id)).type,'cinema-private')
+ const related=await anonymous.api('public/project/1')
+ assert.equal(related.relatedCinema.some(c=>c.id===teamArticle.id||c.title==='客户内部方案'),false)
+ await anonymous.call('/media/'+privateImage.id,undefined,404)
+ await anonymous.call('/media/'+privateHtml.id,undefined,404)
+ await guest.call('/media/'+privateImage.id)
+ assert.equal((await anonymous.mediaRequest(privateHtml.id,'HEAD')).status,404)
+ assert.equal((await guest.mediaRequest(privateHtml.id,'HEAD')).status,200)
+ const privateRange=await guest.mediaRequest(privateHtml.id,'GET','bytes=0-5')
+ assert.equal(privateRange.status,206);assert.equal(await privateRange.text(),'<!doct')
+ const teamRead=await owner.api('grant',{scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[teamArticle.id]}]})
+ assert.equal((await client(teamRead.token).mediaRequest(privateImage.id)).status,200)
+ assert.equal((await client(teamRead.token).call('/api/public/cinema/'+teamArticle.id)).content.title,'客户内部方案')
+ const wrongRead=await owner.api('grant',{scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[web.id]}]})
+ assert.equal((await client(wrongRead.token).mediaRequest(privateImage.id)).status,404)
+ assert.equal((await anonymous.api('public/cinema/'+web.id)).content.visibility,'public')
  const edit={op:'cinemaSave',id:web.id,rev:web.rev,status:'published',type:'web',title:'更新互动网页',file:html.id}
  const editToken=await owner.grant(edit),editKey=key()
  assert.equal((await cli(editToken,'cinema-save','--key',editKey))['尚未提交'],true)
@@ -153,6 +194,11 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  assert.equal((await cli(withdrawToken,'cinema-withdraw','--key',key(),'--commit')).status,'withdrawn')
  const republishToken=await owner.grant({...edit,rev:3})
  assert.equal((await cli(republishToken,'cinema-save','--key',key(),'--commit')).status,'published')
+ const republishedWeb=(await owner.api('cinema')).items.find(c=>c.id===web.id)
+ const privateAgain=await owner.action({op:'cinemaSave',id:web.id,rev:republishedWeb.rev,status:'published',visibility:'team',type:'web',title:'转团队网页',file:html.id})
+ assert.equal(privateAgain.visibility,'team')
+ assert.equal((await anonymous.api('public/cinema/'+web.id)).type,'cinema-private')
+ await anonymous.call('/media/'+html.id,undefined,404)
  const likeToken=await guest.grant({op:'cinemaLike',id:movie.id,liked:true}),likeKey=key()
  assert.equal((await cli(likeToken,'cinema-like','--key',likeKey,'--commit')).likes,1)
  assert.equal((await cli(likeToken,'cinema-like','--key',likeKey,'--commit')).likes,1)
@@ -203,15 +249,16 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  await guest.action({op:'cinemaSave',id:article.id,rev:2,type:'article',title:'图文',body:'正文',status:'published'},403)
  await owner.action({op:'cinemaModerate',id:article.id,status:'published'})
  const read=(await owner.api('grant',{op:'read'})).token
- assert.equal((await cli(read,'cinema')).length,8)
+ assert.equal((await cli(read,'cinema')).length,10)
  assert.equal((await cli(read,'cinema-show',reused.id)).project,1)
  const {stdout}=await exec(process.execPath,['backup.js'],{env})
  const snapshot=stdout.trim(),db=new DatabaseSync(snapshot,{readOnly:true})
- assert.equal(db.prepare('select count(*) n from cinema').get().n,8);db.close()
+ assert.equal(db.prepare('select count(*) n from cinema').get().n,10)
+ assert.equal(db.prepare('select count(*) n from cinema_visibility_audit where content=?').get(web.id).n>=2,true);db.close()
  await stop();await boot(dirname(snapshot))
  const restored=client()
  await restored.api('login',{email:'owner@example.test',password:'cinema-test-password'})
- assert.equal((await restored.api('cinema')).items.length,8)
+ assert.equal((await restored.api('cinema')).items.length,10)
  await restored.call('/media/'+file.id)
  await restored.call('/media/'+html.id)
  assert.equal((await restored.api('cinema')).items.find(c=>c.id===web.id).status,'published')

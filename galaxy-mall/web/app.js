@@ -944,7 +944,7 @@ function publicMarketRoute(hash){if(!hash||hash==='#live/home'||/^#live\/home(?:
 function guestWorld(data){
  const visitor={id:-1,name:'游客',face:0,wear:[],xp:0,cash:0,coins:0,refunds:[],owns:[],tasks:{},hideQuest:true},publicPerson={id:0,name:'公开居民',face:0,wear:[],shop:null}
  const teamIds=data.projects.flatMap(p=>p.team||[]).map(t=>t.id).filter(id=>id!==0&&!data.shops.some(s=>s.id===id)),people=[visitor,publicPerson,...data.shops.map(s=>({id:s.id,name:'店铺店主',face:0,wear:[],xp:0,cash:0,coins:0,refunds:[],owns:[],tasks:{},shop:s})),...new Set(teamIds)].map(x=>typeof x==='number'?{id:x,name:'合作成员',face:0,wear:[],shop:null}:x)
- me=visitor;db={people,projects:data.projects.map(p=>({...p,owner:p.shopId,visits:[],funds:0,hold:0,budget:0,votes:[],reviews:[],pitches:[],leads:[]})),orders:[],pending:[],invest:[],log:[],news:data.news||{newest:[],pitches:[],wealth:[],ambassadors:[],reputation:[],opportunities:[],ads:[]},cinema:data.cinema,cinemaConfig:{naturalSlots:2},promotions:data.promotions||{placements:[]},permissions:data.permissions||{tree:[]},grants:[],rules:data.rules,ruleVersion:data.ruleVersion,projectFilters:data.projectFilters,version:'0.6.0',issued:Date.now(),fund:0,admin:false,pid:-1}
+  me=visitor;db={people,projects:data.projects.map(p=>({...p,owner:p.shopId,visits:[],funds:0,hold:0,budget:0,votes:[],reviews:[],pitches:[],leads:[]})),orders:[],pending:[],invest:[],log:[],news:data.news||{newest:[],pitches:[],wealth:[],ambassadors:[],reputation:[],opportunities:[],ads:[]},cinema:data.cinema,cinemaConfig:{naturalSlots:2},promotions:data.promotions||{placements:[]},permissions:data.permissions||{tree:[]},grants:[],rules:data.rules,ruleVersion:data.ruleVersion,projectFilters:data.projectFilters,version:'0.6.1',issued:Date.now(),fund:0,admin:false,pid:-1}
 }
 function loginRequired(label='此操作'){
  saveLoginReturn(true)
@@ -970,6 +970,10 @@ async function openGuestShare(route){
   page='market';tab=0;render();return
  }
  const data=await api('public/'+route.type+'/'+route.id)
+ if(data.type==='cinema-private'){
+  const market=await api('public/market');guestMode=true;guestPayload=market;guestWorld(market);page='publicShare';pid=route.id
+  app.innerHTML='<main class="entry"><section class="ticket"><h1>银河Mall 分享页</h1><p>这是团队共享内容，请登录后查看。</p>'+btn('guest-login','登录后查看','gold')+'</section></main>';return
+ }
  guestMode=true;guestPayload=data;me={id:-1,shop:null};page='publicShare';pid=route.id
  if(data.type==='cinema'){
   const market=await api('public/market');guestWorld(market)
@@ -1061,8 +1065,8 @@ async function act(str,source){
  if(page==='login')return
  if(a==='share-copy'){
   const url=location.origin+'/#live/'+j+'/'+k
-  try{await navigator.clipboard.writeText(url);toast('公开链接已复制')}
-  catch{const input=document.createElement('textarea');input.value=url;input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();const copied=document.execCommand('copy');input.remove();toast(copied?'公开链接已复制':'复制失败，请从地址栏复制当前链接')}
+  try{await navigator.clipboard.writeText(url);toast('分享链接已复制')}
+  catch{const input=document.createElement('textarea');input.value=url;input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();const copied=document.execCommand('copy');input.remove();toast(copied?'分享链接已复制':'复制失败，请从地址栏复制当前链接')}
   return
  }
  const p=P(pid)

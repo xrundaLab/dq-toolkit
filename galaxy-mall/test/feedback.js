@@ -31,7 +31,7 @@ test('用户反馈：Agent 多权限提交/查询、附件隔离、管理员处�
  assert.equal(uploaded.purpose,'feedback')
  assert.equal((await user.api('media')).items.some(x=>x.id===uploaded.id),false)
  await admin.call('/media/'+uploaded.id,undefined,200)
- await client().call('/media/'+uploaded.id,undefined,401)
+ await client().call('/media/'+uploaded.id,undefined,404)
  await other.call('/media/'+uploaded.id,undefined,404)
  await user.api('feedback',{category:'问题反馈',text:'登录后草稿页面有一处文字重叠',page:'#live/project-draft/example',objectType:'project-draft',objectId:'example',attachments:[uploaded.id],key:'feedback-idempotency-01'})
  const grant=await admin.api('grant',{expiresInMs:3600000,scopes:[{module:'feedback',actions:['submit','read'],range:'own'},{module:'media',actions:['upload'],range:'own'}]})
