@@ -41,10 +41,10 @@ DQ 维护的 Skill、插件和小工具，供团队查阅、安装和追踪版�
 
 团队 Vibe Coding 商业化实验室与人机协同经营平台。像素商业街连接店铺与项目集市、银河影院、银河商报和内部经营实践。Agent 通过 galaxy-mall Skill 以用户身份受托操作；用户与 Agent 共用规则、权限和业务数据。
 
-**V0.5.0（团队内测）**已记录银河影院视频/图文/网页内容流、素材引用、受托操作和影院优先展映。当前 V0.5 后续迭代进入需求与技术设计阶段，重点是跨步骤 Agent 授权、项目/影院线上草稿与编辑预览、统一个人素材库、用户反馈闭环、Skill 工作流及表单体验。该后续范围尚未实现或验收。
+**V0.6.0（正式发布）**包含 HTTPS 一键授权、浏览器确认、一次性安全凭证交换与 Skill 安全连接。WorkBuddy 已完成独立端到端验收；DSH/Codex 真实宿主尚未实测，该限制已由产品接受且不阻塞发布。生产业务冒烟由 WorkBuddy 负责。
 
 - [产品定位、已实现能力、技术架构、部署与版本路线](galaxy-mall/README.md)
 - [V0.5 后续迭代基线](galaxy-mall/docs/v0.5/README.md)
-- [galaxy-mall Skill 源码](skills/galaxy-mall/SKILL.md) · [当前下载包](galaxy-mall/web/galaxy-mall.zip)
+- [galaxy-mall Skill 源码](skills/galaxy-mall/SKILL.md) · [V0.6.0 下载包](galaxy-mall/web/galaxy-mall.zip)
 
-安装 Skill 时保留完整目录并检查包版本。现行 Skill 仍要求本地草稿及若干单次精确委托；跨步骤授权和线上草稿工作流是本轮计划，不能按已实现能力承诺。产品版本和部署状态以 CHANGELOG、验收记录及已批准发布提交为准。
+普通用户安装后可直接使用正式银河Mall服务：Skill 默认服务地址为生产站点，首次任务自动连接并打开浏览器授权；凭证存入宿主适配的安全存储，后续会话自动复用，无需手动配置 GALAXY_URL 或 GALAXY_TOKEN。完整替换旧 Skill 目录并在新会话加载。

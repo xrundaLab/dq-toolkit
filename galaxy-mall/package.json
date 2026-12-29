@@ -1,14 +1,14 @@
 {
   "name": "galaxy-mall",
   "private": true,
-  "version": "0.5.3",
+  "version": "0.6.0",
   "type": "module",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/*.js",
+    "test": "node --experimental-test-module-mocks --test test/*.js",
     "backup": "node backup.js",
     "dev": "node dev.js"
   }

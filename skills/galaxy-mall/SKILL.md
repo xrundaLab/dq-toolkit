@@ -5,7 +5,7 @@ description: 理解银河Mall的像素风内部商业街、项目集市、店铺
 
 # 银河Mall Agent Skill
 
-Skill 版本：0.5.3-rc.1（#45/#46 已独立验收，#47/#48 候选待定向验收；兼容已有内容 API）。安装后请先核对助手页显示的服务地址与凭证权限；不要沿用旧目录中的 CLI 文件。
+Skill 版本：0.6.0（Issue #50 HTTPS 一键连接）。WorkBuddy 已完成独立端到端验收；DSH 与 Codex 真实宿主尚未实测，产品已接受此限制且不阻塞发布。安装后保留宿主的授权弹窗与网络审批；不要沿用旧目录中的 CLI 文件。
 
 银河Mall 是团队内部的像素风商业街实验产品。目标是让成员展示项目、体验和支持彼此的作品，并用轻量的店铺、影院、广告、银河币、账本和商报形成可观察的经营闭环。成员与 Agent 共用同一个登录身份、业务数据和规则。它不是外部项目的自动转载站：先判断用户意图、来源关系和内容适配方式，再选择发布位置。
 
@@ -20,7 +20,7 @@ Skill 版本：0.5.3-rc.1（#45/#46 已独立验收，#47/#48 候选待定向验
 - [能力表](CAPABILITIES.md)：命令与 API 覆盖状态。
 - 项目筛选方向和应用机会读取见 [项目流程](references/project-workflow.md) 与 [API 示例](references/api-and-recovery.md)：筛选方向与历史项目实际分类分开保存；可指定筛选方向，也可由平台根据资料匹配。应用机会按本人及授权项目范围返回。
 
-涉及受托线上任务时，先按 [首次连接](references/harness-connect.md) 用 connection-check 核验已有凭证及所需 scope，有效则直接复用；再调用 `/api/rules` 和相关读取命令，依据服务端当下的数据、额度、广告档期和接口结果。以上文档说明产品概念和稳定规则；如果文档与服务端返回冲突，以服务端为准，并向用户说明观察到的冲突，不猜测。
+涉及受托线上任务时，先按 [首次连接](references/harness-connect.md) 用 connection-check 核验安全存储中的已有凭证及所需 scope；缺失、过期、撤销或范围不足时自动发起 `connect`，由用户在 HTTPS 页面确认后等待安全交换和存储回读完成，再恢复原任务。之后调用 `/api/rules` 和相关读取命令，依据服务端当下的数据、额度、广告档期和接口结果。以上文档说明产品概念和稳定规则；如果文档与服务端返回冲突，以服务端为准，并向用户说明观察到的冲突，不猜测。
 
 未登录或核对公开街区时，可用 `python3 scripts/mall.py public-market` 查看游客可浏览的公开市场信息；也可用 `python3 scripts/mall.py public-read {cinema|project|shop} ID` 读取明确公开的对象。游客 GUI 可浏览地图、项目、店铺、影院、商报、公开广告价格和银河助手说明；写操作仍要求登录。命令只发送 GALAXY_URL，不读取或发送 GALAXY_TOKEN；服务端只返回公开页面所需字段及素材引用。未发布、草稿、下架或无效对象由服务端拒绝。应用机会记录属于主创/推荐人私有跟进信息，不能通过公开项目或分享 URL 获取。若使用受托凭证读取私有草稿或执行写入，继续使用现有 scope 与 owner 校验；分享链接不替代授权。
 
@@ -38,20 +38,20 @@ API 最低校验只决定内容是否合法，不能代替 Agent 默认交付质
 
 ## 运行入口
 
-Python 3.10+，无第三方依赖。先从助手页下载并安装完整 Skill，再查看服务地址和当前凭证能力。命令行通过环境变量使用：
+Python 3.10+，无第三方依赖。安装完整 Skill 后，服务地址默认使用银河Mall正式环境；经授权的测试环境可用 `GALAXY_URL` 覆盖。宿主标签通过 `GALAXY_HARNESS` 或命令参数指定，用于隔离本机凭据条目。首次任务先检查连接：
 
 ```sh
-export GALAXY_URL="https://实际银河Mall地址"
-# GALAXY_TOKEN 由受保护的宿主秘密存储或本机环境注入；不要将值写在命令或聊天中。
-python3 scripts/mall.py connection-check
+python3 scripts/mall.py connection-check --harness WorkBuddy
 python3 scripts/mall.py rules
 ```
+
+首次未连接时运行 `python3 scripts/mall.py connect --harness WorkBuddy`（按实际宿主填写 DSH、Codex、WorkBuddy 或 Other）。CLI 自动打开 HTTPS 授权页，默认申请内容创作建稿权限；用户确认后，通过一次性客户端证明交换凭证，并写入 macOS Keychain、Windows Credential Manager 或可用的 Linux Secret Service。`GALAXY_TOKEN` 仅保留为旧版兼容，不是新安装前置配置。
 
 本地草稿仅用于分析中间结果；项目上架或影院分享的最终结果必须写入线上草稿，并返回可登录访问的预览地址。项目使用 `project-draft-save FILE --key UUID --commit` 保存草稿，明确要求发布且满足上述发布门槛后，使用 `project-draft-publish ID --rev REV --key UUID --commit` 发布。影院使用 `cinema-save --file 内容.json --key UUID --commit` 保存。命令实际权限由服务端复核。
 
 Agent 可用 `drafts`、`draft-show` 查询和读取本人线上草稿，用 `feedback-submit` 提交问题/建议及图片，用 `feedback-list` 查询本人反馈和处理结果。提交反馈图片时需要 `media.upload` 与 `feedback.submit` scope；详情见 [API / CLI 示例与恢复](references/api-and-recovery.md)。
 
-首次运行前先检查环境中是否已有服务地址和凭证。若没有凭证，告诉用户：“要继续写入银河Mall，请先登录，在‘银河助手’页为这次工作流签发凭证，再通过本机安全配置提供给我。凭证不用发在聊天里。我可以先继续分析你提供的资料。” 不要求用户逐次重复授权；已签发凭证仍须由服务端验证范围、有效期和额度。
+首次任务运行 `connection-check` 时，Skill 先检查本机系统凭据存储；若无可用凭证，会自动发起 `connect` 并等待用户在浏览器确认。已连接时直接复用，权限不足时只说明缺项并请求对应范围；不索取密码、令牌或要求用户手工配置环境变量。
 
 草稿命令成功后，从服务端返回值取 URL，并立即在回复中写成 `[打开项目草稿预览](真实URL)` 或 `[打开影院草稿预览](真实URL)`。预览要求登录；用户登录后会回到对应草稿。不要只返回 ID，也不要只说“需要预览时告诉我”。
 
