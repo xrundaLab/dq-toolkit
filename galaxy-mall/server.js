@@ -645,9 +645,11 @@ async function handler(req,res){
   check(!Object.hasOwn(a,'uid'),'处理反馈时不可更改提交人',400)
   const item=one('select * from feedback_item where id=?',feedbackMatch[1]);check(item,'反馈不存在',404)
   check(['待处理','处理中','已完成','暂不处理'].includes(a.status),'无效处理状态')
-  const publicNote=str(a.publicNote||'',2000),internalNote=str(a.internalNote||'',4000),now=Date.now()
+  const publicNote=a.publicNote===undefined?item.publicNote:str(a.publicNote,2000,false)
+  const internalNote=a.internalNote===undefined?item.internalNote:str(a.internalNote,4000,false)
+  const now=Date.now()
   run('update feedback_item set status=?,publicNote=?,internalNote=?,updated=? where id=?',a.status,publicNote,internalNote,now,item.id)
-  return send(res,{id:item.id,status:a.status,publicNote,updated:now})
+  return send(res,{id:item.id,status:a.status,publicNote,internalNote,updated:now})
  }
  if(get&&path.startsWith('/media/')){
   const id=path.slice(7)

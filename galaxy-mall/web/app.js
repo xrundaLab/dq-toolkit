@@ -1349,8 +1349,13 @@ async function submitForm(f,a){
  }
  case 'feedback':return onProject(op,a)
  case 'feedbackAdmin':{
-  const id=j,r=await api('feedback/'+id,{status:a.status,publicNote:a.publicNote||'',internalNote:a.internalNote||''})
-  feedbackRows=(await api('feedback')).items||[];box.close();render();toast('处理结果已保存');return r
+  const saved=await api('feedback/'+j,{status:a.status,publicNote:a.publicNote,internalNote:a.internalNote})
+  const item=feedbackRows.find(value=>value.id===saved.id)
+  if(item)Object.assign(item,saved)
+  render()
+  if(item&&box.open&&box.contains(f))modal('反馈详情',feedbackDetail(item),true)
+  toast('处理结果已保存')
+  return saved
  }
  case 'projectDraft':{
   let cover=a.projectCover||projectDraft.body?.showcase?.cover||null
