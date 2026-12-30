@@ -30,6 +30,7 @@ python3 scripts/mall.py cinema-save --file ./cinema.json --key "$(python3 -c 'im
 ```json
 {
   "status":"draft",
+  "visibility":"team",
   "type":"web",
   "title":"项目推荐",
   "summary":"基于已核实资料的简介",
@@ -45,7 +46,7 @@ python3 scripts/mall.py cinema-save --file ./cinema.json --key "$(python3 -c 'im
 
 示例为占位结构，不可直接提交：替换为已核实的真实来源/URL/素材 ID；external.rights 仅在实际确认所用第三方素材权利时设 true，author/license 仅在核实时填写。图文将 type 改为 article，移除 url/file，写实质 body，images 放来自素材库的 2–4 个不同配图 ID（默认 SOP，不是 API 最低条件）。视频将 type 改为 video，移除 url，file 使用真实 MP4 ID。三类均默认独立 cover。
 
-发布或编辑现有影院内容时提供 `id`、`rev` 和 `status`。发布还须用户明确发布意图和主 SOP 的质量验收完成（或明确同意已披露的非安全性例外）；仅有 scope 不表示发布意图。CLI 预览不会提交，`--commit` 后服务端仍重新校验权限和业务规则。成功返回 ID、revision 和稳定内容 URL。
+发布或编辑现有影院内容时提供 `id`、`rev`、`status` 和原 `visibility`。可见范围取 `team`（默认）或 `public`；Agent 只有在用户明确要求互联网游客可访问时才选择 `public`。用户说“发布”或“分享”时默认仍是团队共享。发布还须用户明确发布意图和主 SOP 的质量验收完成（或明确同意已披露的非安全性例外）；仅有 scope 不表示发布意图。CLI 预览不会提交，`--commit` 后服务端仍重新校验权限和业务规则。成功返回 ID、revision 和稳定内容 URL。
 
 ## 项目命令
 

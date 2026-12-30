@@ -51,7 +51,8 @@ const encode=JSON.stringify,random=()=>randomBytes(32).toString('hex'),digest=s=
 const equalDigest=(a,b)=>typeof a==='string'&&typeof b==='string'&&/^[a-f0-9]{64}$/.test(a)&&/^[a-f0-9]{64}$/.test(b)&&timingSafeEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'))
 const ownMedia=(uid,id)=>typeof id==='string'?one('select * from media where uid=? and id=?',uid,id):null
 const cinema=cinemaStore(db,id=>typeof id==='string'?one('select * from media where id=?',id):null,showcaseUses,
- entry=>run('insert into ledger(ref,src,dest,details) values(?,?,?,?)',entry.ref||'',entry.from,entry.to,JSON.stringify(entry)))
+ entry=>run('insert into ledger(ref,src,dest,details) values(?,?,?,?)',entry.ref||'',entry.from,entry.to,JSON.stringify(entry)),
+ (id,excludeCinema,d)=>d.projects.some(p=>publicProject(p)&&showcaseUses(p,id))||d.orders.some(o=>orderState(o,Date.now())==='active'&&(o.creative?.id===id||o.creative?.poster===id)))
  const mediaList=uid=>all("select id,kind,mime,bytes,title,created,duration from media where uid=? and purpose='general' order by created desc",uid)
 const mediaUses=(d,id)=>cinema.referenced(id)||!!one('select 1 from feedback_media where mediaId=?',id)||d.projects.some(p=>showcaseUses(p,id))||
  d.orders.some(o=>o.creative?.id===id||o.creative?.poster===id)
@@ -59,15 +60,16 @@ const canStream=(d,uid,item,now)=>item.uid===uid||d.projects.some(p=>showcaseUse
  d.orders.some(o=>(o.owner===uid||orderState(o,now)==='active')&&(o.creative?.id===item.id||o.creative?.poster===item.id))
 const publicProject=p=>!!p&&p.public!==false&&p.visibility!=='private'&&!['draft','unpublished','withdrawn','blocked'].includes(p.status)
 const publicProjectData=p=>({id:p.id,shopId:p.owner,name:p.name,tag:p.tag,desc:p.desc,version:p.version,s:p.s,c:p.c,f:p.f,aud:p.aud,facet:p.facet||'',url:p.url||'',repo:p.repo||'',tools:p.tools||'',model:p.model||'',duration:p.duration||'',change:p.change||'',rev:p.rev,history:(p.history||[]).map(h=>({name:h.name,version:h.version,tag:h.tag,aud:h.aud,desc:h.desc,s:h.s,c:h.c,f:h.f,facet:h.facet||'',url:h.url||'',repo:h.repo||'',tools:h.tools||'',model:h.model||'',duration:h.duration||'',change:h.change||'',agent:!!h.agent,time:h.time})),team:(p.team||[]).filter(t=>t.ok).map(t=>({id:t.id,pct:t.pct,ok:true})),phase:p.phase||'',target:p.target||0,promise:p.promise||'',deadline:p.deadline||0,delivery:p.delivery||0,showcase:projectShowcase(p),terms:{reason:'登录后可查看支持条件。',options:[],weight:p.s===0?1:p.s===1?1.5:2,begin:null,tried:false,member:false}})
-function publicShare(d,type,id){
+function publicShare(d,type,id,includeTeam=false){
  if(type==='cinema'){
   const c=cinema.get(id);check(c?.status==='published','公开内容不存在或当前不可访问',404)
+  if(c.visibility!=='public'&&!includeTeam)return {type:'cinema-private'}
   const {owner,...content}=c
   return {type,content:{...content,likes:one('select count(*) n from cinema_like where id=?',id).n,views:one('select count(*) n from cinema_view where id=?',id).n}}
  }
  if(type==='project'){
   const p=d.projects.find(x=>x.id===Number(id));check(publicProject(p),'公开项目不存在或当前不可访问',404)
-  const relatedCinema=cinema.view(0,false).filter(c=>c.status==='published'&&c.project===p.id).map(c=>({id:c.id,title:c.title,type:c.type}))
+  const relatedCinema=cinema.view(0,false).filter(c=>c.status==='published'&&c.visibility==='public'&&c.project===p.id).map(c=>({id:c.id,title:c.title,type:c.type}))
   return {type,project:publicProjectData(p),relatedCinema}
  }
  const u=d.people.find(x=>x.id===Number(id));check(u?.shop,'公开店铺不存在或当前不可访问',404)
@@ -77,7 +79,7 @@ function publicShare(d,type,id){
 function publicMarket(d){
  const shops=d.people.filter(u=>u.shop).map(u=>({id:u.id,name:u.shop.name,tag:u.shop.tag,pos:u.shop.pos,mark:u.shop.mark}))
  const projects=d.projects.filter(publicProject).map(p=>({...publicProjectData(p),shopId:p.owner}))
- const publishedCinema=cinema.view(0,false).filter(c=>c.status==='published').map(c=>({id:c.id,title:c.title,type:c.type,cover:c.cover||'',summary:c.summary||'',status:'published',owner:0,published:c.published||c.updated,updated:c.updated,views:one('select count(*) n from cinema_view where id=?',c.id).n,likes:one('select count(*) n from cinema_like where id=?',c.id).n}))
+ const publishedCinema=cinema.view(0,false).filter(c=>c.status==='published'&&c.visibility==='public').map(c=>({id:c.id,title:c.title,type:c.type,cover:c.cover||'',summary:c.summary||'',status:'published',owner:0,published:c.published||c.updated,updated:c.updated,views:one('select count(*) n from cinema_view where id=?',c.id).n,likes:one('select count(*) n from cinema_like where id=?',c.id).n}))
  const publicPitches=d.projects.filter(publicProject).flatMap(p=>p.pitches.filter(x=>x.chosen).map(x=>({...x,p:p.id,shop:p.owner,by:0})))
  const publicReputation=projects.map(p=>({id:p.id,score:new Set((d.projects.find(x=>x.id===p.id)?.reviews||[]).filter(r=>!r.machine).map(r=>r.by)).size})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score)
  const publicOrders=d.orders.filter(o=>[1,2,3].includes(o.type)&&orderState(o,Date.now())==='active').map(o=>({id:o.id,p:o.p,type:o.type,start:o.start,end:o.end,creative:o.creative,target:o.target,copy:o.copy}))
@@ -86,7 +88,7 @@ function publicMarket(d){
 }
 function publicMediaAllowed(d,id){
  const item=one('select * from media where id=?',id);if(!item)return false
- return d.projects.some(p=>publicProject(p)&&showcaseUses(p,id))||cinema.view(0,false).some(c=>c.status==='published'&&(c.cover===id||c.file===id||c.images?.includes(id)))
+ return d.projects.some(p=>publicProject(p)&&showcaseUses(p,id))||cinema.view(0,false).some(c=>c.status==='published'&&c.visibility==='public'&&(c.cover===id||c.file===id||c.images?.includes(id)))
 }
 const stable=value=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?
  Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value
@@ -286,7 +288,7 @@ async function handler(req,res){
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('Referrer-Policy','no-referrer')
  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
- const path=req.url.split('?')[0],get=req.method==='GET'
+ const path=req.url.split('?')[0],get=req.method==='GET'||req.method==='HEAD'
  if(get&&path==='/favicon.ico'){res.writeHead(204,{'Cache-Control':'public, max-age=86400'});return res.end()}
  if(get&&path==='/authorize')return deviceAuthorizePage(res,req.url,send)
  if(get&&path==='/health'){res.setHeader('X-Galaxy-Version',version);return send(res,{ok:!!one('select id from world'),ready:!pending()})}
@@ -411,7 +413,11 @@ async function handler(req,res){
   return send(res,{id:u.id,name:u.name,face:u.face,xp:u.xp,shop:u.shop?{name:u.shop.name,tag:u.shop.tag,pos:u.shop.pos,mark:u.shop.mark}:null,creator:publicCreator(u)})
  }
  const publicMatch=get&&/^\/api\/public\/(cinema|project|shop)\/([a-f0-9-]+|\d+)$/.exec(path)
- if(publicMatch&&!bearer)return send(res,publicShare(JSON.parse(one('select json from world').json),publicMatch[1],publicMatch[2]))
+ if(publicMatch&&!bearer&&!t)return send(res,publicShare(JSON.parse(one('select json from world').json),publicMatch[1],publicMatch[2]))
+ if(publicMatch&&!bearer&&t){
+  check(t.secret,'请先修改初始密码',403)
+  return send(res,publicShare(JSON.parse(one('select json from world').json),publicMatch[1],publicMatch[2],true))
+ }
  if(get&&path.startsWith('/media/')&&!bearer&&(!t||!t.secret)){
   const id=path.slice(7),item=/^[a-f0-9]{64}$/.test(id)?one('select * from media where id=?',id):null
   const d=JSON.parse(one('select json from world').json)
@@ -419,6 +425,7 @@ async function handler(req,res){
    if(item.kind==='html')res.setHeader('Content-Security-Policy',"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
    return streamMedia(req,res,mediaDir+'/'+id,item)
   }
+  check(false,'素材不可访问',404)
  }
  check(t&&!!t.grantData===!!bearer,'请重新登录',401)
  const uid=t.uid,isAdmin=!bearer&&t.email===admin,g=bearer?JSON.parse(t.grantData):null
@@ -447,7 +454,7 @@ async function handler(req,res){
   const d=JSON.parse(one('select json from world').json),type=publicMatch[1],id=publicMatch[2],owner=type==='cinema'?cinema.get(id)?.owner:type==='project'?d.projects.find(p=>p.id===Number(id))?.owner:type==='shop'?Number(id):null
   const allowed=type!=='shop'&&g?.version===1&&g.scopes.some(s=>s.module===(type==='cinema'?'cinema':'projects')&&s.actions.includes('read')&&(s.range==='own'?owner===uid:s.ids.includes(type==='cinema'?id:Number(id))))
   check(allowed,'委托未包含此公开对象的读取范围',403)
-  return send(res,publicShare(d,type,id))
+  return send(res,publicShare(d,type,id,true))
  }
  if(g?.op==='ledger'){
   check(t.email===admin&&get&&path==='/api/ledger','仅可读取运营流水',403)
@@ -571,7 +578,9 @@ async function handler(req,res){
  if(get&&path.startsWith('/media/')){
   const id=path.slice(7)
   const item=/^[a-f0-9]{64}$/.test(id)?one('select * from media where id=?',id):null
-  check(item&&(item.purpose==='feedback'?item.uid===uid||isAdmin:canStream(JSON.parse(one('select json from world').json),uid,item,Date.now())||cinema.canStream(uid,id,isAdmin)),'素材不可访问',404)
+  const mediaGrantAllowed=mediaItem=>!g||g.version!==1||g.scopes.some(s=>s.module==='media'&&s.actions.includes('read')&&(s.range==='own'?mediaItem.uid===uid:s.ids.includes(mediaItem.id)))
+  const cinemaGrantAllowed=c=>!g||g.version!==1?true:g.scopes.some(s=>s.module==='cinema'&&s.actions.includes('read')&&(s.range==='own'?c.owner===uid:s.ids.includes(c.id)))
+  check(item&&(item.purpose==='feedback'?item.uid===uid||isAdmin:canStream(JSON.parse(one('select json from world').json),uid,item,Date.now())&&mediaGrantAllowed(item)||cinema.canStream(uid,id,isAdmin,cinemaGrantAllowed)),'素材不可访问',404)
   if(item.kind==='html')res.setHeader('Content-Security-Policy',"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
   return streamMedia(req,res,mediaDir+'/'+id,item)
  }

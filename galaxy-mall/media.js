@@ -127,6 +127,7 @@ export async function streamMedia(req,res,file,item){
   res.setHeader('Content-Range','bytes '+start+'-'+end+'/'+size)
  }
  res.writeHead(status,{'Content-Type':item.mime,'Accept-Ranges':'bytes','Content-Length':end-start+1})
+ if(req.method==='HEAD'){res.end();return}
  await pipeline(createReadStream(file,{start,end}),res).catch(e=>{
   if(!res.destroyed)throw e
  })
