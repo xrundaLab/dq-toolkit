@@ -1,3 +1,4 @@
+import {existingGrant} from './fixtures-grant.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -34,7 +35,7 @@ test('用户反馈：Agent 多权限提交/查询、附件隔离、管理员处�
  await client().call('/media/'+uploaded.id,undefined,404)
  await other.call('/media/'+uploaded.id,undefined,404)
  await user.api('feedback',{category:'问题反馈',text:'登录后草稿页面有一处文字重叠',page:'#live/project-draft/example',objectType:'project-draft',objectId:'example',attachments:[uploaded.id],key:'feedback-idempotency-01'})
- const grant=await admin.api('grant',{expiresInMs:3600000,scopes:[{module:'feedback',actions:['submit','read'],range:'own'},{module:'media',actions:['upload'],range:'own'}]})
+ const grant=existingGrant(dir,(await admin.api('state')).pid,{expiresInMs:3600000,scopes:[{module:'feedback',actions:['submit','read'],range:'own'},{module:'media',actions:['upload'],range:'own'}]})
  const agent=client(grant.token),agentImage=await agent.upload(image)
  const payload={category:'体验优化',text:'希望助手授权区提供对象搜索',page:'#live/agent',attachments:[agentImage.id],key:'feedback-agent-0001'}
  const submitted=await agent.api('feedback',payload),replayed=await agent.api('feedback',payload)
@@ -49,6 +50,44 @@ test('用户反馈：Agent 多权限提交/查询、附件隔离、管理员处�
  const visible=await agent.api('feedback'),publicItem=visible.items.find(x=>x.id===target.id)
  assert.equal(publicItem.status,'处理中');assert.equal(publicItem.publicNote,'已收到，我们正在复现。');assert.equal('internalNote' in publicItem,false)
  assert.equal((await admin.api('feedback')).items.find(x=>x.id===target.id).internalNote,'浏览器缩放 125% 时重点检查。')
+ await t.test('处理状态和两种备注可以独立保存，越权与超长请求不落库',async()=>{
+  const path='feedback/'+own.items[0].id
+  async function verify(status,publicNote,internalNote){
+   const saved=(await admin.api('feedback')).items.find(item=>item.id===own.items[0].id)
+   assert.deepEqual([saved.uid,saved.status,saved.publicNote,saved.internalNote],
+    [own.items[0].uid,status,publicNote,internalNote])
+   const member=(await user.api('feedback')).items.find(item=>item.id===saved.id)
+   assert.equal(member.status,status)
+   assert.equal(member.publicNote,publicNote)
+   assert.equal(Object.hasOwn(member,'internalNote'),false)
+  }
+  await admin.api(path,{status:'处理中',publicNote:'',internalNote:''})
+  await verify('处理中','','')
+  await admin.api(path,{status:'已完成'})
+  await verify('已完成','','')
+  const publicLimit='说'.repeat(2000),internalLimit='注'.repeat(4000)
+  const publicUpdate=await admin.api(path,{status:'处理中',publicNote:publicLimit})
+  assert.equal(publicUpdate.publicNote,publicLimit)
+  await verify('处理中',publicLimit,'')
+  const internalUpdate=await admin.api(path,{status:'已完成',internalNote:internalLimit})
+  assert.equal(internalUpdate.internalNote,internalLimit)
+  await verify('已完成',publicLimit,internalLimit)
+  await admin.api(path,{status:'暂不处理'})
+  await verify('暂不处理',publicLimit,internalLimit)
+  await admin.api(path,{status:'已完成',publicNote:publicLimit+'明'},400)
+  await admin.api(path,{status:'已完成',internalNote:internalLimit+'记'},400)
+  await admin.api(path,{status:'已完成',uid:target.uid},400)
+  await user.api(path,{status:'已完成',publicNote:''},403)
+  await other.api(path,{status:'已完成',internalNote:''},403)
+  await agent.api('feedback/'+submitted.id,{status:'已完成'},403)
+  await client().api(path,{status:'已完成'},401)
+  await verify('暂不处理',publicLimit,internalLimit)
+  await admin.api(path,{status:'暂不处理',publicNote:''})
+  await verify('暂不处理','',internalLimit)
+  await admin.api(path,{status:'暂不处理',publicNote:'补充说明',internalNote:'更新内部备注'})
+  await admin.api(path,{status:'已完成',internalNote:'   '})
+  await verify('已完成','补充说明','')
+ })
  assert.equal((await admin.api('permissions')).tree.some(x=>x.id==='feedback'),true)
  function userTokenUid(list){return list.items[0].uid}
 })

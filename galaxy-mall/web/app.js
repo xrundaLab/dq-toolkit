@@ -567,7 +567,6 @@ const para=s=>'<div class="copy">'+esc(s)+'</div>'
 const money=v=>Math.round(v/100)
 const time=n=>new Date(n).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
 const refLink=(url,label)=>'<a class="linkout" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+'</a>'
-const actionName={showcase:'维护宣传资料',upload:'上传素材',mediaDelete:'删除素材',ad:'广告投放',cancel:'取消广告',support:'支持',feedback:'反馈',read:'只读',publish:'发布/更新',ledger:'只读运营流水',cinemaSave:'保存影院内容',cinemaWithdraw:'下架影院内容',cinemaLike:'影院点赞',cinemaPromote:'影院推广',cinemaCancel:'取消影院推广'}
 const stagesLead=['沟通中','内部试用','客户试点','已采用','暂缓']
 const nothing=()=>hint('暂时没有记录。')
 const confirmBox=(name,body,key,label='确认')=>modal(name,body+row(btn(key,label,'purple')+btn('close','取消'),'mt'))
@@ -781,30 +780,31 @@ function news(){
 }
 function advertising(){return cinemaUI.advert()+round.advertising(db,me,mine(),P,guestMode)}
 function screen(){const o=currentAd(2)[0];return round.screen(o,o?P(o.p):null)}
+function skillInstallPrompt(){
+ const url=new URL('/galaxy-mall.zip',db.service||location.origin).href
+ return `请帮我安装或升级银河Mall Skill（galaxy-mall）。
+
+官方下载地址：${url}
+
+请核对下载包来源和版本，官方提供校验和时进行验证。按当前宿主的 Skill 安装方式安装完整包。相同版本且完整时直接复用，旧版本安全升级并保留已有有效授权和用户自定义配置。必要时提示我开启新会话。
+
+安装后读取 SKILL.md，确认技能正常加载并检查到同一站点的银河Mall连接。尚未授权或权限不足时，让 Skill 打开授权页，由我确认。请告诉我实际安装版本、认证居民和连接状态。
+
+请按宿主支持的方式自动完成操作。若宿主无法自动安装，请说明最简单的可行路径。授权使用浏览器确认，无需我复制 Token、配置认证环境变量或运行终端命令。`
+}
 function agent(){
- const items=db.projects.filter(p=>p.owner===me.id).map(p=>[p.id,p.name])
- const tree=db.permissions?.tree||[]
- const permissionRows=tree.map((module,i)=>'<section class="permission-tree-module" data-permission-module="'+module.id+'"><div class="permission-tree-parent"><button type="button" class="permission-tree-expand" data-act="grant-expand:'+module.id+'" aria-expanded="'+(i<2?'true':'false')+'" aria-label="'+(i<2?'折叠':'展开')+esc(module.label)+'">'+(i<2?'⌄':'›')+'</button><label class="permission-module-check"><input type="checkbox" data-module-check="'+module.id+'" disabled><span>'+esc(module.label)+'</span></label><small class="permission-selection-count">仅在授权时选择</small></div><div class="permission-tree-children" data-module-children="'+module.id+'" role="group" aria-label="'+esc(module.label)+'权限" '+(i<2?'':'hidden')+'>'+module.actions.map(action=>'<label class="permission-tree-item"><input type="checkbox" name="grantScope" data-module-action="'+module.id+'" value="'+module.id+':'+action.id+'"><span class="permission-tree-label">'+esc(action.label)+(action.risk==='谨慎'?badge('谨慎',3)+'<small class="permission-risk-note">明确授权后可自主执行</small>':'')+'</span></label>').join('')+'</div></section>').join('')
- const projectRows=items.map(([id,name])=>'<label class="grant-object"><input type="checkbox" name="projectIds" value="'+id+'"><span>'+esc(name)+'</span></label>').join('')
- const cinemaItems=(db.cinema||[]).filter(c=>c.owner===me.id),cinemaRows=cinemaItems.map(c=>'<label class="grant-object"><input type="checkbox" name="cinemaIds" value="'+esc(c.id)+'"><span>'+esc(c.title)+' <small>'+esc(({draft:'草稿',published:'已发布',withdrawn:'已下架',blocked:'管理员下架'})[c.status]||c.status)+'</small></span></label>').join('')
- const objectTree=(key,label,rows,count)=>count?'<div class="grant-object-tree"><label class="grant-object-tree-parent"><input type="checkbox" data-object-all="'+key+'"><span>'+label+'</span><small data-object-count="'+key+'">0 / '+count+' 项</small></label><div class="grant-object-tree-items" role="group" aria-label="'+label+'">'+rows+'</div></div>':hint(key==='projects'?'暂无本人项目':'暂无本人影院内容')
- const scopeUi='<section class="grant-scope"><h3>操作范围</h3>'+select('项目','projectsRange',[['own','本人全部项目及新建草稿'],['selected','指定项目']], 'own')+'<div class="grant-object-picker" data-picker="projects">'+field('搜索项目','projectSearch','','输入项目名称')+objectTree('projects','本人项目',projectRows,items.length)+'</div>'+select('银河影院','cinemaRange',[['own','本人全部内容及新建草稿'],['selected','指定内容']], 'own')+'<div class="grant-object-picker" data-picker="cinema">'+field('搜索影院内容','cinemaSearch','','输入内容名称')+objectTree('cinema','本人影院内容',cinemaRows,cinemaItems.length)+'</div>'+hint('本人全部范围包含之后创建的草稿。指定范围只允许所选对象；素材、广告、经营和个人资料权限限于当前账号。')+'</section>'
- const grantList=db.grants.map(g=>{const d=g.grantData;const text=d.version===1?d.scopes.map(s=>s.module+': '+s.actions.join('、')+'（'+(s.range==='own'?'本人全部':'指定 '+s.ids.join('、'))+'）').join('；'):actionName[d.op]
-  return row('<div class="grow"><b>'+esc((d.harness?d.harness+' · ':'')+text)+'</b>'+hint('截止 '+time(g.expires)+(d.maxCoins!=null?' · 金额上限 '+d.maxCoins+' 币 · 已用 '+g.spent+' 币':'')+(g.used?' · '+esc(g.used):''))+'</div>'+btn('revoke:'+g.id,'撤销'),'record')}).join('')||nothing()
- const skillIntro=panel('Skill 接入与使用',para('下载完整 Skill，在宿主 Agent 中安装后，让 Agent 根据来源和你的意图研究资料、准备素材并写入线上项目或影院草稿。默认由 Agent 建稿，你审核发布；明确要求发布、有效发布授权及质量验收通过后，Agent 才能发布。')+
-  row('<a href="/galaxy-mall.zip" download class="linkout">下载新版 Skill 安装包 ↓</a>','wraprow')+
-  '<h3>连接银河Mall</h3><div class="connection-card"><div><b>服务地址</b><code>'+esc(location.origin)+'</code></div>'+btn('copy-service','复制地址')+'</div>'+hint('Skill 会先检查本宿主安全存储中的现有连接；缺失或已撤销时自动发起 HTTPS 短时授权请求并打开此站点。你核对账号、环境、权限和有效期后确认一次，凭证会通过安全交换写入系统凭据管理器。旧版手工配置仅作兼容备选。'))
- if(guestMode){
-  const permissions=tree.map(module=>'<li><b>'+esc(module.label)+'</b>：'+esc(module.actions.map(action=>action.label).join('、'))+'</li>').join('')
-  return title('Bot','银河助手',btn('rules','银河Mall玩法'))+'<div class="assistant-page">'+skillIntro+
-   panel('授权机制与权限说明',para('登录成员可按工作流选择 Agent 能执行的模块、操作和对象范围，并设置凭证有效期及可选金额上限。凭证可撤销；服务端逐次校验授权范围。游客可了解权限目录，但不能创建或管理凭证。')+
-   (permissions?'<ul class="assistant-permission-overview">'+permissions+'</ul>':hint('登录后可查看完整权限目录。')))+
-   panel('开始使用',para('登录后可在此配置权限、签发工作流凭证并管理已有凭证。游客浏览不会创建或保存授权。')+btn('guest-login','登录银河Mall','purple'))+'</div>'
- }
- return title('Bot','银河助手',btn('rules','银河Mall玩法'))+
- '<div class="assistant-page">'+skillIntro+
- panel('权限目录与安全连接',para('一键授权由新版 Skill 发起。浏览器只确认账号、环境、scope 和有效期；委托凭证通过客户端证明安全交换并保存到宿主系统凭据管理器，网页不会显示凭证。')+'<div class="permission-tree">'+permissionRows+'</div>'+hint('默认连接仅含内容创作建稿权限。按需自定义时在宿主连接命令中使用 --scope MODULE.ACTION；发布、额度和对象范围需显式选择。'))+
- panel('已签发凭证',grantList)+'</div>'
+ const install=panel('安装银河Mall Skill',para('将安装指令发给支持 Skill 的助手。助手按实际宿主能力安装，并在需要时打开授权页。')+
+  '<div class="grant-install"><div class="grant-actions">'+btn('copy-install','复制安装指令','grant-primary')+
+  '<a href="/galaxy-mall.zip" download class="linkout">下载 Skill ZIP</a></div><textarea id="install-instructions" aria-label="Skill 安装指令" readonly hidden></textarea><p id="install-result" role="status"></p></div>')
+ const cards=db.grants.map(grant=>{
+  const config=grant.grantData, count=new Set((config.scopes||[]).flatMap(scope=>scope.actions.map(action=>scope.module+':'+action))).size
+  return '<article class="grant-panel"><div class="grant-heading"><h3>'+esc(config.harness||'宿主未记录')+'</h3>'+badge(grantForm.status[grant.status],grant.status==='active'?2:1)+'</div>'+
+   '<dl class="grant-facts"><dt>授权居民</dt><dd>'+username(me.id)+'</dd><dt>授权范围</dt><dd>'+(count?count+' 项权限':'旧式委托')+'</dd><dt>有效截止</dt><dd>'+grantForm.date(grant.expires)+'</dd>'+
+   '<dt>已用 / 上限</dt><dd>'+esc(grant.spent??'未记录')+' / '+esc(config.maxCoins??'未记录')+' 银河币</dd></dl><div class="grant-actions">'+
+   btn('grant-detail:'+grant.id,'查看授权详情','link')+(grant.status==='active'?btn('grant-revoke:'+grant.id,'撤销','link'):'')+'</div></article>'
+ }).join('')
+ return title('Bot','银河助手')+'<div class="assistant-page">'+install+(guestMode?'':panel('我的授权',
+  para('使用助手发起新授权、续签或增权。')+(cards?'<div class="grant-card-grid">'+cards+'</div>':empty('暂无授权记录'))))+'</div>'
 }
 function draftBox(){
  const visible=draftKind==='全部'?draftRows:draftRows.filter(x=>x.type===draftKind)
@@ -819,7 +819,7 @@ function feedbackPage(){
  return title('Flag','用户反馈')+'<div class="feedback-layout">'+panel('提交反馈',para('告诉我们遇到的问题、体验建议或希望新增的功能。请勿附带密码、凭证或敏感个人信息。')+
   form('feedback',select('反馈类型','category',categories.map(x=>[x,x]),'问题反馈')+area('问题或建议','text','','请描述发生了什么、预期结果及复现步骤','required maxlength="3000"')+'<small class="field-count" data-counter="text">0 / 3000</small>'+hint('图片：最多 5 张；每张不超过 5 MB；支持 PNG、JPEG、WebP。')+'<label>图片附件<input type="file" id="feedback-images" accept="image/png,image/jpeg,image/webp" multiple></label><div id="feedback-file-preview" class="feedback-file-preview">'+feedbackFiles.map(f=>'<span>'+esc(f.name)+' · '+Math.ceil(f.size/1024)+' KB</span>').join('')+'</div>'+hint('自动记录当前页面；在项目或影院页面提交时也会记录对应对象。')+submit('提交反馈')))+
   panel(db.admin?'全部用户反馈':'我的反馈',row(['全部',...categories].map(v=>btn('feedback-filter:'+v,v,'pill '+(feedbackKind===v?'active':''))).join(''),'wraprow')+
-  (feedbackLoading?hint('正在加载反馈…'):rows.length?'<div class="feedback-list">'+rows.map(item=>'<article class="feedback-list-item"><div class="feedback-list-summary"><span class="feedback-list-kind">'+esc(item.category)+'</span>'+badge(item.status,item.status==='已完成'?3:2)+'<span class="feedback-list-meta">'+time(item.created)+' · '+esc(item.page||'未记录')+(item.objectType?' · '+esc(item.objectType)+' '+esc(item.objectId):'')+'</span>'+(db.admin?'<span class="feedback-list-user">'+esc(username(item.uid))+'</span>':'')+btn('feedback-view:'+item.id,'查看详情','link feedback-list-toggle')+'</div></article>').join('')+'</div>':empty(db.admin?'暂无用户反馈':'你还没有提交反馈')))+'</div>'
+  (feedbackLoading?hint('正在加载反馈…'):rows.length?'<div class="feedback-list">'+rows.map(item=>'<article class="feedback-list-item"><div class="feedback-list-summary"><span class="feedback-list-kind">'+esc(item.category)+'</span>'+badge(item.status,item.status==='已完成'?3:2)+'<span class="feedback-list-meta">'+time(item.created)+' · '+esc(item.page||'未记录')+' · '+feedbackSource(item)+(item.objectType?' · '+esc(item.objectType)+' '+esc(item.objectId):'')+'</span>'+(db.admin?'<span class="feedback-list-user">'+username(item.uid)+'</span>':'')+btn('feedback-view:'+item.id,'查看详情','link feedback-list-toggle')+'</div></article>').join('')+'</div>':empty(db.admin?'暂无用户反馈':'你还没有提交反馈')))+'</div>'
 }
 function pitchBox(){
  const all=db.projects.flatMap(p=>(p.pitches||[]).map((item,index)=>({...item,p,index}))).sort((a,b)=>(b.time||0)-(a.time||0))
@@ -827,8 +827,9 @@ function pitchBox(){
  return title('Megaphone','我的吆喝')+panel('推荐语记录',(db.admin?row(btn('pitch-scope:all','全部吆喝','pill '+(pitchScope==='all'?'active':''))+btn('pitch-scope:mine','我的吆喝','pill '+(pitchScope==='mine'?'active':'')),'wraprow'):'')+
   (visible.length?'<div class="feedback-list">'+visible.map(item=>'<details class="feedback-list-item"><summary class="feedback-list-summary"><span class="feedback-list-kind">'+esc(item.p.name)+'</span>'+(item.chosen?badge('已采纳',3):badge('待采纳',2))+'<span class="feedback-list-meta">'+esc(item.aud||'未填写受众')+' · '+time(item.time)+'</span>'+(db.admin?'<span class="feedback-list-user">'+esc(username(item.by))+'</span>':'')+'<span class="feedback-list-toggle">查看详情</span></summary><div class="feedback-list-detail">'+para(item.text)+btn('project:'+item.p.id+':2','查看项目','link')+'</div></details>').join('')+'</div>':empty(db.admin&&pitchScope==='all'?'暂无推荐语记录':'你还没有提交吆喝')))
 }
+const feedbackSource=item=>item.source==='web'?'网页提交':item.source==='agent'?'Agent 提交'+(item.harness?' · '+esc(item.harness):''):'来源未记录'
 function feedbackDetail(item){
- return row('<div class="grow"><b>'+esc(item.category)+'</b> '+badge(item.status,item.status==='已完成'?3:2)+hint(time(item.created)+' · '+esc(item.page||'未记录')+(item.objectType?' · '+esc(item.objectType)+' '+esc(item.objectId):''))+'</div>'+(db.admin?username(item.uid):''),'wraprow')+para(item.text)+
+ return row('<div class="grow"><b>'+esc(item.category)+'</b> '+badge(item.status,item.status==='已完成'?3:2)+hint(time(item.created)+' · '+esc(item.page||'未记录')+' · '+feedbackSource(item)+(item.objectType?' · '+esc(item.objectType)+' '+esc(item.objectId):''))+'</div>'+(db.admin?username(item.uid):''),'wraprow')+para(item.text)+
   (item.attachments?.length?'<div class="feedback-attachments">'+item.attachments.map(m=>'<a href="/media/'+esc(m.id)+'" target="_blank" rel="noopener"><img src="/media/'+esc(m.id)+'" alt="反馈图片：'+esc(m.title)+'"><small>'+esc(m.title)+'</small></a>').join('')+'</div>':'')+
   (item.publicNote?panel('处理说明',para(item.publicNote)):'')+
   (db.admin?form('feedbackAdmin:'+item.id,select('处理状态','status',[['待处理','待处理'],['处理中','处理中'],['已完成','已完成'],['暂不处理','暂不处理']],item.status)+area('用户可见处理说明','publicNote',item.publicNote||'','用户可以看到','maxlength="2000"')+area('管理员内部备注','internalNote',item.internalNote||'','仅管理员可见','maxlength="4000"')+submit('保存处理结果','secondary')):'')
@@ -898,7 +899,6 @@ function render(){
   '<footer class="wrap">'+row(btn('quests','新手任务','link')+btn('library','个人素材库','link')+btn('draftbox','银河草稿箱','link')+btn('pitchbox','我的吆喝','link')+btn('rules',icon('BookOpen',16)+'银河规则手册','link')+btn('feedback-open','产品反馈','link')+btn('future-outlook','展望','link')+sp+'银河Mall · 内测 '+(db.version||db.ruleVersion)+btn('profile',username(me.id),'link'),'wraprow')+'</footer>'
  if($('h1'))$('h1').tabIndex=-1
  for(const counter of $$('[data-counter]')){const input=$('[name="'+counter.dataset.counter+'"]');if(input)counter.textContent=input.value.length+' / '+input.maxLength}
- if(page==='agent')for(const key of ['projects','cinema']){const range=$('[name="'+key+'Range"]'),picker=$('.grant-object-picker[data-picker="'+key+'"]');if(picker)picker.style.display=range?.value==='selected'?'block':'none'}
  if(page==='projectDraft'&&projectDraft?.status!=='draft'){$$('.project-draft-page form input,.project-draft-page form textarea,.project-draft-page form select,.project-draft-page form button[type="submit"]').forEach(x=>x.disabled=true);$('.project-draft-page form')?.classList.add('projectDraft-readonly')}
  if(page==='publish')special()
  if(page.startsWith('cinema')&&!guestMode)cinemaUI.mount()
@@ -944,7 +944,7 @@ function publicMarketRoute(hash){if(!hash||hash==='#live/home'||/^#live\/home(?:
 function guestWorld(data){
  const visitor={id:-1,name:'游客',face:0,wear:[],xp:0,cash:0,coins:0,refunds:[],owns:[],tasks:{},hideQuest:true},publicPerson={id:0,name:'公开居民',face:0,wear:[],shop:null}
  const teamIds=data.projects.flatMap(p=>p.team||[]).map(t=>t.id).filter(id=>id!==0&&!data.shops.some(s=>s.id===id)),people=[visitor,publicPerson,...data.shops.map(s=>({id:s.id,name:'店铺店主',face:0,wear:[],xp:0,cash:0,coins:0,refunds:[],owns:[],tasks:{},shop:s})),...new Set(teamIds)].map(x=>typeof x==='number'?{id:x,name:'合作成员',face:0,wear:[],shop:null}:x)
-  me=visitor;db={people,projects:data.projects.map(p=>({...p,owner:p.shopId,visits:[],funds:0,hold:0,budget:0,votes:[],reviews:[],pitches:[],leads:[]})),orders:[],pending:[],invest:[],log:[],news:data.news||{newest:[],pitches:[],wealth:[],ambassadors:[],reputation:[],opportunities:[],ads:[]},cinema:data.cinema,cinemaConfig:{naturalSlots:2},promotions:data.promotions||{placements:[]},permissions:data.permissions||{tree:[]},grants:[],rules:data.rules,ruleVersion:data.ruleVersion,projectFilters:data.projectFilters,version:'0.6.1',issued:Date.now(),fund:0,admin:false,pid:-1}
+  me=visitor;db={people,service:data.service,projects:data.projects.map(p=>({...p,owner:p.shopId,visits:[],funds:0,hold:0,budget:0,votes:[],reviews:[],pitches:[],leads:[]})),orders:[],pending:[],invest:[],log:[],news:data.news||{newest:[],pitches:[],wealth:[],ambassadors:[],reputation:[],opportunities:[],ads:[]},cinema:data.cinema,cinemaConfig:{naturalSlots:2},promotions:data.promotions||{placements:[]},permissions:data.permissions||{tree:[]},grants:[],rules:data.rules,ruleVersion:data.ruleVersion,projectFilters:data.projectFilters,version:'0.6.2',issued:Date.now(),fund:0,admin:false,pid:-1}
 }
 function loginRequired(label='此操作'){
  saveLoginReturn(true)
@@ -1099,7 +1099,20 @@ async function act(str,source){
  }
  case 'open-rent-selector':return findLot()
  case 'feedback-open':feedbackFrom=location.hash||'#live/home';feedbackFiles=[];go('feedback');break
- case 'copy-service':await navigator.clipboard.writeText(location.origin);toast('服务地址已复制');break
+ case 'copy-install':{
+  const instructions=skillInstallPrompt(), field=$('#install-instructions'), result=$('#install-result')
+  try{
+   await navigator.clipboard.writeText(instructions)
+   result.textContent='已复制安装指令，粘贴到助手对话即可。'
+  }catch{
+   field.hidden=false
+   field.value=instructions
+   field.focus()
+   field.select()
+   result.textContent='请复制已选中的完整安装指令。'
+  }
+  break
+ }
  case 'draft-filter':draftKind=j==='project'?'project':j==='cinema'?'cinema':'全部';render();break
  case 'feedback-filter':feedbackKind=j||'全部';render();break
  case 'pitch-scope':pitchScope=j==='mine'?'mine':'all';render();break
@@ -1182,13 +1195,18 @@ async function act(str,source){
  case 'mediadeleteok':return transact({op:'mediaDelete',id:j},()=>{mediaItems=mediaItems.filter(x=>x.id!==j);showMediaEditor()})
  case 'bookslot':if(!db.promotions.placements.some(s=>s.id===x&&s.orderable!==false))return;slotId=x;adProject=mine()[0].id;return showAdBooking()
  case 'slotpreview':return go(db.promotions.placements.find(s=>s.id===x).route.split('/').at(-1))
- case 'grant-content':{const preset=new Set(db.permissions?.presets?.content||[]);$$('[name="grantScope"]').forEach(i=>i.checked=preset.has(i.value));syncGrantTree();break}
- case 'grant-all':$$('[name="grantScope"]').forEach(i=>i.checked=true);syncGrantTree();break
- case 'grant-clear':$$('[name="grantScope"]').forEach(i=>i.checked=false);syncGrantTree();break
- case 'grant-expand':{
-  const button=$('[data-act="grant-expand:'+j+'"]'),children=$('[data-module-children="'+j+'"]'),expanded=button?.getAttribute('aria-expanded')!=='true'
-  if(button&&children){button.setAttribute('aria-expanded',String(expanded));button.setAttribute('aria-label',(expanded?'折叠':'展开')+button.closest('.permission-tree-module').querySelector('.permission-module-check span').textContent);button.textContent=expanded?'⌄':'›';children.hidden=!expanded}break
+ case 'grant-detail':{
+  const detail=db.grants.find(grant=>grant.id===x)
+  if(!detail)return
+  modal('授权详情 · 仅查看','<dl class="grant-facts"><dt>居民</dt><dd>'+username(me.id)+'</dd><dt>助手</dt><dd>'+esc(detail.grantData.harness||'未记录')+
+   '</dd><dt>状态</dt><dd>'+grantForm.status[detail.status]+'</dd><dt>签发时间</dt><dd>'+grantForm.date(detail.grantData.createdAt)+'</dd><dt>到期时间</dt><dd>'+
+   grantForm.date(detail.expires)+'</dd></dl><div id="grant-detail-fields"></div>'+btn('close','关闭'),true)
+  grantForm.mount($('#grant-detail-fields'),{catalog:db.permissions,detail})
+  break
  }
+ case 'grant-revoke':
+  modal('撤销授权',para('撤销后，此凭证立即失效。')+row(btn('revoke:'+x,'确认撤销','purple')+btn('close','返回')))
+  break
  case 'library':{
   mediaItems=(await api('media')).items
   showPersonalMediaLibrary()
@@ -1259,7 +1277,7 @@ async function act(str,source){
   row(btn('cancelok:'+j,'确认退款','purple')+btn('close','返回')))
  }
  case 'cancelok':{const o=db.orders.find(o=>o.id===j);return transact({op:'cancel',id:j,p:o.p,rev:P(o.p).rev})}
- case 'revoke':await api('revoke',{id:x});await sync();update('已撤销');break
+ case 'revoke':await api('revoke',{id:x});box.close();await sync();update('已撤销');break
  }
 }
 function showAdBooking(){
@@ -1331,8 +1349,13 @@ async function submitForm(f,a){
  }
  case 'feedback':return onProject(op,a)
  case 'feedbackAdmin':{
-  const id=j,r=await api('feedback/'+id,{status:a.status,publicNote:a.publicNote||'',internalNote:a.internalNote||''})
-  feedbackRows=(await api('feedback')).items||[];box.close();render();toast('处理结果已保存');return r
+  const saved=await api('feedback/'+j,{status:a.status,publicNote:a.publicNote,internalNote:a.internalNote})
+  const item=feedbackRows.find(value=>value.id===saved.id)
+  if(item)Object.assign(item,saved)
+  render()
+  if(item&&box.open&&box.contains(f))modal('反馈详情',feedbackDetail(item),true)
+  toast('处理结果已保存')
+  return saved
  }
  case 'projectDraft':{
   let cover=a.projectCover||projectDraft.body?.showcase?.cover||null
@@ -1418,10 +1441,6 @@ async function safe(fn){
  locked=true
  try{await fn()}catch(e){fail(e.message)}finally{locked=false}
 }
-function syncGrantTree(onlyModule){
- for(const parent of $$('[data-module-check]')){const moduleId=parent.dataset.moduleCheck;if(onlyModule&&moduleId!==onlyModule)continue;const items=$$('[name="grantScope"]').filter(input=>input.dataset.moduleAction===moduleId),checked=items.filter(input=>input.checked).length;parent.checked=items.length>0&&checked===items.length;parent.indeterminate=checked>0&&checked<items.length;parent.setAttribute('aria-checked',parent.indeterminate?'mixed':String(parent.checked));const count=$('[data-module-count="'+moduleId+'"]');if(count)count.textContent=checked+' / '+items.length+' 项'}
- for(const parent of $$('[data-object-all]')){const key=parent.dataset.objectAll,items=$$('[name="'+(key==='projects'?'projectIds':'cinemaIds')+'"]'),checked=items.filter(input=>input.checked).length;parent.checked=items.length>0&&checked===items.length;parent.indeterminate=checked>0&&checked<items.length;parent.setAttribute('aria-checked',parent.indeterminate?'mixed':String(parent.checked));const count=$('[data-object-count="'+key+'"]');if(count)count.textContent=checked+' / '+items.length+' 项'}
-}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)safe(()=>act(b.dataset.act,b));else{const a=e.target.closest('[data-live-link]');if(a&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();const [,dest,id]=a.hash.split('/');go(dest,+id||0)}}})
 document.addEventListener('input',e=>{const counter=$('[data-counter="'+e.target.name+'"]');if(counter)counter.textContent=e.target.value.length+' / '+e.target.maxLength;const creatorCount=$('[data-creator-count]');if(creatorCount&&e.target.matches('[data-creator-bio]'))creatorCount.textContent=e.target.value.length+' / 120'})
 document.addEventListener('submit',e=>{e.preventDefault();safe(async()=>{failedForm=e.target;try{await submitForm(e.target,Object.fromEntries(new FormData(e.target,e.submitter)))}catch(error){fail(error.message)}finally{failedForm=null}})})
@@ -1429,27 +1448,11 @@ document.addEventListener('input',e=>{
  if(e.target.id==='search'){query=e.target.value;$('#results').innerHTML=result()}
  if(e.target.name==='copy'&&e.target.closest('form[data-form="ad"]'))$('#creative-preview').innerHTML=round.creative({kind:'copy',text:e.target.value},P(adProject),true)
  if(e.target.name==='rules')for(const el of $$('.ruleitem'))el.hidden=!el.textContent.includes(e.target.value.trim())
- if(e.target.name==='projectSearch'||e.target.name==='cinemaSearch'){
-  const query=e.target.value.toLocaleLowerCase(),list=e.target.closest('.grant-object-picker')?.querySelectorAll('.grant-object')||[]
-  for(const item of list)item.hidden=!item.textContent.toLocaleLowerCase().includes(query)
- }
+
 })
 document.addEventListener('change',async e=>{
  if(e.target.matches('[data-creator-public]'))e.target.closest('.rc-toggle').setAttribute('aria-checked',e.target.checked)
  const t=e.target
- if(page==='agent'&&(t.matches('[name="grantScope"]')||t.matches('[data-module-check]'))){
-  const moduleId=t.dataset.moduleAction||t.dataset.moduleCheck,items=$$('[name="grantScope"]').filter(input=>input.dataset.moduleAction===moduleId)
-  if(t.matches('[data-module-check]'))items.forEach(input=>input.checked=t.checked)
-  const checked=items.filter(input=>input.checked).length,parent=$('[data-module-check="'+moduleId+'"]')
-  if(parent){parent.checked=checked===items.length;parent.indeterminate=checked>0&&checked<items.length;parent.setAttribute('aria-checked',parent.indeterminate?'mixed':String(parent.checked))}
-  const count=$('[data-module-count="'+moduleId+'"]');if(count)count.textContent=checked+' / '+items.length+' 项'
- }
- if(page==='agent'&&t.matches('[data-object-all]')){const key=t.dataset.objectAll,items=$$('[name="'+(key==='projects'?'projectIds':'cinemaIds')+'"]');items.forEach(input=>input.checked=t.checked);syncGrantTree();return}
- if(page==='agent'&&(t.matches('[name="projectIds"]')||t.matches('[name="cinemaIds"]'))){syncGrantTree();return}
- if((t.name==='projectsRange'||t.name==='cinemaRange')&&page==='agent'){
-  const key=t.name.startsWith('projects')?'projects':'cinema',picker=$('.grant-object-picker[data-picker="'+key+'"]')
-  if(picker)picker.style.display=t.value==='selected'?'block':'none'
- }
  if(t.id==='feedback-images'){
   const files=Array.from(t.files||[])
   if(files.length>5||files.some(f=>f.size>db.promotions.mediaLimits.image||!['image/png','image/jpeg','image/webp'].includes(f.type))){t.value='';feedbackFiles=[];fail('最多 5 张 PNG、JPEG 或 WebP 图片，每张不超过 5 MB');return}

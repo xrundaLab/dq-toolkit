@@ -1,3 +1,4 @@
+import {existingGrant} from './fixtures-grant.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn,execFile} from 'node:child_process'
@@ -139,9 +140,8 @@ test('16 间铺、289 条路径和主要页面可生成',()=>{
  const projectHtml=projectDraftPage();assert(projectHtml.includes('<small>官网</small> 产品官网'));assert(!projectHtml.includes('&lt;small&gt;'));assert(projectHtml.includes('project-link-up:1'));assert(projectHtml.includes('project-link-down:0'))
  const feedbackHtml=feedbackPage();assert(feedbackHtml.includes('问题反馈'));assert(feedbackHtml.includes('image/png,image/jpeg,image/webp'))
  const permissionPage=agent()
- assert(permissionPage.includes('media:upload'));assert(!permissionPage.includes('projects:upload'))
- assert(permissionPage.includes('value="feedback:submit'));assert(!permissionPage.includes('value="projects:upload'))
- assert(permissionPage.includes('value="projects:publish"'))
+ assert(permissionPage.includes('复制安装指令'));assert(permissionPage.includes('下载 Skill ZIP'))
+ assert(permissionPage.includes('我的授权'));assert(!permissionPage.includes('grantScope'))
  assert.equal(livePath('#live/project-draft/123e4567-e89b-42d3-a456-426614174000')[0],'projectDraft')
  for(tab=0;tab<5;tab++){news();if(tab<4)proj(P(1));if(tab<3)bank()}
  loginPage(false,true);loginPage(true)
@@ -186,13 +186,15 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
  const race=await Promise.allSettled([A,B].map(c=>c('action',{...lot,key:key()})))
  assert.equal(race.filter(r=>r.status==='fulfilled').length,1)
  const [owner,buyer]=race[0].status==='fulfilled'?[A,B]:[B,A]
+ const ownerGrant=input=>fixtureGrant(owner,input),buyerGrant=input=>fixtureGrant(buyer,input)
+ const fixtureGrant=async(cl,input)=>{const state=await cl('state');return existingGrant(folder,state.pid,input,state.projects.find(p=>p.id===input.p)?.s)}
  await owner('action',{...base,key:key(),s:0,url:'https://example.org/'})
  const pr={p:1,rev:1}
  await buyer('action',{...lot,pos:3,name:'另一家',key:key()})
  await buyer('action',{...base,...pr,key:key(),version:'2'},403)
  await buyer('action',{...pr,key:key(),op:'support',stage:0,v:5},400)
  await buyer('action',{...pr,key:key(),op:'visit'})
- const fb=(await buyer('grant',{...pr,op:'feedback'})).token
+ const fb=(await buyerGrant({...pr,op:'feedback'})).token
  await client(fb)('action',{...pr,key:key(),op:'feedback',text:'按钮不清晰',machine:true})
  assert.deepEqual((await buyer('state')).projects[0].terms.options,[])
  const cli=async(token,...args)=>{
@@ -200,14 +202,14 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
   return JSON.parse(out.stdout)
  }
  await exec('python3',['-m','zipfile','-e','web/galaxy-mall.zip',folder])
- const projectWorkflow=await owner('grant',{harness:'Codex',expiresInMs:3600000,scopes:[
+ const projectWorkflow=await ownerGrant({harness:'Codex',expiresInMs:3600000,scopes:[
   {module:'projects',actions:['read','create','edit'],range:'own'},
   {module:'media',actions:['read','upload'],range:'own'}
  ]})
  const preflight=await cli(projectWorkflow.token,'connection-check','--need','projects.create','--need','media.upload')
  assert.equal(preflight.connected,true);assert.equal(preflight.harness,'Codex');assert.deepEqual(preflight.missing,[])
  assert(!JSON.stringify(preflight).includes(projectWorkflow.token))
- const another=await owner('grant',{harness:'WorkBuddy',scopes:[{module:'projects',actions:['read'],range:'own'}]})
+ const another=await ownerGrant({harness:'WorkBuddy',scopes:[{module:'projects',actions:['read'],range:'own'}]})
  const otherId=(await owner('state')).grants.find(g=>g.grantData.harness==='WorkBuddy').id
  await owner('revoke',{id:otherId})
  await client(another.token)('state',undefined,401)
@@ -232,12 +234,12 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
  const updatedDraft=await cli(projectWorkflow.token,'project-draft-save',projectFile,'--id',onlineDraft.id,'--rev','1','--key',key(),'--commit')
  assert.equal(updatedDraft.rev,2)
  await client(projectWorkflow.token)('action',{op:'projectDraftPublish',id:onlineDraft.id,rev:updatedDraft.rev,key:key()},403)
- const publishWorkflow=await owner('grant',{scopes:[{module:'projects',actions:['read','publish'],range:'own'}]})
+ const publishWorkflow=await ownerGrant({scopes:[{module:'projects',actions:['read','publish'],range:'own'}]})
  const publishedDraft=await cli(publishWorkflow.token,'project-draft-publish',onlineDraft.id,'--rev','2','--key',key(),'--commit')
  assert.equal(publishedDraft.status,'published');assert.equal(publishedDraft.version,'1.0')
- const fb2=(await buyer('grant',{...pr,op:'feedback'})).token
+ const fb2=(await buyerGrant({...pr,op:'feedback'})).token
  assert((await cli(fb2,'feedback','1','导出成功，建议增加撤销','--key',key(),'--commit')).agent)
- const token=(await buyer('grant',{...pr,op:'support',v:5})).token
+ const token=(await buyerGrant({...pr,op:'support',v:5})).token
  const D=client(token)
  await D('action',{...pr,key:key(),op:'support',stage:0,v:10},403)
  const args=['support','1','5','--key',key(),'--commit']
@@ -262,14 +264,14 @@ test('多人 HTTP、抢铺、权限、幂等、Skill、停用与重启',async t=
  assert.equal(updated.name,'新昵称')
  assert.equal(updated.avatar,2)
  assert.equal(updated.shop.mark,3)
- await B('grant',{op:'ledger'},403)
- const ledger=(await A('grant',{op:'ledger'})).token
+ await B('grant',{op:'ledger'},404)
+ const ledger=(await fixtureGrant(A,{op:'ledger'})).token
  const ops=client(ledger)
  assert((await cli(ledger,'ledger')).entries.some(x=>x.title==='支持项目'))
  await ops('state',undefined,403)
  await ops('action',{op:'profile',key:key(),name:'不应写入',avatar:1},403)
  assert((await buyer('state')).log.every(x=>[x.from,x.to].some(a=>['人','店','待结'].some(k=>a===k+':'+b.pid))))
- const grant=(await owner('grant',{op:'publish'})).token
+ const grant=(await ownerGrant({op:'publish'})).token
  const file=join(folder,'test.json')
  const doc=await cli(grant,'draft','.')
  const demo='https://kikisunny-galaxy.labs.xrunda.com/#live/home/0/0'

@@ -37,7 +37,7 @@ test('old SQLite schema adds device authorization without changing existing acco
    try{response=await fetch(`http://127.0.0.1:${port}/health`,{signal:AbortSignal.timeout(500)});break}catch{await new Promise(resolve=>setTimeout(resolve,50))}
   }
   assert.equal(response?.status,200)
-  assert.equal(response.headers.get('x-galaxy-version'),'0.6.1')
+  assert.equal(response.headers.get('x-galaxy-version'),'0.6.2')
   assert.deepEqual(await response.json(),{ok:true,ready:true})
   if(child.exitCode===null&&child.signalCode===null){const stopped=once(child,'exit');child.kill('SIGTERM');await stopped}
   const migrated=new DatabaseSync(join(folder,'mall.sqlite'),{readOnly:true})

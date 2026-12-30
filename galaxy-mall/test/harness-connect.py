@@ -20,6 +20,13 @@ class ConnectionTest(unittest.TestCase):
         self.assertNotIn("ids", result["scopes"])
         self.assertEqual(result["expires"], 123)
 
+    def test_requested_object_does_not_match(self):
+        state = {"grant": {"version": 1, "scopes": [
+            {"module": "projects", "actions": ["edit"], "range": "selected", "ids": [7]}
+        ]}}
+        self.assertEqual(status(state, ["projects.edit"], {"projects": "8"})["missing"], ["projects.edit"])
+        self.assertEqual(status(state, ["projects.edit"], {"projects": "7"})["missing"], [])
+
     def test_legacy_and_missing_grant(self):
         result = status({"grant": {"op": "read", "exact": {"value": "SECRET_MARKER"}}}, ["projects.read"])
         self.assertTrue(result["legacy"])

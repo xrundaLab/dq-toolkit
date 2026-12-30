@@ -6,7 +6,7 @@ import {promisify} from 'node:util'
 import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import {mediaDirectory,mediaLimits,mediaType,htmlType,videoDuration,streamMedia} from './media.js'
 import {cinemaStore,cinemaNaturalSlots} from './cinema.js'
-import {showcaseLimits,showcaseUses,projectShowcase,validateShowcase} from './showcase.js'
+import {showcaseLimits,showcaseUses,projectShowcase} from './showcase.js'
 import {placements,placement,orderState} from './placements.js'
 import {game,start,newUser,week,day,check,str,migrateCreator,publicCreator} from './game.js'
 import {normalizeGrant,allows,grantAction,permissionCatalog} from './permissions.js'
@@ -37,6 +37,7 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,uid INTEGER NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,bytes INTEGER NOT NULL,title TEXT NOT NULL,created INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS feedback_item(id TEXT PRIMARY KEY,uid INTEGER NOT NULL,category TEXT NOT NULL,text TEXT NOT NULL,page TEXT NOT NULL,objectType TEXT,objectId TEXT,status TEXT NOT NULL,publicNote TEXT NOT NULL DEFAULT '',internalNote TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL,updated INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS feedback_media(feedbackId TEXT NOT NULL,mediaId TEXT NOT NULL UNIQUE,PRIMARY KEY(feedbackId,mediaId));
+ CREATE INDEX IF NOT EXISTS feedbackAuditOwner ON auth_audit(uid,json_extract(detail,'$.feedback')) WHERE action='feedbackSubmit';
  CREATE INDEX IF NOT EXISTS feedbackOwner ON feedback_item(uid,created DESC);
  CREATE INDEX IF NOT EXISTS mediaOwner ON media(uid);
  CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY,ref TEXT,src TEXT,dest TEXT,details TEXT);
@@ -45,6 +46,15 @@ db.exec(`
 `)
 const run=(sql,...a)=>db.prepare(sql).run(...a),one=(sql,...a)=>db.prepare(sql).get(...a),all=(sql,...a)=>db.prepare(sql).all(...a)
 if(!all('pragma table_info(media)').some(c=>c.name==='duration'))db.exec('alter table media add column duration REAL')
+for(const [table,column,type] of [
+ ['token','revokedAt','INTEGER'],['token','pending','INTEGER NOT NULL DEFAULT 0'],
+ ['device_auth','issuedHash','TEXT'],['device_auth','config','TEXT'],['device_auth','previous','TEXT'],['device_auth','expectedUid','INTEGER']
+]){
+ if(!all('pragma table_info('+table+')').some(c=>c.name===column))db.exec('alter table '+table+' add column '+column+' '+type)
+}
+const feedbackColumns=all('pragma table_info(feedback_item)')
+if(!feedbackColumns.some(c=>c.name==='source'))db.exec('alter table feedback_item add column source TEXT')
+if(!feedbackColumns.some(c=>c.name==='harness'))db.exec('alter table feedback_item add column harness TEXT')
 if(!all('pragma table_info(media)').some(c=>c.name==='purpose'))db.exec("alter table media add column purpose TEXT NOT NULL DEFAULT 'general'")
 if(!all('pragma table_info(project_draft)').some(c=>c.name==='source'))db.exec("alter table project_draft add column source TEXT NOT NULL DEFAULT '本人'")
 const encode=JSON.stringify,random=()=>randomBytes(32).toString('hex'),digest=s=>createHash('sha256').update(s).digest('hex')
@@ -84,7 +94,7 @@ function publicMarket(d){
  const publicReputation=projects.map(p=>({id:p.id,score:new Set((d.projects.find(x=>x.id===p.id)?.reviews||[]).filter(r=>!r.machine).map(r=>r.by)).size})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score)
  const publicOrders=d.orders.filter(o=>[1,2,3].includes(o.type)&&orderState(o,Date.now())==='active').map(o=>({id:o.id,p:o.p,type:o.type,start:o.start,end:o.end,creative:o.creative,target:o.target,copy:o.copy}))
  const news={newest:projects.slice(-6).reverse().map(p=>p.id),pitches:publicPitches,wealth:[],ambassadors:[],reputation:publicReputation,opportunities:[],ads:publicOrders.filter(o=>o.type===3)}
- return {type:'market',shops,projects,cinema:publishedCinema,orders:publicOrders,news,rules,ruleVersion,projectFilters,permissions:{tree:permissionCatalog.tree},promotions:{placements}}
+ return {type:'market',service:origin,shops,projects,cinema:publishedCinema,orders:publicOrders,news,rules,ruleVersion,projectFilters,permissions:{tree:permissionCatalog.tree},promotions:{placements}}
 }
 function publicMediaAllowed(d,id){
  const item=one('select * from media where id=?',id);if(!item)return false
@@ -103,9 +113,16 @@ function validNewPassword(pw,email){
  check(value.length>=10&&value.toLowerCase()!==email&&value===pw,'新密码至少 10 位，不可等于邮箱或首尾含空格')
  return value
 }
+function revokeGrant(row,reason){
+ const now=Date.now()
+ if(run('update token set revokedAt=? where hash=? and revokedAt is null',now,row.hash).changes)
+  run("insert into auth_audit(uid,grantId,action,detail,at) values(?,?,'revoke',?,?)",row.uid,row.id,encode({reason}),now)
+}
 function revokeAccountTokens(uid){
- run('delete from grant_spend where hash in (select hash from token where uid=?)',uid)
- run('delete from token where uid=?',uid)
+ for(const row of all('select rowid as id,hash,uid from token where uid=? and grantData is not null and revokedAt is null',uid))
+  revokeGrant(row,'account-change')
+ run('delete from token where uid=? and grantData is null',uid)
+ run("update device_auth set status='cancelled' where uid=? and status in ('approved','exchanged')",uid)
 }
 run('insert or ignore into world values(1,?)',encode(start()))
 function tx(fn){
@@ -143,10 +160,10 @@ if(!one('select id from account limit 1')){
 }
 if(!one('select id from account where email=?',admin))throw Error('请核对 ADMIN_EMAIL 与已有数据库')
 console.log('Accounts on persistent volume:',one('select count(*) as n from account').n)
-const lookup=hash=>one('select t.*,a.email,a.secret,a.enabled from token t join account a on t.uid=a.id where hash=? and expires>? and enabled=1',hash,Date.now())
+const lookup=hash=>one('select t.*,a.email,a.secret,a.enabled from token t join account a on t.uid=a.id where hash=? and expires>? and enabled=1 and revokedAt is null and pending=0',hash,Date.now())
 function issue(uid,grant=null){
  const key=random()
- run('insert into token values(?,?,?,?,NULL)',digest(key),uid,Date.now()+(grant?1800000:7*day),grant?encode(grant):null)
+ run('insert into token(hash,uid,expires,grantData) values(?,?,?,?)',digest(key),uid,Date.now()+(grant?1800000:7*day),grant?encode(grant):null)
  return key
 }
 const secure=origin.startsWith('https:'),name=secure?'__Host-gm':'gm'
@@ -154,7 +171,7 @@ function cookie(res,s){res.setHeader('Set-Cookie',name+'='+s+'; HttpOnly; SameSi
 function send(res,data,code=200,type='application/json'){
  res.writeHead(code,{'Content-Type':type});res.end(type==='application/json'?encode(data):data)
 }
-const assets={'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/device-authorize.js':['device-authorize.js','text/javascript; charset=utf-8'],'/art.js':['art.js','text/javascript'],'/ui.css':['ui.css','text/css'],'/galaxy-mall.zip':['galaxy-mall.zip','application/zip']}
+const assets={'/grant-form.js':['grant-form.js','text/javascript; charset=utf-8'],'/grant-form.css':['grant-form.css','text/css; charset=utf-8'],'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/device-authorize.js':['device-authorize.js','text/javascript; charset=utf-8'],'/art.js':['art.js','text/javascript'],'/ui.css':['ui.css','text/css'],'/galaxy-mall.zip':['galaxy-mall.zip','application/zip']}
 for(const [kind,count] of [['avatars',6],['shops',4]]){
  for(let i=0;i<count;i++){
   const file='assets/'+kind+'/'+i+'.png'
@@ -175,55 +192,14 @@ tx(d=>{migrateCreator(d)})
 function tick(){
  const now=Date.now(),ref='W-'+random().slice(0,14)
  tx(d=>game(d,0,now,logger(ref)).settle())
- run('delete from grant_spend where hash in (select hash from token where expires<=?)',now)
- run('delete from token where expires<=?',now)
+ run("update token set revokedAt=? where pending=1 and revokedAt is null and hash in (select issuedHash from device_auth where status='exchanged' and expires<=?)",now,now)
+ run('delete from token where grantData is null and expires<=?',now)
  for(const [k,l] of limits)if(l.end<now)limits.delete(k)
 }
 function logger(ref){return entry=>run('insert into ledger(ref,src,dest,details) values(?,?,?,?)',ref,entry.from,entry.to,encode(entry))}
 function records(uid){
  const a='人:'+uid,b='店:'+uid,c='待结:'+uid
  return all('select * from ledger where src in (?,?,?) or dest in (?,?,?) order by id desc',a,b,c,a,b,c).map(x=>({...JSON.parse(x.details),order:x.ref,id:x.id}))
-}
-function scope(d,uid,g,isAdmin,x){
- if(g.exact){
-  const a=g.exact,p=d.projects.find(p=>p.id===a.p)
-  const find=id=>ownMedia(uid,id)
-  check(a.op===g.op,'授权操作不一致')
-  if(a.op==='upload'){
-    check(/^[a-f0-9]{64}$/.test(a.sha)&&Object.hasOwn(mediaLimits,a.kind)&&['image','video','html'].includes(a.kind)&&
-    Number.isSafeInteger(a.bytes)&&a.bytes>0&&a.bytes<=mediaLimits[a.kind],'无效文件声明')
-   str(a.title,60)
-  }else if(['cinemaSave','cinemaWithdraw','cinemaLike','cinemaView','cinemaPromote','cinemaCancel'].includes(a.op)){
-   if(a.id&&['cinemaSave','cinemaWithdraw'].includes(a.op)){
-    const c=cinema.get(a.id);check(c?.owner===uid&&c.status!=='blocked','仅可管理本人内容',403)
-   }
-   if(a.op==='cinemaPromote')cinema.quote(a,uid,d,Date.now(),true)
-  }else if(a.op==='mediaDelete'){
-   check(find(a.id)&&!mediaUses(d,a.id),'素材仍被引用或不可用',409)
-  }else if(a.op==='cancel'){
-   check(p?.owner===uid&&p.rev===a.rev&&d.orders.some(o=>o.p===p.id&&o.id===a.id&&o.start>Date.now()),'仅可撤销本人待排期订单',403)
-  }else if(a.op==='ad'){
-   const quote=x.adQuote(a,true)
-   check(quote.available>=quote.n,'余额不足')
-  }else if(a.op==='showcase'||a.op==='publish'){
-   if(a.op==='showcase'||a.p!=null)
-    check(p?.owner===uid&&p.rev===a.rev&&(p.editRev??0)===a.editRev,'请刷新自己的项目',409)
-   else check(d.people.find(u=>u.id===uid)?.shop,'请先开店')
-   if(a.showcase!==undefined)validateShowcase(a.showcase,find)
-   check(a.op!=='publish'||!a.save,'保存多媒体资料请选择宣传资料委托')
-  }else check(false,'无效委托')
-  return {op:a.op,p:a.p??null,rev:a.rev,binding:binding(a),...(a.op==='ad'?{v:a.quote.n/100,type:a.type}:{}),exact:stable(a)}
- }
-
- if(g.op==='ledger'){check(isAdmin,'仅管理员可授权运营流水',403);return {op:'ledger'}}
- check(['read','publish','support','feedback'].includes(g.op),'无效委托')
- const p=d.projects.find(p=>p.id===g.p)
- if(g.op==='read')return {op:'read'}
- if(g.op==='publish'&&!g.p)return {op:g.op,p:null}
- check(p&&p.rev===g.rev,'请刷新目标项目')
- if(g.op==='publish')check(p.owner===uid,'只可更新主创项目')
- if(g.op==='support')check(game(d,uid,Date.now()).terms(p).options.includes(g.v),'金额不符合项目规则')
- return {op:g.op,p:p.id,rev:p.rev,stage:p.s,v:g.op==='support'?g.v:null}
 }
 let uploads=0
 async function upload(req,res,uid,g,hash){
@@ -277,10 +253,41 @@ async function upload(req,res,uid,g,hash){
   if(file&&!committed){try{unlinkSync(file)}catch(e){if(e.code!=='ENOENT')console.error(e)}}
  }
 }
+function grantHistory(uid,now){
+ const current=all('select rowid as id,grantData,expires,used,revokedAt,coalesce((select coins from grant_spend where hash=token.hash),0) as spent from token where uid=? and grantData is not null and pending=0 order by rowid desc',uid)
+  .map(row=>{
+   const grantData=JSON.parse(row.grantData)
+   return {...row,spent:grantData.version===1?row.spent:null,status:row.revokedAt?'revoked':row.expires<=now?'expired':'active',grantData}
+  })
+ const old=all(`select issue.id,issue.detail,issue.at,
+  (select min(at) from auth_audit where uid=issue.uid and grantId=issue.grantId and action='revoke' and at>=issue.at) as revokedAt
+  from auth_audit issue where issue.uid=? and issue.action='issue'
+  and not exists(select 1 from token where rowid=issue.grantId)
+  and (select count(*) from auth_audit where uid=issue.uid and grantId=issue.grantId and action='issue')=1
+  order by issue.at desc`,uid).flatMap(row=>{
+   const detail=JSON.parse(row.detail)
+   const expires=detail.channel==='device-auth'&&Number.isSafeInteger(detail.expires)?detail.expires:null
+   if(!row.revokedAt&&!(expires&&expires<=now))return []
+   return [{id:-row.id,status:row.revokedAt?'revoked':'expired',expires,spent:null,
+    grantData:{scopes:detail.scopes,harness:detail.harness,createdAt:row.at}}]
+  })
+ return [...current,...old]
+}
+function resident(uid,d=JSON.parse(one('select json from world').json)){
+ return {id:uid,name:d.people.find(person=>person.id===uid)?.name||'居民'}
+}
+function grantObjects(uid,d){
+ return {
+  projects:d.projects.filter(p=>p.owner===uid).map(p=>({id:p.id,name:p.name})).concat(
+   all('select id,body from project_draft where owner=? and status=?',uid,'draft').map(p=>({id:p.id,name:JSON.parse(p.body).name+'（草稿）'}))),
+  cinema:cinema.view(uid,false).filter(c=>c.owner===uid).map(c=>({id:c.id,name:c.title}))
+ }
+}
 function deviceAuthorizePage(res,url,send){
  const code=new URL(url,'https://localhost').searchParams.get('code')||''
  if(!/^[A-Z2-9]{8}$/.test(code))return send(res,'授权链接无效，请回到宿主重新发起。',400,'text/plain; charset=utf-8')
- const html=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>银河助手安全连接</title><style>body{margin:0;background:#10172b;color:#f2f5ff;font:16px system-ui;display:grid;place-items:center;min-height:100vh}.card{width:min(560px,calc(100% - 36px));background:#1b2642;border:1px solid #52668f;border-radius:16px;padding:24px;box-sizing:border-box}h1{font-size:24px}button{background:#a5e75a;border:0;border-radius:9px;padding:12px 18px;font-weight:700;cursor:pointer;margin:8px 8px 0 0}button.deny{background:#344360;color:white}input{display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0;background:#10172b;color:white;border:1px solid #66799e;border-radius:8px}.muted{color:#bac6df}#error{color:#ffb4aa;white-space:pre-wrap}</style><main class="card"><h1>银河助手安全连接</h1><p class="muted">这是短时授权请求。核对账号、环境与权限后再继续。</p><section id="login" hidden><label>邮箱<input id="email" autocomplete="username"></label><label>密码<input id="password" type="password" autocomplete="current-password"></label><button id="signin">登录并返回授权</button></section><section id="approval" hidden><p>当前账号：<b id="account"></b></p><p>执行环境：<b id="service"></b></p><p>宿主：<b id="harness"></b></p><p>权限：<b id="scopes"></b></p><p>请求有效至：<b id="expires"></b></p><button id="approve">确认授权</button><button class="deny" id="deny">拒绝</button></section><p id="message"></p><p id="error"></p></main><script src="/device-authorize.js" defer></script></html>`
+ const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>银河助手安全连接</title><link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/grant-form.css"></head><body class="device-authorize"><main class="device-layout"><h1>连接银河助手</h1><form id="login" class="grant-panel" hidden><h2>登录银河Mall</h2><label>邮箱<input id="email" type="email" autocomplete="username" required></label><label>密码<input id="password" type="password" autocomplete="current-password" required></label><button class="grant-primary">登录并返回授权</button> <a href="/">前往银河Mall</a></form><section id="approval" hidden><div class="grant-columns"><div><section class="grant-panel"><h2>授权居民</h2><dl class="grant-facts"><dt>当前账号</dt><dd id="account"></dd><dt>执行环境</dt><dd id="service"></dd><dt>助手</dt><dd id="harness"></dd><dt>请求截止</dt><dd id="expires"></dd></dl><button type="button" id="switch-account">切换账号</button><p id="requested"></p></section><div id="grant-fields"></div></div><aside class="grant-panel grant-summary"><h2>本次授权</h2><p id="summary" aria-live="polite"></p><p id="risk" class="grant-warning" hidden>已选择谨慎权限。请核对发布、下架或支出等操作的授权范围。</p><p>确认后，助手会自动交换、保存并验证凭证。</p><div class="grant-actions"><button id="approve" class="grant-primary">确认授权</button><button id="deny">取消</button></div><p id="approval-error" class="grant-error" role="alert"></p></aside></div></section><p id="message" class="grant-panel" role="status" hidden></p><p id="error" class="grant-error" role="alert"></p></main><script src="/grant-form.js" defer></script><script src="/device-authorize.js" defer></script></body></html>`
+
  return send(res,html,200,'text/html; charset=utf-8')
 }
 async function handler(req,res){
@@ -302,7 +309,7 @@ async function handler(req,res){
  const raw=path==='/api/media/upload'&&!get
  if(!get){
   check(req.method==='POST'&&req.headers['content-type']?.split(';')[0]===(raw?'application/octet-stream':'application/json'),'请求格式错误',415)
-  if(!bearer){const deviceClient=['/api/device/request','/api/device/poll','/api/device/cancel'].includes(path);check(req.headers.origin===origin||local&&req.headers.origin==='http://localhost:'+port||deviceClient&&!req.headers.origin,'请求来源不一致，请核对 APP_ORIGIN',403)}
+  if(!bearer){const deviceClient=['/api/device/request','/api/device/poll','/api/device/cancel','/api/device/activate'].includes(path);check(req.headers.origin===origin||local&&req.headers.origin==='http://localhost:'+port||deviceClient&&!req.headers.origin,'请求来源不一致，请核对 APP_ORIGIN',403)}
  }
  let a={}
  if(!get&&!raw){
@@ -318,13 +325,16 @@ async function handler(req,res){
   check(origin.startsWith('https://'),'设备授权只允许 HTTPS')
   check(['DSH','Codex','WorkBuddy','Other'].includes(a.harness),'无效宿主')
   const requested=a.scopes||permissionCatalog.presets.content.map(item=>{const [module,action]=item.split(':');return {module,actions:[action],range:'own'}})
-  const credentialTtl=Number(a.credential_ttl_ms??86400000),normalized=normalizeGrant({scopes:requested,harness:a.harness,maxCoins:a.max_coins??null},0)
+  const credentialTtl=Number(a.credential_ttl_ms??7*day),normalized=normalizeGrant({scopes:requested,harness:a.harness,maxCoins:a.max_coins??null},0)
   check(Number.isSafeInteger(credentialTtl)&&credentialTtl>=60000&&credentialTtl<=30*day,'凭证有效期须为 1 分钟至 30 天')
   const scopes=normalized.scopes
+  const prior=bearer?one('select uid,hash from token where hash=? and grantData is not null and pending=0',digest(req.headers.authorization.slice(7))):null
+  check(a.account_id==null||Number.isSafeInteger(a.account_id)&&a.account_id>0,'无效账号')
+  check(!prior||a.account_id==null||a.account_id===prior.uid,'原授权与指定账号不一致',403)
   check(scopes.length>0,'请选择至少一项权限')
   const device=random(),proof=random(),alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',userCode=Array.from(randomBytes(8),x=>alphabet[x&31]).join('')
   const expires=Date.now()+5*60*1000
-  run("insert into device_auth(id,proof,userCode,harness,service,scopes,maxCoins,credentialTtl,expires,status,created) values(?,?,?,?,?,?,?,?,?,'pending',?)",digest(device),digest(proof),userCode,a.harness,origin,encode(scopes),normalized.maxCoins,credentialTtl,expires,Date.now())
+  run("insert into device_auth(id,proof,userCode,harness,service,scopes,maxCoins,credentialTtl,expires,status,created,previous,expectedUid,config) values(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?)",digest(device),digest(proof),userCode,a.harness,origin,encode(scopes),normalized.maxCoins,credentialTtl,expires,Date.now(),prior?.hash??null,prior?.uid??a.account_id??null,encode({staged:a.activate===true}))
   return send(res,{device_code:device,client_proof:proof,user_code:userCode,verification_uri:origin+'/authorize?code='+userCode,expires_in:300,interval:2})
  }
  if(path==='/api/device/poll'&&!get){
@@ -337,29 +347,56 @@ async function handler(req,res){
   if(row.status==='pending')return send(res,{status:'authorization_pending'},202)
   if(row.status==='denied'||row.status==='cancelled'||row.status==='expired')return send(res,{error:row.status},410)
   check(row.status==='approved','授权状态无效',410)
-  const grant=normalizeGrant({scopes:JSON.parse(row.scopes),harness:row.harness,maxCoins:row.maxCoins},row.uid),expires=Date.now()+row.credentialTtl
+  const config=row.config&&JSON.parse(row.config)
+  const grant={...normalizeGrant({scopes:JSON.parse(row.scopes),harness:row.harness,maxCoins:row.maxCoins},row.uid),...config},expires=Date.now()+row.credentialTtl
+  const staged=config?.staged===true
+  delete grant.staged
   let token,grantId
   db.exec('BEGIN IMMEDIATE')
   try{
    check(one('select status from device_auth where id=?',row.id)?.status==='approved','授权已被使用',410)
-   token=issue(row.uid,grant);run('update token set expires=? where hash=?',expires,digest(token))
+   check(one('select 1 from account where id=? and enabled=1 and secret is not null',row.uid),'授权账号不可用',403)
+   token=issue(row.uid,grant);run('update token set expires=?,pending=? where hash=?',expires,Number(staged),digest(token))
    grantId=one('select rowid from token where hash=?',digest(token)).rowid
    run("insert into auth_audit(uid,grantId,action,detail,at) values(?,?,'issue',?,?)",row.uid,grantId,encode({scopes:grant.scopes,expires,harness:row.harness,channel:'device-auth'}),Date.now())
-   run("update device_auth set status='consumed',grantId=? where id=? and status='approved'",grantId,row.id)
+   run("update device_auth set status=?,grantId=?,issuedHash=? where id=? and status='approved'",staged?'exchanged':'consumed',grantId,digest(token),row.id)
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
-  return send(res,{access_token:token,token_type:'Bearer',expires_at:expires,service:row.service,grant})
+  return send(res,{access_token:token,token_type:'Bearer',expires_at:expires,service:row.service,grant,activation_required:staged,user:resident(row.uid)})
+ }
+ if(path==='/api/device/activate'&&!get){
+  rate('device-activate:'+req.socket.remoteAddress,90)
+  check(bearer&&typeof a.device_code==='string'&&typeof a.client_proof==='string','需要连接证明',403)
+  return send(res,tx(()=>{
+   const row=one('select * from device_auth where id=?',digest(a.device_code))
+   check(row&&['exchanged','verified'].includes(row.status)&&equalDigest(row.proof,digest(a.client_proof)),'连接请求不可用',403)
+   const token=one('select rowid as id,* from token where rowid=? and hash=? and uid=? and revokedAt is null and expires>?',row.grantId,digest(req.headers.authorization.slice(7)),row.uid,Date.now())
+   check(token&&one('select 1 from account where id=? and enabled=1 and secret is not null',row.uid),'新凭证已失效',403)
+   if(row.status==='exchanged'){
+    check(row.expires>Date.now(),'安全连接请求已过期',410)
+    const prior=row.previous&&one('select rowid as id,uid,hash,revokedAt from token where hash=? and uid=?',row.previous,row.uid)
+    if(prior){
+     check(!one("select 1 from device_auth where previous=? and status='verified'",prior.hash),'此授权已被另一连接替换',409)
+     const spent=one('select coins from grant_spend where hash=?',prior.hash)?.coins??0
+     if(spent)run('insert into grant_spend(hash,coins) values(?,?)',token.hash,spent)
+     revokeGrant(prior,'device-replacement')
+    }
+    run('update token set pending=0 where hash=?',token.hash)
+    run("update device_auth set status='verified' where id=?",row.id)
+   }
+   return {user:resident(row.uid),grant:JSON.parse(token.grantData),expires:token.expires,service:row.service,spent:one('select coins from grant_spend where hash=?',token.hash)?.coins??0}
+  }))
  }
  if(path==='/api/device/cancel'&&!get){
-  const row=one('select * from device_auth where id=?',digest(a.device_code||''))
-  if(row&&equalDigest(row.proof,typeof a.client_proof==='string'?digest(a.client_proof):'')){
-   if(row.status==='consumed'&&row.grantId){
-    run("insert into auth_audit(uid,grantId,action,detail,at) values(?,?,'revoke',?,?)",row.uid,row.grantId,encode({reason:'device-client-cleanup'}),Date.now())
-    run('delete from grant_spend where hash=(select hash from token where rowid=?)',row.grantId)
-    run('delete from token where rowid=?',row.grantId)
+  tx(()=>{
+   const row=one('select * from device_auth where id=?',digest(typeof a.device_code==='string'?a.device_code:''))
+   if(!row||!equalDigest(row.proof,typeof a.client_proof==='string'?digest(a.client_proof):''))return
+   if(['exchanged','consumed'].includes(row.status)&&row.grantId){
+    const token=one('select rowid as id,hash,uid from token where rowid=? and uid=? and hash=?',row.grantId,row.uid,row.issuedHash)
+    if(token)revokeGrant(token,'device-client-cleanup')
    }
-   run("update device_auth set status='cancelled' where id=? and status in ('pending','approved','consumed')",row.id)
-  }
+   run("update device_auth set status='cancelled' where id=? and status in ('pending','approved','exchanged','consumed')",row.id)
+  })
   return send(res,{ok:true})
  }
  if(path==='/api/password-reset/complete'&&!get){
@@ -429,25 +466,61 @@ async function handler(req,res){
  }
  check(t&&!!t.grantData===!!bearer,'请重新登录',401)
  const uid=t.uid,isAdmin=!bearer&&t.email===admin,g=bearer?JSON.parse(t.grantData):null
- if(path==='/api/device/info'&&!get){
-  check(!bearer,'请在浏览器登录后授权',401)
-  rate('device-info:'+uid,60)
-  const code=str(a.user_code,8).toUpperCase(),row=one('select * from device_auth where userCode=?',code)
-  check(row&&row.expires>Date.now()&&row.status==='pending','请求已取消或过期，请从助手重新发起',410)
-  return send(res,{user:{id:uid,name:t.email},harness:row.harness,service:row.service,scopes:JSON.parse(row.scopes),expires:row.expires,credentialExpires:Date.now()+row.credentialTtl,maxCoins:row.maxCoins})
+ if(path==='/api/connection'&&get){
+  check(bearer&&t.secret,'需要有效的 Agent 凭证',403)
+  return send(res,{user:resident(uid),grant:g.version===1?g:{op:g.op},expires:t.expires,service:origin,spent:one('select coins from grant_spend where hash=?',hash)?.coins??0})
  }
- if(path==='/api/device/approve'&&!get||path==='/api/device/deny'&&!get){
+ if(['/api/device/info','/api/device/approve','/api/device/deny'].includes(path)&&!get){
   check(!bearer,'请用本人浏览器会话确认',401)
-  rate('device-approve:'+uid,20)
+  check(t.secret,'请先在银河Mall完成账号初始化',403)
+  rate(path+':'+uid,path.endsWith('/info')?60:20)
   const code=str(a.user_code,8).toUpperCase(),row=one('select * from device_auth where userCode=?',code)
-  check(row&&row.expires>Date.now()&&row.status==='pending','请求已取消或过期，请重新发起',410)
-  if(path==='/api/device/deny')run("update device_auth set status='denied',uid=? where id=? and status='pending'",uid,row.id)
-  else{
-   check(a.confirm===true,'需要明确确认授权')
-   const scopes=JSON.parse(row.scopes),grant=normalizeGrant({scopes,harness:row.harness,maxCoins:row.maxCoins},uid)
-   run("update device_auth set status='approved',uid=? where id=? and status='pending'",uid,row.id)
-   run("insert into auth_audit(uid,grantId,action,detail,at) values(?,NULL,'deviceApprove',?,?)",uid,encode({harness:row.harness,scopes:grant.scopes,service:row.service}),Date.now())
+  check(row,'请求不存在，请从助手重新发起',410)
+  check((row.uid??row.expectedUid)==null||(row.uid??row.expectedUid)===uid,'请切换到发起连接的银河居民账号',403)
+  if(path.endsWith('/info')){
+   const status=row.expires<=Date.now()&&['pending','approved','exchanged'].includes(row.status)?'expired':row.status
+   const data=JSON.parse(one('select json from world').json)
+   const prior=row.previous&&one('select grantData,hash from token where hash=? and uid=?',row.previous,uid)
+   return send(res,{status,user:resident(uid,data),harness:row.harness,service:row.service,scopes:JSON.parse(row.scopes),expires:row.expires,
+    previous:prior?JSON.parse(prior.grantData):null,spent:prior?one('select coins from grant_spend where hash=?',prior.hash)?.coins??0:0,
+    objects:grantObjects(uid,data)})
   }
+  check(row.expires>Date.now()&&row.status==='pending','请求已取消或过期，请重新发起',410)
+  tx(d=>{
+   check(one("select 1 from device_auth where id=? and status='pending' and expires>?",row.id,Date.now()),'请求已取消或过期',410)
+   if(path.endsWith('/deny')){
+    run("update device_auth set status='denied',uid=? where id=?",uid,row.id)
+    return
+   }
+   check(a.confirm===true,'需要明确确认授权')
+   const input=a.config
+   const staged=JSON.parse(row.config||'{}').staged===true
+   check(lookup(hash)?.uid===uid,'请重新登录',401)
+   if(input||staged)check(a.account_id===uid,'浏览器账号已变化，请重新核对授权居民',403)
+   check(!staged||input&&typeof input==='object','请提交已确认的授权配置')
+   const grant=normalizeGrant({scopes:input?.scopes??JSON.parse(row.scopes),harness:row.harness,maxCoins:input?input.maxCoins:row.maxCoins??0},uid)
+   const ttl=input?.ttlMs??row.credentialTtl
+   const choice=input?.durationChoice??null
+   check(Number.isSafeInteger(ttl)&&ttl>=60000&&ttl<=30*day,'凭证有效期须为 1 分钟至 30 天')
+   if(input){
+    check(Array.isArray(input.scopes)&&Number.isSafeInteger(input.maxCoins)&&Number.isSafeInteger(input.ttlMs),'请填写完整的权限、有效期和累计额度')
+    check(choice==='custom'||['1','24','168','720'].includes(choice)&&Number(choice)*3600000===ttl,'无效有效期选项')
+    check(!grant.maxCoins||grant.scopes.some(scope=>scope.actions.some(action=>permissionCatalog.spending.includes(scope.module+':'+action))),'累计额度需要支出权限')
+    check(grant.risk!=='cautious'||input.confirmCautious===true,'需要确认谨慎权限')
+   }else check(!row.previous&&grant.risk!=='cautious','请刷新授权页并确认完整配置')
+   const objects=grantObjects(uid,d),selected={}
+   for(const scope of grant.scopes){
+    if(scope.range==='own')continue
+    check(!scope.actions.includes('create')&&objects[scope.module],'请使用本人范围授权此操作',403)
+    const available=objects[scope.module]
+    check(scope.ids.every(id=>available.some(item=>item.id===id)),'对象无效或不属于当前居民',403)
+    selected[scope.module]=available.filter(item=>scope.ids.includes(item.id)||(selected[scope.module]||[]).some(old=>old.id===item.id))
+   }
+   const config={durationChoice:choice,ttlMs:ttl,objects:selected,staged}
+   check(!row.previous||config.staged,'替换连接须完成安全存储验证')
+   run("update device_auth set status='approved',uid=?,scopes=?,maxCoins=?,credentialTtl=?,config=? where id=?",uid,encode(grant.scopes),grant.maxCoins,ttl,encode(config),row.id)
+   run("insert into auth_audit(uid,grantId,action,detail,at) values(?,NULL,'deviceApprove',?,?)",uid,encode({harness:row.harness,scopes:grant.scopes,service:row.service}),Date.now())
+  })
   return send(res,{ok:true})
  }
  if(publicMatch&&bearer){
@@ -503,13 +576,13 @@ async function handler(req,res){
  if(get&&path==='/api/project-drafts'){
   check(!g||g.version===1&&g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','create','edit'].includes(a)))||g.op==='read'||g.op==='publish','委托未包含项目草稿读取',403)
   const rows=all('select id,owner,status,rev,body,projectId,created,updated,source from project_draft where owner=? order by updated desc',uid)
-  const items=rows.filter(row=>!g||g.version!==1||g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','edit','publish'].includes(a))&&(s.range==='own'||row.projectId!=null&&s.ids.includes(row.projectId))))
+  const items=rows.filter(row=>!g||g.version!==1||g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','edit','publish'].includes(a))&&(s.range==='own'||s.ids.includes(row.id)||row.projectId!=null&&s.ids.includes(row.projectId))))
   return send(res,{items:items.map(row=>({...row,body:JSON.parse(row.body),url:origin+'/#live/project-draft/'+row.id}))})
  }
  if(get&&path.startsWith('/api/project-drafts/')){
   const id=path.slice('/api/project-drafts/'.length),row=one('select * from project_draft where id=? and owner=?',id,uid)
   check(row,'草稿不存在或无权访问',404)
-  check(!g||g.version===1&&g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','edit','publish'].includes(a))&&(s.range==='own'||row.projectId!=null&&s.ids.includes(row.projectId)))||g.op==='read'||g.op==='publish','委托未包含项目草稿读取',403)
+  check(!g||g.version===1&&g.scopes.some(s=>s.module==='projects'&&s.actions.some(a=>['read','edit','publish'].includes(a))&&(s.range==='own'||s.ids.includes(row.id)||row.projectId!=null&&s.ids.includes(row.projectId)))||g.op==='read'||g.op==='publish','委托未包含项目草稿读取',403)
   return send(res,{...row,body:JSON.parse(row.body),url:origin+'/#live/project-draft/'+row.id})
  }
  if(get&&path==='/api/drafts'){
@@ -537,10 +610,10 @@ async function handler(req,res){
  if(get&&path==='/api/feedback'){
   check(!g||g.version===1&&g.scopes.some(s=>s.module==='feedback'&&s.actions.includes('read')),'委托未包含反馈查询',403)
   const rows=all(isAdmin?'select * from feedback_item order by created desc':'select * from feedback_item where uid=? order by created desc',...(isAdmin?[]:[uid]))
-  return send(res,{items:rows.map(item=>({...item,internalNote:isAdmin?item.internalNote:undefined,attachments:all('select m.id,m.kind,m.title,m.mime,m.bytes,m.created from feedback_media f join media m on m.id=f.mediaId where f.feedbackId=?',item.id)}))})
+  return send(res,{items:rows.map(item=>({...item,source:item.source??(one("select 1 from auth_audit where uid=? and action='feedbackSubmit' and json_extract(detail,'$.feedback')=?",item.uid,item.id)?'agent':null),internalNote:isAdmin?item.internalNote:undefined,attachments:all('select m.id,m.kind,m.title,m.mime,m.bytes,m.created from feedback_media f join media m on m.id=f.mediaId where f.feedbackId=?',item.id)}))})
  }
  if(path==='/api/feedback'&&!get){
-  check(a&&typeof a==='object','无效反馈')
+  check(!Object.hasOwn(a,'uid'),'反馈提交人由认证账号确定',400)
   if(g)check(g.version===1&&allows(g,'feedback','submit',{creating:true}),'委托未包含反馈提交',403)
   const category=a.category,text=str(a.text,3000),pageName=str(a.page||'',300,false),objectType=str(a.objectType||'',40,false),objectId=str(a.objectId||'',100,false)
   check(['问题反馈','体验优化','功能建议'].includes(category),'请选择反馈类型')
@@ -552,15 +625,15 @@ async function handler(req,res){
   const h=digest(encode(g?.binding?stable(a):a)+(bearer?hash:'web'))
   const prior=one('select * from receipt where uid=? and k=?',uid,a.key)
   if(prior){check(prior.hash===h,'同一请求号不可变更参数',409);return send(res,JSON.parse(prior.body))}
-  const id=randomUUID(),now=Date.now()
+  const id=randomUUID(),now=Date.now(),source=bearer?'agent':'web',harness=g?.harness??null
   db.exec('BEGIN IMMEDIATE')
   try{
    const receipt=one('select * from receipt where uid=? and k=?',uid,a.key)
    if(receipt){check(receipt.hash===h,'同一请求号不可变更参数',409);db.exec('COMMIT');return send(res,JSON.parse(receipt.body))}
    for(const mediaId of attachments){const media=ownMedia(uid,mediaId);check(media&&media.kind==='image'&&media.purpose==='feedback','反馈图片不存在或用途不符',403)}
-   run('insert into feedback_item(id,uid,category,text,page,objectType,objectId,status,created,updated) values(?,?,?,?,?,?,?,\'待处理\',?,?)',id,uid,category,text,pageName,objectType||null,objectId||null,now,now)
+   run('insert into feedback_item(id,uid,category,text,page,objectType,objectId,status,created,updated,source,harness) values(?,?,?,?,?,?,?,\'待处理\',?,?,?,?)',id,uid,category,text,pageName,objectType||null,objectId||null,now,now,source,harness)
    for(const mediaId of attachments)run('insert into feedback_media(feedbackId,mediaId) values(?,?)',id,mediaId)
-   const out={id,uid,category,text,page:pageName,objectType:objectType||null,objectId:objectId||null,status:'待处理',publicNote:'',created:now,updated:now,attachments}
+   const out={id,uid,category,text,page:pageName,objectType:objectType||null,objectId:objectId||null,status:'待处理',publicNote:'',created:now,updated:now,attachments,source,harness}
    run('insert into receipt values(?,?,?,?)',uid,a.key,h,encode(out))
    if(g?.version===1)run("insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),'feedbackSubmit',?,?)",uid,hash,JSON.stringify({key:a.key,feedback:id,attachments:attachments.length}),now)
    db.exec('COMMIT');return send(res,out)
@@ -569,18 +642,21 @@ async function handler(req,res){
  const feedbackMatch=!get&&/^\/api\/feedback\/([a-f0-9-]+)$/.exec(path)
  if(feedbackMatch){
   check(isAdmin,'仅管理员可处理反馈',403)
+  check(!Object.hasOwn(a,'uid'),'处理反馈时不可更改提交人',400)
   const item=one('select * from feedback_item where id=?',feedbackMatch[1]);check(item,'反馈不存在',404)
   check(['待处理','处理中','已完成','暂不处理'].includes(a.status),'无效处理状态')
-  const publicNote=str(a.publicNote||'',2000),internalNote=str(a.internalNote||'',4000),now=Date.now()
+  const publicNote=a.publicNote===undefined?item.publicNote:str(a.publicNote,2000,false)
+  const internalNote=a.internalNote===undefined?item.internalNote:str(a.internalNote,4000,false)
+  const now=Date.now()
   run('update feedback_item set status=?,publicNote=?,internalNote=?,updated=? where id=?',a.status,publicNote,internalNote,now,item.id)
-  return send(res,{id:item.id,status:a.status,publicNote,updated:now})
+  return send(res,{id:item.id,status:a.status,publicNote,internalNote,updated:now})
  }
  if(get&&path.startsWith('/media/')){
   const id=path.slice(7)
   const item=/^[a-f0-9]{64}$/.test(id)?one('select * from media where id=?',id):null
   const mediaGrantAllowed=mediaItem=>!g||g.version!==1||g.scopes.some(s=>s.module==='media'&&s.actions.includes('read')&&(s.range==='own'?mediaItem.uid===uid:s.ids.includes(mediaItem.id)))
   const cinemaGrantAllowed=c=>!g||g.version!==1?true:g.scopes.some(s=>s.module==='cinema'&&s.actions.includes('read')&&(s.range==='own'?c.owner===uid:s.ids.includes(c.id)))
-  check(item&&(item.purpose==='feedback'?item.uid===uid||isAdmin:canStream(JSON.parse(one('select json from world').json),uid,item,Date.now())&&mediaGrantAllowed(item)||cinema.canStream(uid,id,isAdmin,cinemaGrantAllowed)),'素材不可访问',404)
+  check(item&&(item.purpose==='feedback'?isAdmin||item.uid===uid&&(!g||allows(g,'feedback','read',{owner:uid})):canStream(JSON.parse(one('select json from world').json),uid,item,Date.now())&&mediaGrantAllowed(item)||cinema.canStream(uid,id,isAdmin,cinemaGrantAllowed)),'素材不可访问',404)
   if(item.kind==='html')res.setHeader('Content-Security-Policy',"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
   return streamMedia(req,res,mediaDir+'/'+id,item)
  }
@@ -598,7 +674,7 @@ async function handler(req,res){
    return {items,limits:mediaLimits}
   }
   if(get&&path==='/api/ads'){
-   check(!g||['read','ad','cancel'].includes(g.op),'委托未包含广告查询',403)
+   check(!g||allows(g,'ads','read',{owner:uid})||['read','ad','cancel'].includes(g.op),'委托未包含广告查询',403)
    return {...promotions,orders:d.orders.filter(o=>o.owner===uid).map(o=>({...o,status:orderState(o,now),route:o.type===4?'#live/cinema/'+o.cid:placement(o.type)?.route}))}
   }
   if(get&&path==='/api/news')return x.news(!g||g.op==='read')
@@ -614,11 +690,11 @@ async function handler(req,res){
    return {items,orders:d.orders.filter(o=>o.type===4&&o.owner===uid)}
   }
   if(!get&&path==='/api/cinema/preview'){
-   check(!g||g.op==='read'||g.op==='cinemaPromote','委托未包含推广预览',403)
+   check(!g||allows(g,'cinema','promote',{id:a.cid,owner:cinema.get(a.cid)?.owner})||g.op==='read'||g.op==='cinemaPromote','委托未包含推广预览',403)
    return cinema.quote(a,uid,d,now)
   }
   if(!get&&path==='/api/ads/preview'){
-   check(!g||g.op==='read'||g.op==='ad','委托未包含广告预览',403)
+   check(!g||allows(g,'ads','promote',{owner:uid})||g.op==='read'||g.op==='ad','委托未包含广告预览',403)
    const quote=x.adQuote(a)
    const {p,rev,type,creative,target,useBudget}=quote
    const params=new URLSearchParams({draft:encode({p,rev,type,creative,target,useBudget})})
@@ -626,7 +702,7 @@ async function handler(req,res){
   }
   if(get&&path==='/api/state'){
    check(!g||g.version!==1||g.scopes.some(s=>s.actions.includes('read')),'委托未包含查询权限',403)
-  const v={...x.view(),promotions,version,cinemaConfig:{naturalSlots:cinemaNaturalSlots},cinema:cinema.view(uid,isAdmin),permissions:permissionCatalog}
+  const v={...x.view(),promotions,version,service:origin,cinemaConfig:{naturalSlots:cinemaNaturalSlots},cinema:cinema.view(uid,isAdmin),permissions:permissionCatalog}
    if(bearer){
     if(g.version===1){
      const permits=(module,...actions)=>g.scopes.some(s=>s.module===module&&actions.some(a=>s.actions.includes(a)))
@@ -643,36 +719,24 @@ async function handler(req,res){
     }
     return {...v,grant:g,used:!!t.used,expires:t.expires}
    }
-   const grants=all('select rowid as id,grantData,expires,used,coalesce((select coins from grant_spend where hash=token.hash),0) as spent from token where uid=? and grantData is not null',uid).map(r=>({...r,grantData:JSON.parse(r.grantData)}))
+   const grants=grantHistory(uid,now)
    return {...v,log:records(uid),grants,admin:isAdmin,accounts:isAdmin?all('select id,email,enabled,secret is not null as active from account'):[],debts:isAdmin?d.debts:undefined}
   }
   if(get&&path==='/api/rules'){
    const {rules,ruleVersion,issued,projectFilters}=x.view();return {rules,ruleVersion,issued,projectFilters,...promotions,url:origin+'/#rules'}
   }
   check(!get,'没有此接口',404)
-  if(!bearer&&path==='/api/grant'){
-   rate('grants:'+uid,20)
-   if(a.scopes){
-    const expires=Number(a.expiresInMs??1800000)
-    check(Number.isSafeInteger(expires)&&expires>=60000&&expires<=30*day,'凭证有效期须为 1 分钟至 30 天')
-    const grant=normalizeGrant(a,uid),token=issue(uid,grant),tokenHash=digest(token)
-    run('update token set expires=? where hash=?',Date.now()+expires,tokenHash)
-    run("insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),'issue',?,?)",uid,tokenHash,JSON.stringify({scopes:grant.scopes,expires,...(grant.harness?{harness:grant.harness}:{})}),Date.now())
-    return {token,grant,expires:Date.now()+expires}
-   }
-   const grant=scope(d,uid,a,isAdmin,x);return {token:issue(uid,grant),grant}
-  }
   if(!bearer&&path==='/api/revoke'){
-   const row=one('select rowid from token where uid=? and rowid=? and grantData is not null',uid,+a.id)
-   if(row)run("insert into auth_audit(uid,grantId,action,detail,at) values(?,?,'revoke','{}',?)",uid,+a.id,Date.now())
-   run('delete from token where uid=? and rowid=? and grantData is not null',uid,+a.id);return {}
+   const row=one('select rowid as id,hash,uid from token where uid=? and rowid=? and grantData is not null',uid,+a.id)
+   if(row)revokeGrant(row,'user')
+   return {}
   }
   if(isAdmin&&path==='/api/users'){
    if(a.csv)return {added:add(d,a.csv)}
    check(+a.id!==uid&&typeof a.enabled==='boolean','不能停用自己')
    run('update account set enabled=? where id=?',+a.enabled,+a.id)
    run('update password_reset set expires=0 where uid=?',+a.id)
-   run('delete from token where uid=?',+a.id);return {}
+   revokeAccountTokens(+a.id);return {}
   }
   check(path==='/api/action','无效接口',404)
   const key=a.key
@@ -685,7 +749,7 @@ async function handler(req,res){
     const permission=grantAction(a)
     check(permission,'此操作未开放给多权限 Agent 凭证',403)
     const {module,action}=permission
-    const id=a.id??a.p??a.cid,owner=a.op?.startsWith('projectDraft')?(id==null?undefined:one('select owner from project_draft where id=?',id)?.owner):module==='cinema'?cinema.get(id)?.owner:module==='projects'?d.projects.find(p=>p.id===id)?.owner:uid
+    const id=a.op==='cinemaCancel'?d.orders.find(order=>order.type===4&&order.id===a.id&&order.owner===uid)?.cid:a.id??a.p??a.cid,owner=a.op?.startsWith('projectDraft')?(id==null?undefined:one('select owner from project_draft where id=?',id)?.owner):module==='cinema'?cinema.get(id)?.owner:module==='projects'?d.projects.find(p=>p.id===id)?.owner:uid
     check(allows(g,module,action,{id,owner,creating:!id&&['create','publish'].includes(action)}),'委托超出范围',403)
    }else{
     check(!t.used&&(g.binding?g.binding===binding(a):a.op===g.op&&g.op!=='read'&&(a.p??null)===g.p&&(!g.p||a.rev===g.rev)&&!a.showcase?.images?.length&&!a.showcase?.videos?.length&&!a.showcase?.cover&&

@@ -1,3 +1,4 @@
+import {existingGrant} from './fixtures-grant.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn,execFileSync} from 'node:child_process'
@@ -79,7 +80,7 @@ test('Issue #33 public share is read-only, status-gated, media-scoped and preser
  assert.equal((await other.api('public/project/'+project.p)).project.name,'公开分享项目')
  await other.api('project-drafts/'+privateProject.id,undefined,404)
  await other.api('cinema',undefined,200)
- const scoped=(await owner.api('grant',{scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[cinema.id]}]})).token
+ const scoped=(existingGrant(dir,(await owner.api('state')).pid,{scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[cinema.id]}]})).token
  const agent=client(scoped)
  assert.equal((await agent.api('public/cinema/'+cinema.id)).content.id,cinema.id)
  await agent.api('public/cinema/'+privateCinema.id,undefined,403)

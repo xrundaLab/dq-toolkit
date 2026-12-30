@@ -1,3 +1,4 @@
+import {existingGrant} from './fixtures-grant.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn,execFile} from 'node:child_process'
@@ -45,7 +46,7 @@ test('宣传资料、媒体和广告端到端，含委托、退款及备份恢�
    call,api,action:(a,status)=>api('action',{key:key(),...a},status),
    async open(email){await api('login',{email,password:email});await api('password',{password:'preview-test-password'})},
    upload:(body,title,id=key(),status)=>call('/api/media/upload?'+new URLSearchParams({title,kind:'image',key:id}),body,status),
-   grant:async exact=>(await api('grant',{op:exact.op,exact})).token
+   grant:async exact=>existingGrant(folder,(await api('state')).pid,{op:exact.op,exact}).token
   }
  }
  const cli=async(token,...args)=>{
@@ -102,7 +103,8 @@ test('宣传资料、媒体和广告端到端，含委托、退款及备份恢�
  await owner.action({...ad,type:1},409)
  const previewFile=join(folder,'preview.json')
  writeFileSync(previewFile,JSON.stringify(ad))
- const previewToken=(await owner.api('grant',{op:'read'})).token
+ const ownerGrant=async input=>existingGrant(folder,(await owner.api('state')).pid,input)
+ const previewToken=(await ownerGrant({op:'read'})).token
  const preview=await cli(previewToken,'ad-preview',previewFile)
  const review=new URL(preview.reviewUrl)
  assert.equal(review.origin,origin)
@@ -112,7 +114,7 @@ test('宣传资料、媒体和广告端到端，含委托、退款及备份恢�
  assert.equal(handoff.useBudget,false)
  await guest.api('ads/preview',handoff,403)
  assert.equal((await owner.api('ads/preview',handoff)).n,500)
- await owner.api('grant',{op:'ad',exact:{...first,quote:{...first.quote,n:2000}}},409)
+ await owner.api('grant',{op:'ad',exact:{...first,quote:{...first.quote,n:2000}}},404)
  const buyerToken=await owner.grant(first),buyer=client(buyerToken),adKey=key()
  await buyer.action({...first,key:adKey,target:{kind:'shop'}},403)
  assert.equal((await cli(buyerToken,'ad-place','--key',adKey))['尚未提交'],true)
@@ -136,7 +138,7 @@ test('宣传资料、媒体和广告端到端，含委托、退款及备份恢�
  const canceller=client(await owner.grant(cancel))
  assert.equal((await canceller.action(cancel)).refunded,5)
  const queuedV1=await owner.action(await requestAd(2))
- const v1CancelGrant=await owner.api('grant',{scopes:[{module:'ads',actions:['cancel'],range:'own'}]})
+ const v1CancelGrant=await ownerGrant({scopes:[{module:'ads',actions:['cancel'],range:'own'}]})
  const v1Canceller=client(v1CancelGrant.token)
  assert.equal((await v1Canceller.action({op:'cancel',p:1,rev:1,id:queuedV1.id})).refunded,5)
  assert.equal((await owner.api('ads')).orders.length,2)
@@ -166,7 +168,7 @@ test('宣传资料、媒体和广告端到端，含委托、退款及备份恢�
  const grant=(await owner.api('state')).grants.find(g=>g.grantData.op==='ad')
  await owner.api('revoke',{id:grant.id})
  await buyer.api('ads',undefined,401)
- const readToken=(await owner.api('grant',{op:'read'})).token
+ const readToken=(await ownerGrant({op:'read'})).token
  assert.equal((await cli(readToken,'ads')).orders.length,2)
  assert.equal((await cli(readToken,'news')).opportunities.length,1)
  await stop();await boot(dirname(sqlite))

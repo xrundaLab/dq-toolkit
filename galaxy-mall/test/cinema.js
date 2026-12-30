@@ -1,3 +1,4 @@
+import {existingGrant} from './fixtures-grant.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn,execFile} from 'node:child_process'
@@ -72,7 +73,7 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
   return {call,api:(p,b,s)=>call('/api/'+p,b,s),action:(a,s)=>call('/api/action',{key:key(),...a},s),mediaRequest:(id,method='GET',range)=>fetch(origin+'/media/'+id,{method,headers:{Cookie:cookie,...(token?{Authorization:'Bearer '+token}:{}),...(range?{Range:range}:{})}}),
    async open(email){await this.api('login',{email,password:email});await this.api('password',{password:'cinema-test-password'})},
    upload:(kind,b)=>call('/api/media/upload?'+new URLSearchParams({kind,title:kind,key:key()}),b),
-   grant:async exact=>(await call('/api/grant',{op:exact.op,exact})).token}
+   grant:async exact=>existingGrant(dir,(await call('/api/state')).pid,{op:exact.op,exact}).token}
  }
  async function cli(token,...args){
   const r=await exec('python3',['../skills/galaxy-mall/scripts/mall.py',...args],{env:{...env,GALAXY_URL:origin,GALAXY_TOKEN:token}})
@@ -92,7 +93,8 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  await owner.call('/api/media/upload?'+new URLSearchParams({kind:'html',title:'非法',key:key()}),Buffer.from('not html'),415)
  await owner.call('/api/media/upload?'+new URLSearchParams({kind:'html',title:'超限',key:key()}),Buffer.alloc(2*1024*1024+1),413)
  const html=await owner.upload('html',Buffer.from('<!doctype html><html><body><button onclick="this.textContent=1">0</button></body></html>'))
- const workflow=await owner.api('grant',{expiresInMs:600000,scopes:[
+ const ownerGrant=async input=>existingGrant(dir,(await owner.api('state')).pid,input)
+ const workflow=await ownerGrant({expiresInMs:600000,scopes:[
   {module:'media',actions:['read','upload'],range:'own'},
   {module:'cinema',actions:['read','create','edit'],range:'own'}
  ]})
@@ -100,9 +102,9 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  const workflowMedia=await workflowClient.upload('image',readFileSync('web/assets/avatars/1.png'))
  const workflowDraft=await workflowClient.action({op:'cinemaSave',status:'draft',type:'web',title:'Agent 线上草稿',summary:'首版',cover:workflowMedia.id,body:'网页内容的补充正文',recommendation:'推荐给需要验证网页工具的人',images:[image.id],links:[{name:'产品官网',url:'https://example.org','type':'官网'}],external:{name:'参考资料',url:'https://example.org',reason:'来源链接',rights:true}})
  assert.equal(workflowDraft.visibility,'team')
- const selectedCinema=await owner.api('grant',{scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[workflowDraft.id]}]})
+ const selectedCinema=await ownerGrant({scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[workflowDraft.id]}]})
  assert.deepEqual((await client(selectedCinema.token).api('cinema')).items.map(c=>c.id),[workflowDraft.id])
- const selectedMedia=await owner.api('grant',{scopes:[{module:'media',actions:['read'],range:'selected',ids:[workflowMedia.id]}]})
+ const selectedMedia=await ownerGrant({scopes:[{module:'media',actions:['read'],range:'selected',ids:[workflowMedia.id]}]})
  assert.deepEqual((await client(selectedMedia.token).api('media')).items.map(m=>m.id),[workflowMedia.id])
  const workflowEdited=await workflowClient.action({op:'cinemaSave',id:workflowDraft.id,rev:workflowDraft.rev,status:'draft',type:'video',title:'Agent 线上草稿已修改',summary:'二版',file:file.id})
  assert.equal(workflowEdited.rev,2)
@@ -120,28 +122,28 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  const coveredArticle=await owner.action({op:'cinemaSave',status:'draft',type:'article',title:'独立图文封面',cover:image.id})
  assert.equal(coveredVideo.cover,image.id);assert.equal(coveredArticle.cover,image.id)
  await workflowClient.action({op:'cinemaSave',id:workflowDraft.id,rev:2,status:'published',type:'web',title:'越权发布',cover:workflowMedia.id,external:{name:'参考资料',url:'https://example.org',reason:'来源链接',rights:true}},403)
- const workflowId=(await owner.api('state')).grants.find(x=>x.grantData.version===1)?.id
+ const workflowId=(await owner.api('state')).grants.find(x=>x.grantData.scopes?.some(scope=>scope.module==='cinema'&&scope.actions.includes('create')))?.id
  assert(workflowId)
- assert((await owner.api('grant',{op:'read'})).token)
+ assert((await ownerGrant({op:'read'})).token)
  const catalog=await owner.api('permissions')
  assert.equal(catalog.modules.includes('cinema'),true)
  assert.deepEqual(catalog.tree.map(m=>m.id),catalog.modules)
  const auditDb=new DatabaseSync(join(dir,'mall.sqlite'));assert.equal(auditDb.prepare('select count(*) n from auth_audit').get().n>=3,true);auditDb.close()
  await owner.api('revoke',{id:workflowId})
  await workflowClient.api('cinema',undefined,401)
- const expiring=await owner.api('grant',{expiresInMs:60000,scopes:[{module:'cinema',actions:['read'],range:'own'}]})
+ const expiring=await ownerGrant({expiresInMs:60000,scopes:[{module:'cinema',actions:['read'],range:'own'}]})
  const tokenHash=createHash('sha256').update(expiring.token).digest('hex'),expiryDb=new DatabaseSync(join(dir,'mall.sqlite'))
- expiryDb.prepare('update token set expires=? where hash=?').run(Date.now()-1,tokenHash);expiryDb.close()
+ assert.equal(expiryDb.prepare('update token set expires=? where hash=?').run(0,tokenHash).changes,1);expiryDb.close()
  await client(expiring.token).api('cinema',undefined,401)
  await owner.action({op:'publish',s:1,c:0,name:'项目',aud:'同事',tag:'展示',desc:'项目资料',version:'1'})
  await guest.action({op:'lead',p:1,rev:1,text:'希望团队试点使用'})
  assert.equal((await owner.api('opportunities')).items[0].text,'希望团队试点使用')
  assert.equal((await guest.api('opportunities')).items[0].text,'希望团队试点使用')
- const opportunityGrant=await owner.api('grant',{scopes:[{module:'projects',actions:['read'],range:'own'}]})
+ const opportunityGrant=await ownerGrant({scopes:[{module:'projects',actions:['read'],range:'own'}]})
  const opportunityAgent=client(opportunityGrant.token)
  assert.equal((await opportunityAgent.api('opportunities')).items[0].p,1)
  assert.equal((await cli(opportunityGrant.token,'opportunities')).items[0].text,'希望团队试点使用')
- const unrelatedGrant=await owner.api('grant',{scopes:[{module:'projects',actions:['read'],range:'selected',ids:[999]}]})
+ const unrelatedGrant=await ownerGrant({scopes:[{module:'projects',actions:['read'],range:'selected',ids:[999]}]})
  assert.deepEqual((await client(unrelatedGrant.token).api('opportunities')).items,[])
  await owner.action({op:'showcase',p:1,rev:1,editRev:0,showcase:{pages:[],images:[{id:image.id,title:'封面'}],videos:[{id:file.id,title:'视频'}]}})
  const base={op:'cinemaSave',status:'published',visibility:'public',title:'展映视频',summary:'视频介绍',type:'video',file:file.id}
@@ -149,7 +151,7 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  const movie=await cli(saveToken,'cinema-save','--key',saveKey,'--commit')
  assert.equal(movie.agent,true)
  assert.equal((await cli(saveToken,'cinema-save','--key',saveKey,'--commit')).id,movie.id)
- const viewGrant=await owner.api('grant',{scopes:[{module:'cinema',actions:['view'],range:'own'}]})
+ const viewGrant=await ownerGrant({scopes:[{module:'cinema',actions:['view'],range:'own'}]})
  await client(viewGrant.token).action({op:'cinemaView',id:movie.id})
  const article=await guest.action({op:'cinemaSave',status:'published',visibility:'public',type:'article',title:'图文',body:'# 内容'})
  await guest.action({op:'cinemaSave',status:'published',visibility:'public',type:'article',title:'外部分享',body:'介绍',
@@ -178,10 +180,10 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  assert.equal((await guest.mediaRequest(privateHtml.id,'HEAD')).status,200)
  const privateRange=await guest.mediaRequest(privateHtml.id,'GET','bytes=0-5')
  assert.equal(privateRange.status,206);assert.equal(await privateRange.text(),'<!doct')
- const teamRead=await owner.api('grant',{scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[teamArticle.id]}]})
+ const teamRead=await ownerGrant({scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[teamArticle.id]}]})
  assert.equal((await client(teamRead.token).mediaRequest(privateImage.id)).status,200)
  assert.equal((await client(teamRead.token).call('/api/public/cinema/'+teamArticle.id)).content.title,'客户内部方案')
- const wrongRead=await owner.api('grant',{scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[web.id]}]})
+ const wrongRead=await ownerGrant({scopes:[{module:'cinema',actions:['read'],range:'selected',ids:[web.id]}]})
  assert.equal((await client(wrongRead.token).mediaRequest(privateImage.id)).status,404)
  assert.equal((await anonymous.api('public/cinema/'+web.id)).content.visibility,'public')
  const edit={op:'cinemaSave',id:web.id,rev:web.rev,status:'published',type:'web',title:'更新互动网页',file:html.id}
@@ -224,7 +226,7 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  const promo={op:'cinemaPromote',cid:movie.id,rev:1}
  promo.quote=await owner.api('cinema/preview',promo)
  assert.equal(promo.quote.n,500)
- const cappedGrant=await owner.api('grant',{maxCoins:4,scopes:[{module:'cinema',actions:['promote'],range:'own'}]})
+ const cappedGrant=await ownerGrant({maxCoins:4,scopes:[{module:'cinema',actions:['promote'],range:'own'}]})
  await client(cappedGrant.token).action(promo,403)
  const promoToken=await owner.grant(promo),promoKey=key()
  const order=await cli(promoToken,'cinema-promote','--key',promoKey,'--commit')
@@ -248,7 +250,7 @@ test('影院：旧库升级、Skill 发布、权限、订单、媒体与恢复',
  await owner.action({op:'cinemaModerate',id:article.id,status:'blocked'})
  await guest.action({op:'cinemaSave',id:article.id,rev:2,type:'article',title:'图文',body:'正文',status:'published'},403)
  await owner.action({op:'cinemaModerate',id:article.id,status:'published'})
- const read=(await owner.api('grant',{op:'read'})).token
+ const read=(await ownerGrant({op:'read'})).token
  assert.equal((await cli(read,'cinema')).length,10)
  assert.equal((await cli(read,'cinema-show',reused.id)).project,1)
  const {stdout}=await exec(process.execPath,['backup.js'],{env})

@@ -45,6 +45,6 @@ DQ 维护的 Skill、插件和小工具，供团队查阅、安装和追踪版�
 
 - [产品定位、已实现能力、技术架构、部署与版本路线](galaxy-mall/README.md)
 - [V0.5 后续迭代基线](galaxy-mall/docs/v0.5/README.md)
-- [galaxy-mall Skill 源码](skills/galaxy-mall/SKILL.md) · [V0.6.0 下载包](galaxy-mall/web/galaxy-mall.zip)
+- [galaxy-mall Skill 源码](skills/galaxy-mall/SKILL.md) · [V0.6.2 候选下载包](galaxy-mall/web/galaxy-mall.zip)
 
 普通用户安装后可直接使用正式银河Mall服务：Skill 默认服务地址为生产站点，首次任务自动连接并打开浏览器授权；凭证存入宿主适配的安全存储，后续会话自动复用，无需手动配置 GALAXY_URL 或 GALAXY_TOKEN。完整替换旧 Skill 目录并在新会话加载。
