@@ -1,5 +1,21 @@
 # 银河Mall 发布与 WorkBuddy 交接记录
 
+## V0.6.1 · 正式发布与部署待办
+
+### 验收与交付
+
+- WorkBuddy 独立验收通过：影院图文/网页/视频可见范围、桌面与手机布局、团队链接登录回跳、媒体 HTTP 安全、真实 Agent 流程和 #50 一键授权定向复验均通过。真实 HTTP 权限回归 52/52；Codex Node 24 全量回归 42/42，静态资源 pin 31/31；无 P0/P1 或越权泄露。
+- P2-01 为非阻断项：公开对象明确引用的素材可能对游客可读；本版不新增素材级权限或反向冲突拦截。不要在公开对象中使用客户敏感素材。后续素材级权限另行评估。
+- PR #55 使用 merge commit 合并，合并提交 `77c78bf9972d6cd7813fb0c2ed969fb9f770d3a2`。正式 Tag / Release：`galaxy-mall-v0.6.1`， [GitHub Release](https://github.com/xrundaLab/dq-toolkit/releases/tag/galaxy-mall-v0.6.1)。Skill ZIP 40,173 字节，SHA-256 `bc0a6d869ea87a5346858e2dbc497a12c2db1e65a4cd25564e17ac265678153d`；WorkBuddy 核对 11/11 文件逐字节一致。
+
+### 生产部署边界
+
+- 历史无 `visibility` 的已发布影院内容仍按兼容规则公开；生产部署前需内容主人复核并手动将客户/内部内容改为团队共享。不要自动批量改写。
+- 部署按 V0.6.0 同一 Coolify 资源和配对 SQLite/媒体备份流程执行，部署时继续挂载原 `/data`，不得导入开发库。当前运行环境没有 Coolify API/CLI、Docker 远端 context 或生产 SSH 入口；需在有授权的部署环境中完成生产备份、锁定 merge commit、部署和健康核验。
+- 生产版本、备份校验、部署时间和 WorkBuddy 生产冒烟结果待执行后填写。发布不代表已部署。
+
+---
+
 ## V0.6.0 · 正式发布与部署交接
 
 ### 发布边界
