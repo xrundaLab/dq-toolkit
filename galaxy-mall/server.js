@@ -37,6 +37,7 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,uid INTEGER NOT NULL,kind TEXT NOT NULL,mime TEXT NOT NULL,bytes INTEGER NOT NULL,title TEXT NOT NULL,created INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS feedback_item(id TEXT PRIMARY KEY,uid INTEGER NOT NULL,category TEXT NOT NULL,text TEXT NOT NULL,page TEXT NOT NULL,objectType TEXT,objectId TEXT,status TEXT NOT NULL,publicNote TEXT NOT NULL DEFAULT '',internalNote TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL,updated INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS feedback_media(feedbackId TEXT NOT NULL,mediaId TEXT NOT NULL UNIQUE,PRIMARY KEY(feedbackId,mediaId));
+ CREATE INDEX IF NOT EXISTS feedbackAuditOwner ON auth_audit(uid,json_extract(detail,'$.feedback')) WHERE action='feedbackSubmit';
  CREATE INDEX IF NOT EXISTS feedbackOwner ON feedback_item(uid,created DESC);
  CREATE INDEX IF NOT EXISTS mediaOwner ON media(uid);
  CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY,ref TEXT,src TEXT,dest TEXT,details TEXT);
@@ -45,6 +46,9 @@ db.exec(`
 `)
 const run=(sql,...a)=>db.prepare(sql).run(...a),one=(sql,...a)=>db.prepare(sql).get(...a),all=(sql,...a)=>db.prepare(sql).all(...a)
 if(!all('pragma table_info(media)').some(c=>c.name==='duration'))db.exec('alter table media add column duration REAL')
+const feedbackColumns=all('pragma table_info(feedback_item)')
+if(!feedbackColumns.some(c=>c.name==='source'))db.exec('alter table feedback_item add column source TEXT')
+if(!feedbackColumns.some(c=>c.name==='harness'))db.exec('alter table feedback_item add column harness TEXT')
 if(!all('pragma table_info(media)').some(c=>c.name==='purpose'))db.exec("alter table media add column purpose TEXT NOT NULL DEFAULT 'general'")
 if(!all('pragma table_info(project_draft)').some(c=>c.name==='source'))db.exec("alter table project_draft add column source TEXT NOT NULL DEFAULT '本人'")
 const encode=JSON.stringify,random=()=>randomBytes(32).toString('hex'),digest=s=>createHash('sha256').update(s).digest('hex')
@@ -537,10 +541,10 @@ async function handler(req,res){
  if(get&&path==='/api/feedback'){
   check(!g||g.version===1&&g.scopes.some(s=>s.module==='feedback'&&s.actions.includes('read')),'委托未包含反馈查询',403)
   const rows=all(isAdmin?'select * from feedback_item order by created desc':'select * from feedback_item where uid=? order by created desc',...(isAdmin?[]:[uid]))
-  return send(res,{items:rows.map(item=>({...item,internalNote:isAdmin?item.internalNote:undefined,attachments:all('select m.id,m.kind,m.title,m.mime,m.bytes,m.created from feedback_media f join media m on m.id=f.mediaId where f.feedbackId=?',item.id)}))})
+  return send(res,{items:rows.map(item=>({...item,source:item.source??(one("select 1 from auth_audit where uid=? and action='feedbackSubmit' and json_extract(detail,'$.feedback')=?",item.uid,item.id)?'agent':null),internalNote:isAdmin?item.internalNote:undefined,attachments:all('select m.id,m.kind,m.title,m.mime,m.bytes,m.created from feedback_media f join media m on m.id=f.mediaId where f.feedbackId=?',item.id)}))})
  }
  if(path==='/api/feedback'&&!get){
-  check(a&&typeof a==='object','无效反馈')
+  check(!Object.hasOwn(a,'uid'),'反馈提交人由认证账号确定',400)
   if(g)check(g.version===1&&allows(g,'feedback','submit',{creating:true}),'委托未包含反馈提交',403)
   const category=a.category,text=str(a.text,3000),pageName=str(a.page||'',300,false),objectType=str(a.objectType||'',40,false),objectId=str(a.objectId||'',100,false)
   check(['问题反馈','体验优化','功能建议'].includes(category),'请选择反馈类型')
@@ -552,15 +556,15 @@ async function handler(req,res){
   const h=digest(encode(g?.binding?stable(a):a)+(bearer?hash:'web'))
   const prior=one('select * from receipt where uid=? and k=?',uid,a.key)
   if(prior){check(prior.hash===h,'同一请求号不可变更参数',409);return send(res,JSON.parse(prior.body))}
-  const id=randomUUID(),now=Date.now()
+  const id=randomUUID(),now=Date.now(),source=bearer?'agent':'web',harness=g?.harness??null
   db.exec('BEGIN IMMEDIATE')
   try{
    const receipt=one('select * from receipt where uid=? and k=?',uid,a.key)
    if(receipt){check(receipt.hash===h,'同一请求号不可变更参数',409);db.exec('COMMIT');return send(res,JSON.parse(receipt.body))}
    for(const mediaId of attachments){const media=ownMedia(uid,mediaId);check(media&&media.kind==='image'&&media.purpose==='feedback','反馈图片不存在或用途不符',403)}
-   run('insert into feedback_item(id,uid,category,text,page,objectType,objectId,status,created,updated) values(?,?,?,?,?,?,?,\'待处理\',?,?)',id,uid,category,text,pageName,objectType||null,objectId||null,now,now)
+   run('insert into feedback_item(id,uid,category,text,page,objectType,objectId,status,created,updated,source,harness) values(?,?,?,?,?,?,?,\'待处理\',?,?,?,?)',id,uid,category,text,pageName,objectType||null,objectId||null,now,now,source,harness)
    for(const mediaId of attachments)run('insert into feedback_media(feedbackId,mediaId) values(?,?)',id,mediaId)
-   const out={id,uid,category,text,page:pageName,objectType:objectType||null,objectId:objectId||null,status:'待处理',publicNote:'',created:now,updated:now,attachments}
+   const out={id,uid,category,text,page:pageName,objectType:objectType||null,objectId:objectId||null,status:'待处理',publicNote:'',created:now,updated:now,attachments,source,harness}
    run('insert into receipt values(?,?,?,?)',uid,a.key,h,encode(out))
    if(g?.version===1)run("insert into auth_audit(uid,grantId,action,detail,at) values(?,(select rowid from token where hash=?),'feedbackSubmit',?,?)",uid,hash,JSON.stringify({key:a.key,feedback:id,attachments:attachments.length}),now)
    db.exec('COMMIT');return send(res,out)
@@ -569,6 +573,7 @@ async function handler(req,res){
  const feedbackMatch=!get&&/^\/api\/feedback\/([a-f0-9-]+)$/.exec(path)
  if(feedbackMatch){
   check(isAdmin,'仅管理员可处理反馈',403)
+  check(!Object.hasOwn(a,'uid'),'处理反馈时不可更改提交人',400)
   const item=one('select * from feedback_item where id=?',feedbackMatch[1]);check(item,'反馈不存在',404)
   check(['待处理','处理中','已完成','暂不处理'].includes(a.status),'无效处理状态')
   const publicNote=str(a.publicNote||'',2000),internalNote=str(a.internalNote||'',4000),now=Date.now()
@@ -580,7 +585,7 @@ async function handler(req,res){
   const item=/^[a-f0-9]{64}$/.test(id)?one('select * from media where id=?',id):null
   const mediaGrantAllowed=mediaItem=>!g||g.version!==1||g.scopes.some(s=>s.module==='media'&&s.actions.includes('read')&&(s.range==='own'?mediaItem.uid===uid:s.ids.includes(mediaItem.id)))
   const cinemaGrantAllowed=c=>!g||g.version!==1?true:g.scopes.some(s=>s.module==='cinema'&&s.actions.includes('read')&&(s.range==='own'?c.owner===uid:s.ids.includes(c.id)))
-  check(item&&(item.purpose==='feedback'?item.uid===uid||isAdmin:canStream(JSON.parse(one('select json from world').json),uid,item,Date.now())&&mediaGrantAllowed(item)||cinema.canStream(uid,id,isAdmin,cinemaGrantAllowed)),'素材不可访问',404)
+  check(item&&(item.purpose==='feedback'?isAdmin||item.uid===uid&&(!g||allows(g,'feedback','read',{owner:uid})):canStream(JSON.parse(one('select json from world').json),uid,item,Date.now())&&mediaGrantAllowed(item)||cinema.canStream(uid,id,isAdmin,cinemaGrantAllowed)),'素材不可访问',404)
   if(item.kind==='html')res.setHeader('Content-Security-Policy',"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
   return streamMedia(req,res,mediaDir+'/'+id,item)
  }
