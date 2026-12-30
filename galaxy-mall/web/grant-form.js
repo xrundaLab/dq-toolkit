@@ -115,7 +115,10 @@ window.grantForm = (() => {
    }
    update()
   }
-  root.oninput=update
+  // Let the parent change handler apply the native toggle before recomputing its state.
+  root.oninput=event=>{
+   if(!event.target.matches('[data-module-check]'))update()
+  }
   update()
 
   return {read(){
