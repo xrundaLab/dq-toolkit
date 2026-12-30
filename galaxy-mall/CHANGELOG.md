@@ -108,3 +108,4 @@
 ## V0.4.1 · 2026-12-23
 
 上线账号登录、店铺和地图、项目版本、钱包与账本改进。见[部署提交](https://github.com/xrundaLab/dq-toolkit/commit/1d93d4bcab12a7dbf8f23ae680763419d050e676)。
+- V0.6.2 生产部署待办：正式 Release 已建立。部署前需先完成 SQLite 与 media 配对备份及完整性检查，再单独部署和生产冒烟。

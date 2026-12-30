@@ -6,7 +6,7 @@
 
 [在线体验](https://kikisunny-galaxy.labs.xrunda.com/#live/home/0/0) · [银河Mall Skill](../skills/galaxy-mall/SKILL.md) · [下载 Skill](web/galaxy-mall.zip) · [开发路线](#发展路线) · [本地运行](#快速开始)
 
-**V0.6.2 候选** · [版本记录](CHANGELOG.md) · [独立验收交接](docs/v0.6.2-acceptance.md) · [V0.6.1 正式 Release](https://github.com/xrundaLab/dq-toolkit/releases/tag/galaxy-mall-v0.6.1)
+**V0.6.2 · 正式发布（生产部署待办）** · [版本记录](CHANGELOG.md) · [发布交接](docs/v0.6.2-acceptance.md) · [GitHub Release](https://github.com/xrundaLab/dq-toolkit/releases/tag/galaxy-mall-v0.6.2)
 
 > 内部体验需要管理员创建的账号。银河币用于模拟经营，无现金价值。文中明确区分已上线能力和后续计划。
 
