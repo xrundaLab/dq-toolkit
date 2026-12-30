@@ -7,7 +7,7 @@ const definitions=[
  {id:'profile',label:'个人资料',actions:[['read','查询资料'],['edit','修改本人资料']]},
  {id:'feedback',label:'用户反馈',actions:[['read','查询本人反馈'],['submit','提交反馈']]}
 ]
-const moduleActions=Object.fromEntries(definitions.map(m=>[m.id,new Set(m.actions.map(a=>a[0]))]))
+const moduleActions=Object.assign(Object.create(null),Object.fromEntries(definitions.map(m=>[m.id,new Set(m.actions.map(a=>a[0]))])))
 const actionSet=new Set(definitions.flatMap(m=>m.actions.map(a=>a[0])))
 const cautious=new Set(['publish','withdraw','like','support','promote','cancel','delete'])
 const highRisk=new Set(['manage'])
@@ -19,6 +19,7 @@ export function normalizeGrant(input,uid){
  const scopes=input.scopes.map(s=>{
   if(Array.isArray(s?.actions)&&s.actions.some(a=>highRisk.has(a)))throw Object.assign(Error('此操作不支持 Agent 授权'),{status:403})
   if(!moduleActions[s?.module]||!Array.isArray(s.actions)||!s.actions.length||s.actions.some(a=>!actionSet.has(a)||!moduleActions[s.module].has(a)))throw Object.assign(Error('权限模块与动作不匹配'),{status:400})
+  if(s.ids!=null&&!Array.isArray(s.ids))throw Object.assign(Error('无效对象列表'),{status:400})
   const range=s.range??'own',ids=[...new Set(s.ids??[])]
   if(!['own','selected'].includes(range)||range==='selected'&&(!ids.length||ids.some(id=>typeof id!=='string'&& !Number.isSafeInteger(id))))throw Object.assign(Error('无效对象范围'),{status:400})
   if(range==='own'&&ids.length)throw Object.assign(Error('本人全部范围不能带对象 ID'),{status:400})
@@ -65,5 +66,5 @@ export const permissionCatalog=Object.freeze({
  modules:definitions.map(m=>m.id),
  actions:[...actionSet],
  tree:definitions.map(m=>({id:m.id,label:m.label,actions:m.actions.map(([id,label,risk])=>({id,label,risk:risk??'普通'}))})),
- cautious:[...cautious],highRisk:[...highRisk],harnesses:[...harnesses],presets:{content:[...contentPreset]}
+ spending:['ads:promote','cinema:promote','economy:support'],cautious:[...cautious],highRisk:[...highRisk],harnesses:[...harnesses],presets:{content:[...contentPreset]}
 })

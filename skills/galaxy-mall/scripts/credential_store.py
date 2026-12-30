@@ -82,7 +82,11 @@ def load(service):
     if system == "Darwin": return _mac("get", service)
     if system == "Windows": return _windows("get", service)
     if system == "Linux":
-        p = subprocess.run(["secret-tool", "lookup", "service", "galaxy-mall", "target", service], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=15)
+        p = subprocess.run(["secret-tool", "lookup", "service", "galaxy-mall", "target", service],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+        if p.returncode == 1 and not p.stdout and not p.stderr:
+            return ""
+        p.check_returncode()
         return p.stdout.decode().strip()
     return ""
 

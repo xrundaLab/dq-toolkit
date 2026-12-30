@@ -26,6 +26,8 @@ try{
    if(!/^[a-f0-9]{64}$/.test(item.id)||statSync(src).size!==item.bytes)throw Error('媒体文件缺失或长度不一致')
    copyFileSync(src,staging+'/media/'+item.id)
   }
+  if(snapshot.prepare("select 1 from sqlite_master where type='table' and name='device_auth'").get())
+   snapshot.exec('delete from device_auth')
   snapshot.exec('delete from token; vacuum;')
   if(snapshot.prepare('pragma integrity_check').get().integrity_check!=='ok')throw Error('请检查备份')
  }finally{snapshot.close()}

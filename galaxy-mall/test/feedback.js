@@ -1,3 +1,4 @@
+import {existingGrant} from './fixtures-grant.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -34,7 +35,7 @@ test('用户反馈：Agent 多权限提交/查询、附件隔离、管理员处�
  await client().call('/media/'+uploaded.id,undefined,404)
  await other.call('/media/'+uploaded.id,undefined,404)
  await user.api('feedback',{category:'问题反馈',text:'登录后草稿页面有一处文字重叠',page:'#live/project-draft/example',objectType:'project-draft',objectId:'example',attachments:[uploaded.id],key:'feedback-idempotency-01'})
- const grant=await admin.api('grant',{expiresInMs:3600000,scopes:[{module:'feedback',actions:['submit','read'],range:'own'},{module:'media',actions:['upload'],range:'own'}]})
+ const grant=existingGrant(dir,(await admin.api('state')).pid,{expiresInMs:3600000,scopes:[{module:'feedback',actions:['submit','read'],range:'own'},{module:'media',actions:['upload'],range:'own'}]})
  const agent=client(grant.token),agentImage=await agent.upload(image)
  const payload={category:'体验优化',text:'希望助手授权区提供对象搜索',page:'#live/agent',attachments:[agentImage.id],key:'feedback-agent-0001'}
  const submitted=await agent.api('feedback',payload),replayed=await agent.api('feedback',payload)

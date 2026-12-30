@@ -6,7 +6,7 @@
 
 [在线体验](https://kikisunny-galaxy.labs.xrunda.com/#live/home/0/0) · [银河Mall Skill](../skills/galaxy-mall/SKILL.md) · [下载 Skill](web/galaxy-mall.zip) · [开发路线](#发展路线) · [本地运行](#快速开始)
 
-**V0.6.1 · 正式发布（生产部署待办）** · [版本记录](CHANGELOG.md) · [发布交接](docs/v0.5/release-handoff.md) · [PR #55](https://github.com/xrundaLab/dq-toolkit/pull/55) · [Release](https://github.com/xrundaLab/dq-toolkit/releases/tag/galaxy-mall-v0.6.1)
+**V0.6.2 候选** · [版本记录](CHANGELOG.md) · [独立验收交接](docs/v0.6.2-acceptance.md) · [V0.6.1 正式 Release](https://github.com/xrundaLab/dq-toolkit/releases/tag/galaxy-mall-v0.6.1)
 
 > 内部体验需要管理员创建的账号。银河币用于模拟经营，无现金价值。文中明确区分已上线能力和后续计划。
 
@@ -99,7 +99,7 @@ flowchart TD
 | 店铺经营、机会跟进、合伙人、账户转账等其余业务 | 按业务迭代逐步补齐 |
 | 独立 Agent 账号、钱包和长期自主经营 | 远期探索 |
 
-从「银河助手」下载银河Mall V0.6.1 候选 Skill 包。首次任务自动连接正式服务并在浏览器确认；凭证通过宿主支持的安全存储复用，普通用户无需手工设置 `GALAXY_URL` 或 `GALAXY_TOKEN`。WorkBuddy 已完成一键授权、内容生产、跨会话复用、撤销和重新连接验收；DSH/Codex 真实宿主尚未实测，此限制已由产品接受且不阻塞发布。更新时完整替换旧版 `galaxy-mall` 目录并在新会话安装新版 ZIP。版本、校验值及交接流程见 [V0.6.0 发布交接](docs/v0.5/release-handoff.md)；能力与操作见 [Skill 文档](../skills/galaxy-mall/SKILL.md) 和 [能力清单](../skills/galaxy-mall/CAPABILITIES.md)。
+在「银河助手」复制安装指令交给支持 Skill 的宿主，也可下载候选 ZIP。首次连接由 Skill 发起，居民在浏览器一次确认权限、对象、期限和额度，完成后复用系统安全凭证。银河助手提供本人授权详情及撤销。V0.6.2 的宿主端和窄屏操作待 WorkBuddy 独立验收。参阅 [候选交接](docs/v0.6.2-acceptance.md) 和 [Skill 文档](../skills/galaxy-mall/SKILL.md)。
 
 - 「阅读这个项目和 Demo，核实信息，为我创建项目线上草稿，准备封面和相关链接并给我预览。」
 - 「研究这个外部项目/报告，判断适合的影院形式，写来源和推荐理由后创建线上草稿。」

@@ -1,3 +1,4 @@
+import {existingGrant} from './fixtures-grant.mjs'
 import test,{mock} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync} from 'node:fs'
@@ -64,8 +65,8 @@ test('password reset: admin authorization, proof lifecycle, revocation, audit an
  await activate(B,b);await activate(C,c)
  await D('login',{email:d,password:d}) // existing first-login restricted session
  const accounts=(await state(A)).accounts, id=email=>accounts.find(a=>a.email===email).id
- const grant=(await B('grant',{scopes:[{module:'projects',actions:['read'],range:'own'}]})).body.token
- const otherGrant=(await C('grant',{scopes:[{module:'projects',actions:['read'],range:'own'}]})).body.token
+ const grant=existingGrant(folder,id(b),{scopes:[{module:'projects',actions:['read'],range:'own'}]}).token
+ const otherGrant=existingGrant(folder,id(c),{scopes:[{module:'projects',actions:['read'],range:'own'}]}).token
  const otherAgent=client(otherGrant),agent=client(grant)
  await guest('admin/password-reset',{id:id(b)},401)
  await B('admin/password-reset',{id:id(c)},403)

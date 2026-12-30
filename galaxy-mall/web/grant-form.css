@@ -1,0 +1,36 @@
+.device-authorize{min-height:100vh;background:#f5effc;color:#241639}
+.device-layout{max-width:1120px;margin:0 auto;padding:28px 16px;box-sizing:border-box}
+.device-layout h1{margin:0 0 18px}
+.grant-columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px;align-items:start}
+.grant-panel{background:#fffdf9;border:2px solid #332348;box-shadow:3px 3px 0 #d9c8f0;border-radius:12px;padding:16px;margin:0 0 16px;min-width:0}
+.grant-panel h2,.grant-panel h3{margin:0 0 10px}
+.grant-panel p{margin:8px 0 12px}
+.grant-panel label{display:block;margin:8px 0}
+.grant-panel input:not([type=checkbox]):not([type=radio]),.grant-panel select{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:5px 0}
+.grant-panel fieldset{margin:0 0 12px;padding:10px;border:1px solid #cbb8e7;border-radius:8px;min-inline-size:0}
+.grant-panel input:disabled,.grant-panel select:disabled{color:#342545;opacity:1}
+.grant-panel button:not(.permission-tree-expand),.grant-install button{padding:8px 12px;border:1px solid #39265a;border-radius:7px;font-weight:700}
+.grant-panel .grant-primary,.grant-install .grant-primary{background:#6233bb;color:#fff}
+.grant-actions,.grant-heading{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grant-heading{justify-content:space-between}
+.grant-count{background:#ede1ff;color:#492384;padding:4px 8px;border-radius:8px;font-weight:700}
+.grant-durations{display:flex;flex-wrap:wrap;gap:6px}
+.grant-panel .grant-durations label{display:flex;align-items:center;gap:6px;border:1px solid #dacbea;border-radius:8px;padding:5px 7px;margin:0}
+.grant-panel .grant-durations input{width:16px;height:16px;margin:0;accent-color:#7041d5}
+.grant-warning{background:#fff0d6;border:1px solid #d88b32;padding:8px;border-radius:7px}
+.grant-error{color:#a01c35;overflow-wrap:anywhere}
+.grant-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;margin:10px 0 12px}
+.grant-facts dt{font-weight:700;color:#594873}
+.grant-facts dd{margin:0;overflow-wrap:anywhere}
+.grant-summary{position:sticky;top:16px}
+.grant-range{grid-column:1/-1;border-top:1px solid #e6ddef;padding:6px 0}
+.grant-panel [hidden],.device-layout [hidden],.grant-install [hidden]{display:none!important}
+.grant-install textarea{box-sizing:border-box;width:100%;min-height:14em;margin-top:10px}
+.grant-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+@media(max-width:720px){
+ .grant-columns{grid-template-columns:minmax(0,1fr);gap:0}
+ .grant-summary{position:static}
+ .device-layout{padding:20px 12px}
+ .grant-panel{padding:12px}
+ .grant-panel .permission-tree-children{margin-left:9px;padding-left:8px}
+}
