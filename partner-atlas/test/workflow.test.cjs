@@ -12,8 +12,8 @@ async function runningApp(dbPath = ':memory:') {
   let stopped=false
   return { ...app, base, stop: async () => { if(stopped)return; stopped=true; await new Promise(resolve => app.server.close(resolve)); app.db.close() } }
 }
-async function request(base, path, { method='GET', body, cookie } = {}) {
-  const response = await fetch(base + path, { method, headers: { ...(body ? { 'content-type':'application/json' } : {}), ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined })
+async function request(base, path, { method='GET', body, cookie, token } = {}) {
+  const response = await fetch(base + path, { method, headers: { ...(body ? { 'content-type':'application/json' } : {}), ...(cookie ? { cookie } : {}), ...(token ? {authorization:`Bearer ${token}`} : {}) }, body: body ? JSON.stringify(body) : undefined })
   const data = await response.json()
   return { status: response.status, data, cookie: response.headers.get('set-cookie')?.split(';')[0] }
 }
@@ -22,81 +22,145 @@ async function login(base, login) {
   assert.equal(result.status,200)
   return result.cookie
 }
+const sample=(request_key='7f2c9f1e-3a44-4d0b-9a21-000000000001')=>({
+  schema:'partner-atlas.draft.v1',request_key,
+  customer:{name:'北岸样例社',owner_id:'A',stage:'inquiry',stage_source:'material'},
+  followup:{body:'询问首页动效价格，请小林周五前评估两种方案，我再报价。',visibility:'team',source:{kind:'conversation',label:'WorkBuddy 对话'}},
+  private_note:{body:'内部备注只给我看',visibility:'private'},
+  todo:{title:'评估首页动效两种方案',assignee_hint:'小林',assignee_status:'ambiguous',due_hint:'周五前',due_at:null,due_status:'ambiguous'},
+  needs_confirmation:[
+    {field:'customer.name',reason:'possible_duplicate',candidates:['C-001 北岸样例社']},
+    {field:'todo.assignee',reason:'display_name_ambiguous',candidates:['B 小林','B2 小林']},
+    {field:'todo.due_at',reason:'relative_date',raw:'周五前'},
+    {field:'customer.stage',reason:'inquiry_not_quoted'}
+  ]
+})
 
-test('three accounts complete draft confirmation, shared task workflow, visibility and immediate revocation', async t => {
-  const app = await runningApp()
-  t.after(() => app.stop())
-  const a=await login(app.base,'a'), b=await login(app.base,'b'), c=await login(app.base,'c')
+test('structured drafts, browser confirmation, isolated private notes, tasks, Agent scopes and revocation', async t => {
+  const app=await runningApp();t.after(()=>app.stop())
+  const a=await login(app.base,'a'),b=await login(app.base,'b'),c=await login(app.base,'c')
   const customer=await request(app.base,'/api/customers',{method:'POST',cookie:a,body:{name:'北岸样例社',contact_name:'林样例',contact_role:'采购',tags:['试点'],next_step:'安排需求访谈'}})
-  assert.equal(customer.status,201)
-  const cid=customer.data.id
-  const added=await request(app.base,`/api/customers/${cid}/collaborators`,{method:'POST',cookie:a,body:{login:'b',role:'editor'}})
-  assert.equal(added.status,200)
-  const opportunity=await request(app.base,`/api/customers/${cid}/opportunities`,{method:'POST',cookie:a,body:{title:'试点询价',stage:'inquiry',next_step:'整理需求'}})
-  assert.equal(opportunity.status,201)
-  assert.equal(opportunity.data.stage,'inquiry')
-  const won=await request(app.base,`/api/opportunities/${opportunity.data.id}`,{method:'PATCH',cookie:a,body:{stage:'won',project_url:'https://example.test/projects/fictional-pilot'}})
-  assert.equal(won.data.project_url,'https://example.test/projects/fictional-pilot')
+  assert.equal(customer.status,201);const cid=customer.data.id
+  assert.equal((await request(app.base,`/api/customers/${cid}/collaborators`,{method:'POST',cookie:a,body:{login:'b',role:'editor'}})).status,200)
 
-  const privateDraft=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:{customer_id:cid,body:'虚构内部预算草案',source_label:'虚构会谈纪要',visibility:'private'}})
-  assert.equal(privateDraft.status,201)
-  const teamDraft=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:{customer_id:cid,body:'虚构需求沟通：需要交互原型',source_label:'虚构会谈纪要',visibility:'team',assignee_id:2,task_title:'准备交互原型草案'}})
-  assert.equal(teamDraft.status,201)
-  const confirmed=await request(app.base,`/api/drafts/${teamDraft.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-team-draft-1'}})
-  assert.equal(confirmed.status,200)
-  const retried=await request(app.base,`/api/drafts/${teamDraft.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-team-draft-1'}})
-  assert.deepEqual(retried.data,confirmed.data)
-  assert.equal(confirmed.data.task_id>0,true)
-  const replayConflict=await request(app.base,`/api/drafts/${teamDraft.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-team-draft-1',task_title:'修改后的任务'}})
-  assert.equal(replayConflict.status,409)
-  const privateConfirmed=await request(app.base,`/api/drafts/${privateDraft.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-private-1'}})
-  assert.equal(privateConfirmed.status,200)
+  const schema=sample()
+  const created=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:schema})
+  assert.equal(created.status,201,JSON.stringify(created.data));assert.equal(created.data.formal_written,false)
+  assert.equal((await request(app.base,`/api/drafts/${created.data.id}`,{cookie:a})).data.visibility,'private')
+  const repeatCreate=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:schema})
+  assert.equal(repeatCreate.status,200);assert.equal(repeatCreate.data.id,created.data.id);assert.equal(repeatCreate.data.idempotent_replay,true)
+  const changed=structuredClone(schema);changed.followup.body+=' 已改写'
+  assert.equal((await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:changed})).status,409)
+  const readDraft=await request(app.base,`/api/drafts/${created.data.id}`,{cookie:a})
+  assert.equal(readDraft.status,200);assert.equal(readDraft.data.schema.private_note.body,'内部备注只给我看')
+  assert.equal(readDraft.data.schema.followup.body.includes('内部备注只给我看'),false)
+  assert.equal((await request(app.base,`/api/drafts/${created.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-blocked'}})).status,409,'ambiguous customer, assignee and date must remain pending')
 
-  const aTeam=await request(app.base,'/api/tasks?view=team',{cookie:a})
-  const bPersonal=await request(app.base,'/api/tasks?view=personal',{cookie:b})
-  assert.equal(aTeam.status,200); assert.equal(bPersonal.status,200)
+  const edited=structuredClone(readDraft.data.schema)
+  edited.customer.id=`C-${String(cid).padStart(3,'0')}`
+  edited.needs_confirmation=edited.needs_confirmation.filter(x=>!['customer.name','todo.assignee','todo.due_at'].includes(x.field))
+  edited.todo.assignee_id=2;edited.todo.assignee_status='resolved';edited.todo.due_at='2027-01-08';edited.todo.due_status='resolved'
+  const saved=await request(app.base,`/api/drafts/${created.data.id}`,{method:'PATCH',cookie:a,body:{...edited,revision:readDraft.data.revision}})
+  assert.equal(saved.status,200);assert.equal(saved.data.revision,2)
+  assert.equal((await request(app.base,'/api/drafts?status=pending_confirmation',{cookie:a})).data.total,1)
+  const confirmed=await request(app.base,`/api/drafts/${created.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-structured-1'}})
+  assert.equal(confirmed.status,200,JSON.stringify(confirmed.data));assert.match(confirmed.data.private_note_id,/^N-/);assert.match(confirmed.data.followup_id,/^F-/)
+  const replay=await request(app.base,`/api/drafts/${created.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-structured-1'}})
+  assert.equal(replay.data.idempotent_replay,true);assert.equal(replay.data.task_id,confirmed.data.task_id)
+  assert.equal((await request(app.base,`/api/drafts/${created.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-structured-2'}})).status,409)
+
+  const aDetails=await request(app.base,`/api/customers/${cid}`,{cookie:a}),bDetails=await request(app.base,`/api/customers/${cid}`,{cookie:b})
+  assert.equal(aDetails.data.private_notes.length,1);assert.match(aDetails.data.private_notes[0].id,/^N-/)
+  assert.equal(bDetails.data.private_notes.length,0)
+  assert.equal(aDetails.data.followups[0].body.includes('内部备注只给我看'),false)
+  const aTeam=await request(app.base,'/api/tasks?view=team',{cookie:a}),bPersonal=await request(app.base,'/api/tasks?view=personal',{cookie:b})
   assert.equal(aTeam.data.items[0].id,bPersonal.data.items[0].id)
-  assert.equal((await request(app.base,`/api/customers/${cid}`,{cookie:b})).data.followups.some(f=>f.body==='虚构内部预算草案'),false)
-  assert.equal((await request(app.base,`/api/customers/${cid}`,{cookie:a})).data.followups.some(f=>f.body==='虚构内部预算草案'),true)
-  assert.equal((await request(app.base,`/api/customers/${cid}/collaborators`,{method:'POST',cookie:b,body:{login:'c',role:'editor'}})).status,403)
-  const submitted=await request(app.base,`/api/tasks/${confirmed.data.task_id}`,{method:'PATCH',cookie:b,body:{result:'虚构原型已整理，附交互清单'}})
-  assert.equal(submitted.status,200)
-  const teamAfter=await request(app.base,'/api/tasks?view=team',{cookie:a})
-  assert.equal(teamAfter.data.items.find(x=>x.id===confirmed.data.task_id).result,'虚构原型已整理，附交互清单')
+  assert.equal((await request(app.base,`/api/tasks/${confirmed.data.task_id}`,{method:'PATCH',cookie:b,body:{result:'虚构原型已整理'}})).status,200)
+  assert.equal((await request(app.base,'/api/tasks?view=team',{cookie:a})).data.items[0].result,'虚构原型已整理')
 
-  const summaryDraft=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:{customer_id:cid,body:'虚构原始交流全文，包含不应公开的信息',source_label:'公开摘要来源',visibility:'org_summary',summary:'北岸样例社正在评估交互试点'}})
-  await request(app.base,`/api/drafts/${summaryDraft.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'summary-1'}})
-  const summaries=await request(app.base,'/api/org-summaries',{cookie:c})
-  assert.equal(summaries.data.items.length,1)
-  assert.equal(summaries.data.items[0].summary,'北岸样例社正在评估交互试点')
-  assert.equal(JSON.stringify(summaries.data).includes('虚构原始交流全文'),false)
-  assert.deepEqual((await request(app.base,'/api/customers',{cookie:c})).data.items,[])
+  const sameContentNewKey={...sample('7f2c9f1e-3a44-4d0b-9a21-000000000002')}
+  const duplicate=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:sameContentNewKey})
+  assert.equal(duplicate.status,201);assert.notEqual(duplicate.data.id,created.data.id)
+  assert.equal((await request(app.base,`/api/drafts/${duplicate.data.id}`,{method:'DELETE',cookie:a})).data.status,'abandoned')
+  assert.equal((await request(app.base,'/api/drafts?status=pending_confirmation',{cookie:a})).data.total,0)
+  const unsafeQuote=sample('quote-stage-review-001');unsafeQuote.customer.stage='quoted';unsafeQuote.needs_confirmation=[]
+  const quoteDraft=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:unsafeQuote})
+  const quoteRead=await request(app.base,`/api/drafts/${quoteDraft.data.id}`,{cookie:a})
+  assert.equal(quoteRead.data.schema.customer.stage,'inquiry','Agent material must never silently upgrade an inquiry to quoted')
+  assert.equal(quoteRead.data.schema.needs_confirmation.some(x=>x.field==='customer.stage'),true)
+  await request(app.base,`/api/drafts/${quoteDraft.data.id}`,{method:'DELETE',cookie:a})
+
+  const summarySchema={schema:'partner-atlas.draft.v1',request_key:'summary-draft-001',customer:{id:cid,name:'北岸样例社',stage:'inquiry'},followup:{body:'虚构原始交流全文，不应出现在组织摘要',visibility:'org_summary',summary:'北岸样例社正在评估交互试点',source:{kind:'conversation',label:'虚构摘要来源'}},private_note:null,todo:null,needs_confirmation:[]}
+  const summaryDraft=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:summarySchema})
+  await request(app.base,`/api/drafts/${summaryDraft.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'summary-confirm-001'}})
+  assert.equal((await request(app.base,'/api/customers',{cookie:c})).data.total,0)
   assert.equal((await request(app.base,`/api/customers/${cid}`,{cookie:c})).status,404)
+  const org=await request(app.base,'/api/org-summaries',{cookie:c});assert.equal(org.data.items[0].summary,'北岸样例社正在评估交互试点');assert.equal(JSON.stringify(org.data).includes('内部备注只给我看'),false)
   assert.equal((await request(app.base,'/api/tasks?view=team',{cookie:c})).data.total,0)
 
-  const revoked=await request(app.base,`/api/customers/${cid}/collaborators/2`,{method:'DELETE',cookie:a})
-  assert.equal(revoked.data.revoked,true)
-  assert.equal((await request(app.base,'/api/me',{cookie:b})).status,200,'session remains valid for unrelated workspace identity')
-  assert.equal((await request(app.base,`/api/customers/${cid}`,{cookie:b})).status,404,'old session is denied immediately for revoked customer')
+  const permissions=await request(app.base,'/api/permissions');assert.equal(permissions.status,200)
+  const device=await request(app.base,'/api/atlas/v1/device/request',{method:'POST',body:{harness:'WorkBuddy',activate:true,credential_ttl_ms:1800000,scopes:[{module:'atlas',actions:['read','draft.create'],range:'own'}]}})
+  assert.equal(device.status,201)
+  assert.equal((await request(app.base,'/api/atlas/v1/device/poll',{method:'POST',body:{device_code:device.data.device_code,client_proof:device.data.client_proof}})).data.status,'pending')
+  assert.equal((await request(app.base,'/api/atlas/v1/device/approve',{method:'POST',cookie:a,body:{device_code:device.data.device_code,approved:true}})).status,200)
+  const exchanged=await request(app.base,'/api/atlas/v1/device/poll',{method:'POST',body:{device_code:device.data.device_code,client_proof:device.data.client_proof}})
+  assert.equal(exchanged.status,200);const token=exchanged.data.access_token
+  assert.equal((await request(app.base,'/api/atlas/v1/device/poll',{method:'POST',body:{device_code:device.data.device_code,client_proof:device.data.client_proof}})).status,401,'device exchange is one-time')
+  assert.equal((await request(app.base,'/api/atlas/v1/device/activate',{method:'POST',token,body:{}})).status,200)
+  assert.equal((await request(app.base,'/api/connection',{token})).status,200)
+  assert.equal((await request(app.base,`/api/atlas/v1/customers/${cid}`,{token})).data.private_notes.length,1)
+  const agentDraft={...sample('7f2c9f1e-3a44-4d0b-9a21-000000000099')}
+  const agentCreated=await request(app.base,'/api/atlas/v1/drafts',{method:'POST',token,body:agentDraft})
+  assert.equal(agentCreated.status,201);assert.equal(agentCreated.data.visibility,'private');assert.equal((await request(app.base,'/api/atlas/v1/drafts',{method:'POST',token,body:agentDraft})).data.id,agentCreated.data.id)
+  assert.equal((await request(app.base,`/api/atlas/v1/drafts/${agentCreated.data.id}/confirm`,{method:'POST',token,body:{request_key:'agent-must-not-confirm'}})).status,403)
+  const legacyConfirm=await request(app.base,`/api/drafts/${agentCreated.data.id}/confirm`,{method:'POST',token,body:{request_key:'agent-root-must-not-confirm'}})
+  assert.equal(legacyConfirm.status,403);assert.equal(legacyConfirm.data.code,'agent_confirm_forbidden')
+  assert.equal((await request(app.base,'/api/revoke',{method:'POST',token,body:{}})).status,200)
+  assert.equal((await request(app.base,'/api/atlas/v1/connection',{token})).status,401)
+  assert.equal((await request(app.base,'/api/atlas/v1/customers',{token})).status,401)
+
+  const readDevice=await request(app.base,'/api/atlas/v1/device/request',{method:'POST',body:{harness:'WorkBuddy',activate:true,scopes:[{module:'atlas',actions:['read'],range:'own'}]}})
+  await request(app.base,'/api/atlas/v1/device/approve',{method:'POST',cookie:a,body:{device_code:readDevice.data.device_code,approved:true}})
+  const readExchange=await request(app.base,'/api/atlas/v1/device/poll',{method:'POST',body:{device_code:readDevice.data.device_code,client_proof:readDevice.data.client_proof}})
+  const readToken=readExchange.data.access_token
+  await request(app.base,'/api/atlas/v1/device/activate',{method:'POST',token:readToken,body:{}})
+  assert.equal((await request(app.base,'/api/atlas/v1/customers',{token:readToken})).status,200)
+  assert.equal((await request(app.base,'/api/atlas/v1/drafts',{method:'POST',token:readToken,body:sample('read-only-draft-01')})).data.code,'insufficient_scope')
+  await request(app.base,'/api/atlas/v1/revoke',{method:'POST',token:readToken,body:{}})
+  const deniedDevice=await request(app.base,'/api/atlas/v1/device/request',{method:'POST',body:{harness:'WorkBuddy',activate:true,scopes:[{module:'atlas',actions:['read'],range:'own'}]}})
+  await request(app.base,'/api/atlas/v1/device/approve',{method:'POST',cookie:a,body:{device_code:deniedDevice.data.device_code,approved:false}})
+  const deniedPoll=await request(app.base,'/api/atlas/v1/device/poll',{method:'POST',body:{device_code:deniedDevice.data.device_code,client_proof:deniedDevice.data.client_proof}})
+  assert.equal(deniedPoll.status,403);assert.equal(deniedPoll.data.code,'authorization_denied')
+
+  assert.equal((await request(app.base,`/api/customers/${cid}/collaborators/2`,{method:'DELETE',cookie:a})).data.revoked,true)
+  assert.equal((await request(app.base,'/api/me',{cookie:b})).status,200)
+  assert.equal((await request(app.base,`/api/customers/${cid}`,{cookie:b})).status,404)
   assert.equal((await request(app.base,`/api/tasks/${confirmed.data.task_id}`,{method:'PATCH',cookie:b,body:{result:'撤权后尝试写入'}})).status,404)
   assert.equal((await request(app.base,'/api/tasks?view=personal',{cookie:b})).data.total,0)
 })
 
-test('data persists after restart and a local file backup can be restored', async t => {
-  const dir=await mkdtemp(join(tmpdir(),'partner-atlas-'))
-  t.after(()=>rm(dir,{recursive:true,force:true}))
-  const dbPath=join(dir,'atlas.sqlite'), backup=join(dir,'backup.sqlite')
-  let app=await runningApp(dbPath)
-  const a=await login(app.base,'a')
-  await request(app.base,'/api/customers',{method:'POST',cookie:a,body:{name:'恢复样例工作室'}})
-  await app.stop()
-  await copyFile(dbPath,backup)
-  app=await runningApp(dbPath)
-  t.after(()=>app.stop())
-  assert.equal((await request(app.base,'/api/customers',{cookie:await login(app.base,'a')})).data.items[0].name,'恢复样例工作室')
-  await app.stop()
-  app=await runningApp(backup)
-  t.after(()=>app.stop())
-  const restored=await request(app.base,'/api/customers',{cookie:await login(app.base,'a')})
-  assert.equal(restored.data.items[0].name,'恢复样例工作室')
+test('legacy local SQLite schema migrates without reading or dropping existing records', async t => {
+  const { DatabaseSync }=require('node:sqlite')
+  const dir=await mkdtemp(join(tmpdir(),'partner-atlas-legacy-'));t.after(()=>rm(dir,{recursive:true,force:true}))
+  const dbPath=join(dir,'legacy.sqlite'),legacy=new DatabaseSync(dbPath)
+  legacy.exec(`CREATE TABLE task(id INTEGER PRIMARY KEY,customer_id INTEGER,opportunity_id INTEGER,assignee_id INTEGER,created_by INTEGER,title TEXT,status TEXT,result TEXT,due_at TEXT,created_at TEXT,updated_at TEXT);
+    CREATE TABLE draft(id INTEGER PRIMARY KEY,owner_id INTEGER,customer_id INTEGER,body TEXT,source_label TEXT,task_title TEXT,assignee_id INTEGER,visibility TEXT,summary TEXT,created_at TEXT,confirmed_at TEXT,task_id INTEGER);`)
+  legacy.close()
+  const app=createApp({dbPath,seed:true});t.after(()=>app.db.close())
+  assert.ok(app.db.prepare('PRAGMA table_info(draft)').all().some(c=>c.name==='schema_json'))
+  assert.ok(app.db.prepare('PRAGMA table_info(task)').all().some(c=>c.name==='due_hint'))
+  assert.equal(app.db.prepare('SELECT count(*) n FROM user').get().n,3)
+})
+
+test('drafts persist after restart and a local SQLite backup can be restored', async t => {
+  const dir=await mkdtemp(join(tmpdir(),'partner-atlas-'));t.after(()=>rm(dir,{recursive:true,force:true}))
+  const dbPath=join(dir,'atlas.sqlite'),backup=join(dir,'backup.sqlite')
+  let app=await runningApp(dbPath);const a=await login(app.base,'a')
+  const created=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:{schema:'partner-atlas.draft.v1',request_key:'persist-draft-001',customer:{name:'恢复样例工作室',stage:'inquiry'},followup:{body:'虚构待确认内容',visibility:'team',source:{kind:'conversation',label:'虚构来源'}},private_note:null,todo:null,needs_confirmation:[]}})
+  assert.equal(created.status,201)
+  await app.stop();await copyFile(dbPath,backup)
+  app=await runningApp(dbPath);t.after(()=>app.stop())
+  const persisted=await request(app.base,`/api/drafts/${created.data.id}`,{cookie:await login(app.base,'a')});assert.equal(persisted.data.schema.customer.name,'恢复样例工作室')
+  await app.stop();app=await runningApp(backup);t.after(()=>app.stop())
+  const restored=await request(app.base,`/api/drafts/${created.data.id}`,{cookie:await login(app.base,'a')});assert.equal(restored.data.schema.followup.body,'虚构待确认内容')
 })

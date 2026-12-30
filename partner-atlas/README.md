@@ -36,11 +36,13 @@ npm start
 
 ## Agent 草稿接口
 
-- `GET /api/agent/authorization` 返回当前已登录 actor、允许的查询/私有草稿能力及“写入需用户确认”标记。
-- `POST /api/drafts` 在登录用户名下保存待确认草稿；草稿内容不会自动成为正式跟进。
-- `POST /api/drafts/:id/confirm` 需要 `request_key`，在一个 SQLite 事务里写跟进、来源、可选任务和回执。相同 key/payload 返回原回执，改 payload 返回 409。
+- `GET /api/atlas/v1/permissions` 列出只有 `atlas.read`、`atlas.draft.create` 两个 `own` scope。`POST /api/atlas/v1/device/request` 发起授权；浏览器登录后打开返回的 `verification_uri` 并批准，WorkBuddy 用 `device/poll` 交换一次性凭证，再经 `device/activate` 激活。token 只以 hash 存 SQLite；客户端凭证放本机 Keychain。
+- `GET /api/atlas/v1/connection` 只回身份、scope、宿主与过期时间。`POST /api/atlas/v1/revoke` 撤销当前 Agent 凭证，后续请求返回 401；该路由不需要业务 scope。
+- Agent 查询走 `/api/atlas/v1/customers`、`/customers/:id` 和 `/tasks?view=personal|team`。服务端按已授权 actor 的 owner/member 关系过滤搜索、总数、详情和任务；私密备注只返回给作者。
+- `POST /api/atlas/v1/drafts` 接受 `partner-atlas.draft.v1`，从凭证推导 owner，Agent 创建的草稿只有 owner 可见；同 actor/operation/request_key 同参数返回原 `draft_id`，改参数返回 409。`GET /api/atlas/v1/drafts/:id` 仅可读取本人草稿。
+- 网页会话可用 `GET /api/drafts?status=pending_confirmation` 列表、`GET/PATCH/DELETE /api/drafts/:id` 重新打开、修订或放弃。正式确认 `POST /api/drafts/:id/confirm` 只接受网页登录会话，Agent token 返回 403；确认事务分别写 team followup、私密备注 `N-…`、来源与可选任务。重复 request key 返回同一批 ID，冲突为 409。
 
-这是后续接入 #60 调研结果的最小本地接口，不包含宿主认证适配器或跨应用凭证。
+WorkBuddy Skill 源码和真实宿主验收步骤见 [skills/partner-atlas/README.md](../skills/partner-atlas/README.md)。宿主安装、真实浏览器批准和 Keychain 读取仍须独立验收。
 
 ## 测试范围和限制
 

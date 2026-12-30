@@ -9,7 +9,7 @@ const json = (res, status, body, headers = {}) => {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...headers })
   res.end(JSON.stringify(body))
 }
-const fail = (status, message) => Object.assign(new Error(message), { status })
+const fail = (status, message, code) => Object.assign(new Error(message), { status, code: code || ({401:'unauthorized',403:'forbidden',404:'not_found',409:'conflict'}[status] || 'invalid_request') })
 const cookieName = 'atlas_session'
 
 export function createApp({ dbPath = ':memory:', seed = true } = {}) {
@@ -26,15 +26,26 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
     CREATE TABLE IF NOT EXISTS customer_tag(customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, tag_id INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE, PRIMARY KEY(customer_id,tag_id));
     CREATE TABLE IF NOT EXISTS opportunity(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, title TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'inquiry', amount REAL, next_step TEXT NOT NULL DEFAULT '', due_at TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS source(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL, external_ref TEXT, created_by INTEGER NOT NULL REFERENCES user(id), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE IF NOT EXISTS private_note(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, author_id INTEGER NOT NULL REFERENCES user(id), body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS followup(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, author_id INTEGER NOT NULL REFERENCES user(id), body TEXT NOT NULL, visibility TEXT NOT NULL CHECK(visibility IN ('private','team','org_summary')), summary TEXT, source_id INTEGER REFERENCES source(id), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-    CREATE TABLE IF NOT EXISTS task(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, opportunity_id INTEGER REFERENCES opportunity(id), assignee_id INTEGER NOT NULL REFERENCES user(id), created_by INTEGER NOT NULL REFERENCES user(id), title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','done')), result TEXT, due_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-    CREATE TABLE IF NOT EXISTS draft(id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES user(id), customer_id INTEGER REFERENCES customer(id), body TEXT NOT NULL, source_label TEXT NOT NULL, task_title TEXT, assignee_id INTEGER REFERENCES user(id), visibility TEXT NOT NULL DEFAULT 'team' CHECK(visibility IN ('private','team','org_summary')), summary TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, confirmed_at TEXT, task_id INTEGER);
+    CREATE TABLE IF NOT EXISTS task(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, opportunity_id INTEGER REFERENCES opportunity(id), assignee_id INTEGER NOT NULL REFERENCES user(id), created_by INTEGER NOT NULL REFERENCES user(id), title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','done')), result TEXT, due_at TEXT, due_hint TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE IF NOT EXISTS draft(id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES user(id), customer_id INTEGER REFERENCES customer(id), body TEXT NOT NULL, source_label TEXT NOT NULL, task_title TEXT, assignee_id INTEGER REFERENCES user(id), visibility TEXT NOT NULL DEFAULT 'team' CHECK(visibility IN ('private','team','org_summary')), summary TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, confirmed_at TEXT, task_id INTEGER, schema_json TEXT, status TEXT NOT NULL DEFAULT 'pending_confirmation', revision INTEGER NOT NULL DEFAULT 1, confirm_request_key TEXT, confirm_response_json TEXT);
     CREATE TABLE IF NOT EXISTS request_receipt(actor_id INTEGER NOT NULL REFERENCES user(id), request_key TEXT NOT NULL, payload_hash TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(actor_id,request_key));
+    CREATE TABLE IF NOT EXISTS idempotency_receipt(actor_id INTEGER NOT NULL REFERENCES user(id), operation TEXT NOT NULL, request_key TEXT NOT NULL, payload_hash TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(actor_id,operation,request_key));
+    CREATE TABLE IF NOT EXISTS device_auth(device_hash TEXT PRIMARY KEY, proof_hash TEXT NOT NULL, harness TEXT NOT NULL, scopes_json TEXT NOT NULL, credential_ttl INTEGER NOT NULL, expires_at INTEGER NOT NULL, status TEXT NOT NULL, user_id INTEGER REFERENCES user(id), exchange_token TEXT, created_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS agent_token(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES user(id), harness TEXT NOT NULL, scopes_json TEXT NOT NULL, expires_at INTEGER NOT NULL, activated_at INTEGER, revoked_at INTEGER, created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_customer_owner ON customer(owner_id);
     CREATE INDEX IF NOT EXISTS idx_membership_user ON membership(user_id,customer_id);
     CREATE INDEX IF NOT EXISTS idx_followup_customer ON followup(customer_id,created_at);
     CREATE INDEX IF NOT EXISTS idx_task_assignee ON task(assignee_id,status);
   `)
+  ensureColumn(db, 'task', 'due_hint', 'TEXT')
+  ensureColumn(db, 'draft', 'schema_json', 'TEXT')
+  ensureColumn(db, 'draft', 'status', "TEXT NOT NULL DEFAULT 'pending_confirmation'")
+  ensureColumn(db, 'draft', 'revision', 'INTEGER NOT NULL DEFAULT 1')
+  ensureColumn(db, 'draft', 'confirm_request_key', 'TEXT')
+  ensureColumn(db, 'draft', 'confirm_response_json', 'TEXT')
+  db.exec('CREATE INDEX IF NOT EXISTS idx_draft_owner ON draft(owner_id,status,created_at); CREATE INDEX IF NOT EXISTS idx_private_note_customer ON private_note(customer_id,created_at);')
   if (seed && !db.prepare('SELECT 1 FROM user LIMIT 1').get()) {
     const add = db.prepare('INSERT INTO user(login,display_name,password_hash,organization_id) VALUES(?,?,?,1)')
     for (const [login, name] of [['a','Alex 负责人'],['b','Bailey 协作者'],['c','Casey 同组织成员']]) add.run(login, name, passwordHash('atlas-demo-2026'))
@@ -45,6 +56,9 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
       const path = url.pathname
       if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(readFileSync(join(import.meta.dirname, 'public', 'index.html'))); return
+      }
+      if (req.method === 'GET' && path === '/authorize') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(readFileSync(join(import.meta.dirname, 'public', 'authorize.html'))); return
       }
       if (req.method === 'GET' && path === '/api/health') return json(res, 200, { ok: true })
       if (req.method === 'POST' && path === '/api/login') {
@@ -59,17 +73,116 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
         const token = readCookie(req, cookieName); if (token) db.prepare('UPDATE session SET revoked_at=? WHERE token_hash=?').run(Date.now(), hash(token))
         return json(res, 200, { ok: true }, { 'set-cookie': `${cookieName}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` })
       }
+      const apiV1Aliases=new Set(['/api/permissions','/api/device/request','/api/device/poll','/api/device/approve','/api/device/inspect','/api/device/activate','/api/connection','/api/revoke'])
+      const prefixedV1=path==='/api/atlas/v1'||path.startsWith('/api/atlas/v1/')
+      const v1 = prefixedV1 || apiV1Aliases.has(path)
+      const route = prefixedV1 ? path.slice('/api/atlas/v1'.length) || '/' : v1 ? path.slice('/api'.length) : path
+      if (v1 && req.method === 'GET' && route === '/permissions') return json(res,200,{modules:[{module:'atlas',actions:['read','draft.create'],ranges:['own']}]})
+      if (v1 && req.method === 'POST' && route === '/device/request') {
+        const body=await readBody(req), scopes=normalizeScopes(body.scopes)
+        if(body.activate!==true) throw fail(400,'activate must be true')
+        if(!scopes) throw fail(400,'unsupported_scope')
+        const ttl=Math.min(Math.max(Number(body.credential_ttl_ms)||1800000,60000),86400000)
+        const device= randomBytes(24).toString('base64url'), proof=randomBytes(32).toString('base64url'), now=Date.now()
+        db.prepare('INSERT INTO device_auth(device_hash,proof_hash,harness,scopes_json,credential_ttl,expires_at,status,created_at) VALUES(?,?,?,?,?,?,?,?)').run(hash(device),hash(proof),String(body.harness||'WorkBuddy'),JSON.stringify(scopes),ttl,now+600000,'pending',now)
+        return json(res,201,{device_code:device,client_proof:proof,verification_uri:`http://127.0.0.1:${app.address?.()?.port || process.env.PORT || 3030}/authorize?device_code=${encodeURIComponent(device)}`,expires_in:600,interval:2})
+      }
+      if (v1 && req.method === 'POST' && route === '/device/poll') {
+        const body=await readBody(req),deviceHash=hash(String(body.device_code||''));db.exec('BEGIN IMMEDIATE')
+        try{
+          const device=db.prepare('SELECT * FROM device_auth WHERE device_hash=?').get(deviceHash)
+          if(!device||device.expires_at<Date.now()||device.proof_hash!==hash(String(body.client_proof||'')))throw fail(401,'invalid_device_authorization','invalid_device_authorization')
+          if(device.status==='denied')throw fail(403,'authorization_denied','authorization_denied')
+          if(device.status==='pending'){db.exec('COMMIT');return json(res,200,{status:'pending',interval:2})}
+          if(device.status!=='approved')throw fail(401,'device_authorization_consumed')
+          const token=randomBytes(32).toString('base64url'),expires=Date.now()+device.credential_ttl
+          db.prepare('INSERT INTO agent_token(token_hash,user_id,harness,scopes_json,expires_at,created_at) VALUES(?,?,?,?,?,?)').run(hash(token),device.user_id,device.harness,device.scopes_json,expires,Date.now())
+          db.prepare("UPDATE device_auth SET status='consumed',exchange_token=NULL WHERE device_hash=? AND status='approved'").run(deviceHash)
+          const user=db.prepare('SELECT id,login,display_name FROM user WHERE id=?').get(device.user_id);db.exec('COMMIT')
+          return json(res,200,{access_token:token,token_type:'Bearer',service:'partner-atlas',user,scopes:JSON.parse(device.scopes_json),expires_at:expires,activation_required:true})
+        }catch(error){db.exec('ROLLBACK');throw error}
+      }
+      if (v1 && req.method === 'POST' && route === '/device/approve') {
+        const actor=requireActor(req,db),body=await readBody(req),device=db.prepare('SELECT * FROM device_auth WHERE device_hash=?').get(hash(String(body.device_code||'')))
+        if(!device||device.expires_at<Date.now()||device.status!=='pending') throw fail(404,'device request not found')
+        db.prepare('UPDATE device_auth SET user_id=?,status=? WHERE device_hash=?').run(actor.id,body.approved===false?'denied':'approved',device.device_hash)
+        return json(res,200,{approved:body.approved!==false,user:{id:actor.id,name:actor.display_name},scopes:JSON.parse(device.scopes_json)})
+      }
+      if (v1 && req.method === 'GET' && route === '/device/inspect') {
+        const device=db.prepare('SELECT harness,scopes_json,expires_at,status FROM device_auth WHERE device_hash=?').get(hash(String(url.searchParams.get('device_code')||'')))
+        if(!device||device.expires_at<Date.now()||device.status!=='pending')throw fail(404,'device request expired or unavailable')
+        return json(res,200,{harness:device.harness,scopes:JSON.parse(device.scopes_json),expires_at:device.expires_at})
+      }
+      if (v1 && req.method === 'POST' && route === '/device/activate') {
+        const token=readBearer(req),row=token&&db.prepare('SELECT * FROM agent_token WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?').get(hash(token),Date.now())
+        if(!row) throw fail(401,'credential_invalid_or_revoked')
+        db.prepare('UPDATE agent_token SET activated_at=coalesce(activated_at,?) WHERE token_hash=?').run(Date.now(),hash(token))
+        return json(res,200,{activated:true,expires_at:row.expires_at})
+      }
+      if (v1 && req.method === 'GET' && route === '/connection') {
+        const token=readBearer(req),row=token&&db.prepare('SELECT * FROM agent_token WHERE token_hash=? AND revoked_at IS NULL AND expires_at>? AND activated_at IS NOT NULL').get(hash(token),Date.now())
+        if(!row) throw fail(401,'credential_invalid_or_revoked')
+        const user=db.prepare('SELECT id,login,display_name FROM user WHERE id=?').get(row.user_id)
+        return json(res,200,{connected:true,service:'partner-atlas',user,harness:row.harness,scopes:JSON.parse(row.scopes_json),expires_at:row.expires_at})
+      }
+      if (v1 && req.method === 'POST' && route === '/revoke') {
+        const token=readBearer(req)
+        if(token){const result=db.prepare('UPDATE agent_token SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL').run(Date.now(),hash(token));if(!result.changes)throw fail(401,'credential_invalid_or_revoked');return json(res,200,{revoked:true})}
+        const actor=requireActor(req,db),body=await readBody(req)
+        const result=db.prepare('UPDATE agent_token SET revoked_at=? WHERE user_id=? AND token_hash=? AND revoked_at IS NULL').run(Date.now(),actor.id,hash(String(body.access_token||'')))
+        if(!result.changes)throw fail(404,'credential not found');return json(res,200,{revoked:true})
+      }
+      if (v1 && (route==='/customers' || /^\/customers\/\d+$/.test(route) || route==='/tasks')) {
+        const context=agentContext(req,db,'read')
+        if(req.method==='GET'&&route==='/customers'){
+          const q=`%${url.searchParams.get('q')||''}%`,rows=db.prepare(`SELECT c.id,c.name,c.owner_id,c.stage,c.next_step,c.version,c.updated_at,u.display_name owner_name FROM customer c JOIN user u ON u.id=c.owner_id WHERE c.organization_id=? AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) AND (c.name LIKE ? OR c.next_step LIKE ?) ORDER BY c.updated_at DESC`).all(context.actor.organization_id,context.actor.id,context.actor.id,q,q)
+          return json(res,200,{items:rows,total:rows.length})
+        }
+        if(req.method==='GET'&&route==='/tasks'){
+          const view=url.searchParams.get('view')||'personal',sql=view==='personal'?`SELECT t.*,c.name customer_name FROM task t JOIN customer c ON c.id=t.customer_id WHERE t.assignee_id=? AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) ORDER BY t.id DESC`:`SELECT t.*,c.name customer_name FROM task t JOIN customer c ON c.id=t.customer_id WHERE c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=? AND m.role IN ('manager','editor')) ORDER BY t.id DESC`,args=view==='personal'?[context.actor.id,context.actor.id,context.actor.id]:[context.actor.id,context.actor.id]
+          const items=db.prepare(sql).all(...args);return json(res,200,{items,total:items.length})
+        }
+        const id=Number(route.split('/').at(-1)),customer=customerView(db,context.actor.id,id)
+        return json(res,200,serializeCustomer(customer))
+      }
+      if (v1 && req.method==='POST' && route==='/drafts') {
+        const context=agentContext(req,db,'draft.create'),body=await readBody(req),draft=normalizeDraft(body,context.actor,db,{forcePrivate:true})
+        const created=createDraft(db,context.actor.id,draft,body.request_key,hash(stable(body)));return json(res,created.status,created.data)
+      }
+      if (v1 && req.method==='GET' && /^\/drafts\/\d+$/.test(route)) {
+        const context=agentContext(req,db,'read'),draft=getDraft(db,context.actor.id,Number(route.split('/').at(-1)))
+        if(!draft)throw fail(404,'draft not found');return json(res,200,draft)
+      }
+      if(v1 && req.method==='POST' && /^\/drafts\/\d+\/confirm$/.test(route)) {
+        const token=readBearer(req),valid=token&&db.prepare('SELECT 1 FROM agent_token WHERE token_hash=? AND revoked_at IS NULL AND expires_at>? AND activated_at IS NOT NULL').get(hash(token),Date.now())
+        if(valid)throw fail(403,'agent_confirm_forbidden','agent_confirm_forbidden')
+      }
+      if(!v1&&req.method==='POST'&&/^\/api\/drafts\/\d+\/confirm$/.test(path)){
+        const token=readBearer(req),valid=token&&db.prepare('SELECT 1 FROM agent_token WHERE token_hash=? AND revoked_at IS NULL AND expires_at>? AND activated_at IS NOT NULL').get(hash(token),Date.now())
+        if(valid)throw fail(403,'agent_confirm_forbidden','agent_confirm_forbidden')
+      }
       const actor = requireActor(req, db)
       if (req.method === 'GET' && path === '/api/me') return json(res, 200, { id: actor.id, name: actor.display_name, login: actor.login })
-      if (req.method === 'GET' && path === '/api/agent/authorization') return json(res, 200, { actor_id: actor.id, can_create_private_draft: true, can_query_customers: true, write_requires_user_confirmation: true })
-      if (req.method === 'POST' && path === '/api/drafts') {
-        const body = await readBody(req)
-        const visibility = body.visibility || 'team'
-        if (!['private','team','org_summary'].includes(visibility)) throw fail(400, '跟进范围不正确')
-        if (body.customer_id && !canAccess(db, actor.id, Number(body.customer_id))) throw fail(404, '客户不存在')
-        const result = db.prepare('INSERT INTO draft(owner_id,customer_id,body,source_label,task_title,assignee_id,visibility,summary) VALUES(?,?,?,?,?,?,?,?)').run(actor.id, body.customer_id || null, required(body.body,'草稿内容不能为空'), required(body.source_label || '手动粘贴','来源不能为空'), body.task_title || null, body.assignee_id || null, visibility, body.summary || null)
-        return json(res, 201, { id: Number(result.lastInsertRowid), status: 'pending_confirmation' })
+      if (req.method === 'GET' && path === '/api/drafts') {
+        const status=url.searchParams.get('status')||'pending_confirmation',items=db.prepare('SELECT * FROM draft WHERE owner_id=? AND status=? ORDER BY id DESC').all(actor.id,status).map(row=>getDraft(db,actor.id,row.id))
+        return json(res,200,{items,total:items.length})
       }
+      if (req.method === 'POST' && path === '/api/drafts') {
+        const body=await readBody(req),draft=normalizeDraft(body,actor,db)
+        const created=createDraft(db,actor.id,draft,body.request_key,hash(stable(body)));return json(res,created.status,created.data)
+      }
+      const draftMatch=path.match(/^\/api\/drafts\/(\d+)$/)
+      if(draftMatch && req.method==='GET') {const draft=getDraft(db,actor.id,Number(draftMatch[1]));if(!draft)throw fail(404,'草稿不存在');return json(res,200,draft)}
+      if(draftMatch && req.method==='PATCH') {
+        const body=await readBody(req),current=db.prepare('SELECT * FROM draft WHERE id=? AND owner_id=?').get(Number(draftMatch[1]),actor.id)
+        if(!current || current.status!=='pending_confirmation')throw fail(404,'待确认草稿不存在')
+        if(Number(body.revision)!==current.revision)throw fail(409,'草稿版本冲突')
+        const editable={...body};delete editable.revision
+        const draft=normalizeDraft(body.schema?editable:{...editable,body:body.body??current.body,source_label:body.source_label??current.source_label,visibility:body.visibility??current.visibility,customer_id:body.customer_id??current.customer_id,task_title:body.task_title??current.task_title,assignee_id:body.assignee_id??current.assignee_id,summary:body.summary??current.summary},actor,db)
+        db.prepare('UPDATE draft SET customer_id=?,body=?,source_label=?,task_title=?,assignee_id=?,visibility=?,summary=?,schema_json=?,revision=revision+1 WHERE id=? AND owner_id=? AND revision=?').run(draft.customer_id,draft.body,draft.source_label,draft.task_title,draft.assignee_id,draft.visibility,draft.summary,JSON.stringify(draft.schema),current.id,actor.id,current.revision)
+        return json(res,200,getDraft(db,actor.id,current.id))
+      }
+      if(draftMatch && req.method==='DELETE') {const result=db.prepare("UPDATE draft SET status='abandoned' WHERE id=? AND owner_id=? AND status='pending_confirmation'").run(Number(draftMatch[1]),actor.id);if(!result.changes)throw fail(404,'待确认草稿不存在');return json(res,200,{id:Number(draftMatch[1]),status:'abandoned'})}
       const confirmMatch = path.match(/^\/api\/drafts\/(\d+)\/confirm$/)
       if (req.method === 'POST' && confirmMatch) {
         const body = await readBody(req); const key = required(body.request_key, '缺少 request_key')
@@ -158,7 +271,7 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
       }
       throw fail(404,'接口不存在')
     } catch (error) {
-      json(res,error.status || 500,{error:error.status?error.message:'服务内部错误'})
+      json(res,error.status || 500,{error:error.status?error.message:'服务内部错误',code:error.status?(error.code||'request_failed'):'internal_error',...(error.details?{details:error.details}:{})})
     }
   })
   return { server: app, db, close: () => { app.close(); db.close() } }
@@ -168,7 +281,10 @@ function passwordHash(password) { const salt=randomBytes(16).toString('hex'); re
 function verifyPassword(password,stored) { try { const [salt,expected]=stored.split(':'); const actual=scryptSync(password,salt,64); const wanted=Buffer.from(expected,'hex'); return actual.length===wanted.length && timingSafeEqual(actual,wanted) } catch { return false } }
 async function readBody(req) { let raw=''; for await (const chunk of req) { raw+=chunk; if(raw.length>1_000_000) throw fail(413,'请求过大') }; try{return raw?JSON.parse(raw):{}}catch{throw fail(400,'JSON 格式不正确')} }
 function readCookie(req,name) { return (req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1) || '' }
+function readBearer(req){const match=String(req.headers.authorization||'').match(/^Bearer\s+(.+)$/i);return match?.[1]||''}
 function requireActor(req,db) { const token=readCookie(req,cookieName); if(!token) throw fail(401,'请先登录'); const session=db.prepare('SELECT user_id FROM session WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?').get(hash(token),Date.now()); if(!session) throw fail(401,'登录已失效，请重新登录'); const actor=db.prepare('SELECT * FROM user WHERE id=? AND active=1').get(session.user_id); if(!actor) throw fail(401,'登录已失效，请重新登录'); return actor }
+function agentContext(req,db,action){const token=readBearer(req);if(!token)throw fail(401,'agent credential required');const row=db.prepare('SELECT * FROM agent_token WHERE token_hash=? AND revoked_at IS NULL AND expires_at>? AND activated_at IS NOT NULL').get(hash(token),Date.now());if(!row)throw fail(401,'credential_invalid_or_revoked','credential_invalid_or_revoked');const scopes=JSON.parse(row.scopes_json);if(action&&!scopes.some(s=>s.module==='atlas'&&s.actions.includes(action)&&s.range==='own'))throw fail(403,'insufficient_scope','insufficient_scope');const actor=db.prepare('SELECT * FROM user WHERE id=? AND active=1').get(row.user_id);if(!actor)throw fail(401,'credential_invalid_or_revoked','credential_invalid_or_revoked');return{actor,token:row,scopes}}
+function normalizeScopes(scopes){if(!Array.isArray(scopes)||!scopes.length)return null;const allowed=new Set(['read','draft.create']),normalized=[];for(const s of scopes){if(s?.module!=='atlas'||s.range!=='own'||!Array.isArray(s.actions)||!s.actions.length||s.actions.some(a=>!allowed.has(a)))return null;for(const action of s.actions)if(!normalized.some(x=>x.module==='atlas'&&x.range==='own'&&x.actions.includes(action)))normalized.push({module:'atlas',actions:[action],range:'own'})}return normalized}
 function required(value,message) { if(typeof value!=='string' || !value.trim()) throw fail(400,message); return value.trim() }
 const isOwner=(db,cid,uid)=>!!db.prepare('SELECT 1 FROM customer WHERE id=? AND owner_id=?').get(cid,uid)
 const isMember=(db,cid,uid)=>!!db.prepare('SELECT 1 FROM membership WHERE customer_id=? AND user_id=?').get(cid,uid)
@@ -183,38 +299,156 @@ function customerView(db,uid,cid) {
   customer.members=db.prepare('SELECT u.id,u.login,u.display_name,m.role FROM membership m JOIN user u ON u.id=m.user_id WHERE m.customer_id=? ORDER BY u.id').all(cid)
   customer.opportunities=db.prepare('SELECT * FROM opportunity WHERE customer_id=? ORDER BY id').all(cid)
   customer.followups=db.prepare("SELECT f.id,f.author_id,f.body,f.visibility,f.summary,f.source_id,f.created_at,u.display_name author_name,s.kind source_kind,s.label source_label FROM followup f JOIN user u ON u.id=f.author_id LEFT JOIN source s ON s.id=f.source_id WHERE f.customer_id=? AND (f.visibility='team' OR f.visibility='org_summary' OR f.author_id=?) ORDER BY f.id").all(cid,uid)
+  customer.private_notes=db.prepare('SELECT n.id,n.author_id,n.body,n.created_at,u.display_name author_name FROM private_note n JOIN user u ON u.id=n.author_id WHERE n.customer_id=? AND n.author_id=? ORDER BY n.id').all(cid,uid).map(n=>({...n,id:`N-${n.id}`}))
   customer.tasks=db.prepare('SELECT t.*,u.display_name assignee_name FROM task t JOIN user u ON u.id=t.assignee_id WHERE t.customer_id=? ORDER BY t.id').all(cid)
   return customer
 }
-function confirmDraft(db,actorId,draftId,key,confirmation) {
-  const draft=db.prepare('SELECT * FROM draft WHERE id=? AND owner_id=?').get(draftId,actorId)
-  if(!draft) throw fail(404,'草稿不存在')
-  const payload=JSON.stringify({draftId,customer_id:confirmation.customer_id ?? draft.customer_id,visibility:confirmation.visibility ?? draft.visibility,summary:confirmation.summary ?? draft.summary,assignee_id:confirmation.assignee_id ?? draft.assignee_id,task_title:confirmation.task_title ?? draft.task_title})
-  const payloadHash=hash(payload)
+function ensureColumn(db,table,column,definition){const columns=db.prepare(`PRAGMA table_info(${table})`).all();if(!columns.some(c=>c.name===column))db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)}
+const stable=value=>Array.isArray(value)?`[${value.map(stable).join(',')}]`:value&&typeof value==='object'?`{${Object.keys(value).sort().map(k=>`${JSON.stringify(k)}:${stable(value[k])}`).join(',')}}`:JSON.stringify(value)
+function normalizeDraft(input,actor,db,{forcePrivate=false}={}){
+  let schema
+  if(input?.schema==='partner-atlas.draft.v1')schema=structuredClone(input)
+  else{const privateMode=input.visibility==='private';schema={schema:'partner-atlas.draft.v1',request_key:input.request_key,customer:{...(input.customer||{}),id:input.customer_id||input.customer?.id||null,name:input.customer_name||input.customer?.name||'',stage:input.stage||input.customer?.stage||'inquiry',stage_source:input.stage_source||input.customer?.stage_source||'manual'},followup:input.followup||(!privateMode&&input.body?{body:input.body,visibility:input.visibility||'team',source:{kind:'manual',label:input.source_label||'手动录入'}}:null),private_note:input.private_note||(privateMode&&input.body?{body:input.body,visibility:'private'}:null),todo:input.todo||(input.task_title?{title:input.task_title,assignee_id:input.assignee_id||null,due_at:input.due_at||null,due_hint:input.due_hint||null}:null),needs_confirmation:input.needs_confirmation||[]}}
+  if(schema.schema!=='partner-atlas.draft.v1')throw fail(400,'unsupported_draft_schema')
+  schema.request_key=required(String(input.request_key||schema.request_key||''),'缺少 request_key');schema.customer=schema.customer&&typeof schema.customer==='object'&&!Array.isArray(schema.customer)?schema.customer:{};schema.followup=schema.followup&&typeof schema.followup==='object'&&!Array.isArray(schema.followup)?schema.followup:null;schema.private_note=schema.private_note&&typeof schema.private_note==='object'&&!Array.isArray(schema.private_note)?schema.private_note:null;schema.todo=schema.todo&&typeof schema.todo==='object'&&!Array.isArray(schema.todo)?schema.todo:null;schema.needs_confirmation=Array.isArray(schema.needs_confirmation)?schema.needs_confirmation.filter(n=>n&&typeof n==='object'):[]
+  if(schema.customer.id){const idMatch=String(schema.customer.id).match(/^C-(\d+)$/i),parsed=idMatch?Number(idMatch[1]):Number(schema.customer.id);if(!Number.isSafeInteger(parsed)||parsed<1)throw fail(400,'customer.id must be a numeric ID or C- ID');schema.customer.id=parsed}
+  schema.customer.name=String(schema.customer.name||'').trim();if(!schema.customer.name&&!schema.customer.id)throw fail(400,'customer.name is required')
+  if(schema.followup){schema.followup.body=required(String(schema.followup.body||''),'followup.body is required');schema.followup.visibility=schema.followup.visibility||'team';if(!['team','org_summary'].includes(schema.followup.visibility))throw fail(400,'private text belongs in private_note');schema.followup.source={kind:String(schema.followup.source?.kind||'manual'),label:String(schema.followup.source?.label||'WorkBuddy 对话')}}
+  if(schema.private_note){schema.private_note.body=required(String(schema.private_note.body||''),'private_note.body is required');schema.private_note.visibility='private'}
+  if(schema.todo){schema.todo.title=String(schema.todo.title||'').trim();schema.todo.assignee_hint=String(schema.todo.assignee_hint||'');schema.todo.due_hint=String(schema.todo.due_hint||'');if(schema.todo.due_at&&!/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(schema.todo.due_at))throw fail(400,'todo.due_at must be an ISO date');if(schema.todo.assignee_hint&&!schema.todo.assignee_id&&schema.todo.assignee_status!=='resolved'&&!schema.needs_confirmation.some(n=>n.field==='todo.assignee'))schema.needs_confirmation.push({field:'todo.assignee',reason:'display_name_ambiguous',candidates:[]});if(schema.todo.due_hint&&!schema.todo.due_at&&schema.todo.due_status!=='resolved'&&!schema.needs_confirmation.some(n=>n.field==='todo.due_at'))schema.needs_confirmation.push({field:'todo.due_at',reason:'relative_date',raw:schema.todo.due_hint})}
+  schema.needs_confirmation=schema.needs_confirmation.filter(n=>!(n.field==='customer.name'&&schema.customer.id)&&!(n.field==='todo.assignee'&&schema.todo?.assignee_id)&&!(n.field==='todo.due_at'&&schema.todo?.due_at))
+  if(schema.customer.stage==='quoted'){schema.customer.stage='inquiry';if(!schema.needs_confirmation.some(n=>n.field==='customer.stage'))schema.needs_confirmation.push({field:'customer.stage',reason:'inquiry_not_quoted'})}
+  if(!['lead','inquiry','qualified'].includes(schema.customer.stage||'inquiry'))throw fail(400,'unsupported customer stage')
+  if(schema.customer.id){const c=db.prepare('SELECT id,name FROM customer WHERE id=?').get(Number(schema.customer.id));if(!c||!canEdit(db,actor.id,c.id))throw fail(404,'customer not found');schema.customer.name=c.name}
+  else if(schema.customer.name){const candidates=db.prepare('SELECT id,name FROM customer WHERE organization_id=? AND lower(name)=lower(?) AND (owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=customer.id AND m.user_id=?))').all(actor.organization_id,schema.customer.name,actor.id,actor.id);if(candidates.length&&!schema.needs_confirmation.some(n=>n.field==='customer.name'))schema.needs_confirmation.push({field:'customer.name',reason:'possible_duplicate',candidates:candidates.map(c=>`C-${String(c.id).padStart(3,'0')} ${c.name}`)})}
+  schema.customer.owner_id=actor.id;if(schema.private_note)schema.private_note.visibility='private'
+  const customer_id=Number(schema.customer.id)||null,body=[schema.followup?.body,schema.private_note?.body].filter(Boolean).join('\n\n'),source_label=schema.followup?.source?.label||'WorkBuddy 草稿',visibility=forcePrivate?'private':(schema.followup?.visibility||'private'),task_title=schema.todo?.title||null,assignee_id=Number(schema.todo?.assignee_id)||null,summary=schema.followup?.summary||null
+  return{schema,customer_id,body:body||'(待确认草稿)',source_label,visibility,task_title,assignee_id,summary}
+}
+function createDraft(db, actorId, draft, key, payloadHash) {
+  key = required(String(key || ''), '缺少 request_key')
+  if (key.length > 128) throw fail(400, 'request_key too long')
   db.exec('BEGIN IMMEDIATE')
   try {
-    const previous=db.prepare('SELECT payload_hash,response_json FROM request_receipt WHERE actor_id=? AND request_key=?').get(actorId,key)
-    if(previous) { if(previous.payload_hash!==payloadHash) throw fail(409,'同一 request_key 不能改变确认内容'); db.exec('COMMIT'); return JSON.parse(previous.response_json) }
-    const current=db.prepare('SELECT * FROM draft WHERE id=? AND owner_id=?').get(draftId,actorId)
-    if(!current) throw fail(404,'草稿不存在')
-    if(current.confirmed_at) throw fail(409,'草稿已确认')
-    const customerId=confirmation.customer_id ?? current.customer_id
-    if(!customerId || !canEdit(db,actorId,Number(customerId))) throw fail(403,'请选择有编辑权限的客户')
-    const visibility=confirmation.visibility ?? current.visibility
-    if(!['private','team','org_summary'].includes(visibility)) throw fail(400,'跟进范围不正确')
-    const assigneeId=confirmation.assignee_id ?? current.assignee_id
-    if(assigneeId && !isMember(db,Number(customerId),Number(assigneeId))) throw fail(400,'任务受派人必须是客户协作者')
-    const source=db.prepare('INSERT INTO source(kind,label,created_by) VALUES(?,?,?)').run('manual',current.source_label,actorId)
-    const summary=visibility==='org_summary'?(confirmation.summary ?? current.summary):null
-    const follow=db.prepare('INSERT INTO followup(customer_id,author_id,body,visibility,summary,source_id) VALUES(?,?,?,?,?,?)').run(Number(customerId),actorId,current.body,visibility,summary,Number(source.lastInsertRowid))
-    let taskId=null
-    const taskTitle=confirmation.task_title ?? current.task_title
-    if(taskTitle && assigneeId) taskId=Number(db.prepare('INSERT INTO task(customer_id,assignee_id,created_by,title) VALUES(?,?,?,?)').run(Number(customerId),Number(assigneeId),actorId,taskTitle).lastInsertRowid)
-    const response={draft_id:draftId,followup_id:Number(follow.lastInsertRowid),source_id:Number(source.lastInsertRowid),task_id:taskId}
-    db.prepare('UPDATE draft SET confirmed_at=CURRENT_TIMESTAMP,task_id=? WHERE id=?').run(taskId,draftId)
-    db.prepare('INSERT INTO request_receipt(actor_id,request_key,payload_hash,response_json) VALUES(?,?,?,?)').run(actorId,key,payloadHash,JSON.stringify(response))
-    db.exec('COMMIT'); return response
-  } catch(error) { db.exec('ROLLBACK'); throw error }
+    const prior = db.prepare("SELECT payload_hash,response_json FROM idempotency_receipt WHERE actor_id=? AND operation='draft.create' AND request_key=?").get(actorId, key)
+    if (prior) {
+      if (prior.payload_hash !== payloadHash) throw fail(409, 'request_key_conflict', 'request_key_conflict')
+      db.exec('COMMIT')
+      return { status: 200, data: { ...JSON.parse(prior.response_json), idempotent_replay: true } }
+    }
+    const result = db.prepare('INSERT INTO draft(owner_id,customer_id,body,source_label,task_title,assignee_id,visibility,summary,schema_json) VALUES(?,?,?,?,?,?,?,?,?)')
+      .run(actorId, draft.customer_id, draft.body, draft.source_label, draft.task_title, draft.assignee_id, draft.visibility, draft.summary, JSON.stringify(draft.schema))
+    const response = { id: Number(result.lastInsertRowid), status: 'pending_confirmation', visibility: 'private', formal_written: false, request_key: key, revision: 1 }
+    db.prepare("INSERT INTO idempotency_receipt(actor_id,operation,request_key,payload_hash,response_json) VALUES(?,'draft.create',?,?,?)")
+      .run(actorId, key, payloadHash, JSON.stringify(response))
+    db.exec('COMMIT')
+    return { status: 201, data: response }
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+
+function getDraft(db, actorId, id) {
+  const row = db.prepare('SELECT * FROM draft WHERE id=? AND owner_id=?').get(id, actorId)
+  if (!row) return null
+  let schema = {}
+  try { schema = JSON.parse(row.schema_json || '{}') } catch {}
+  return { id: row.id, status: row.status, visibility: 'private', revision: row.revision, customer_id: row.customer_id,
+    created_at: row.created_at, confirmed_at: row.confirmed_at, formal_written: row.status === 'confirmed',
+    confirm_url: `/api/drafts/${row.id}/confirm`, schema }
+}
+
+function serializeCustomer(customer) {
+  return {
+    customer: { id: customer.id, name: customer.name, owner_id: customer.owner_id, stage: customer.stage, version: customer.version, next_step: customer.next_step },
+    contacts: customer.contacts,
+    followups: customer.followups.map(f => ({ ...f, id: `F-${f.id}` })),
+    private_notes: customer.private_notes,
+    tasks: customer.tasks.map(t => ({ ...t, due_hint: t.due_hint || null })),
+    opportunities: customer.opportunities,
+    status: { quoted: customer.stage === 'quoted', needs_confirmation: [] }
+  }
+}
+
+function confirmDraft(db, actorId, draftId, key, confirmation = {}) {
+  key = required(String(key || ''), '缺少 request_key')
+  if (key.length > 128) throw fail(400, 'request_key too long')
+  const payloadHash = hash(stable({ draftId, confirmation }))
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const prior = db.prepare("SELECT payload_hash,response_json FROM idempotency_receipt WHERE actor_id=? AND operation='draft.confirm' AND request_key=?").get(actorId, key)
+    if (prior) {
+      if (prior.payload_hash !== payloadHash) throw fail(409, 'request_key_conflict', 'request_key_conflict')
+      db.exec('COMMIT')
+      return { ...JSON.parse(prior.response_json), idempotent_replay: true }
+    }
+    const row = db.prepare('SELECT * FROM draft WHERE id=? AND owner_id=?').get(draftId, actorId)
+    if (!row) throw fail(404, '草稿不存在')
+    if (row.status !== 'pending_confirmation') throw fail(409, '草稿已处理')
+    const schema = JSON.parse(row.schema_json || '{}')
+    if (confirmation.customer_id) {
+      schema.customer.id = Number(confirmation.customer_id)
+      schema.needs_confirmation = schema.needs_confirmation.filter(n => n.field !== 'customer.name')
+    }
+    if (confirmation.assignee_id) {
+      schema.todo = schema.todo || {}
+      schema.todo.assignee_id = Number(confirmation.assignee_id)
+      schema.todo.assignee_status = 'resolved'
+      schema.needs_confirmation = schema.needs_confirmation.filter(n => n.field !== 'todo.assignee')
+    }
+    if (confirmation.due_at) {
+      schema.todo = schema.todo || {}
+      schema.todo.due_at = String(confirmation.due_at)
+      schema.todo.due_status = 'resolved'
+      schema.needs_confirmation = schema.needs_confirmation.filter(n => n.field !== 'todo.due_at')
+    }
+    const unresolved = schema.needs_confirmation.filter(n => ['customer.name', 'todo.assignee', 'todo.due_at'].includes(n.field))
+    if (unresolved.length) throw Object.assign(fail(409, '草稿仍有待确认项', 'needs_confirmation'), { details: unresolved })
+
+    let customerId = Number(schema.customer.id) || null
+    if (customerId) {
+      if (!canEdit(db, actorId, customerId)) throw fail(404, '客户不存在')
+    } else {
+      const org = db.prepare('SELECT organization_id FROM user WHERE id=?').get(actorId).organization_id
+      const result = db.prepare('INSERT INTO customer(name,owner_id,organization_id,stage,next_step) VALUES(?,?,?,?,?)')
+        .run(required(schema.customer.name, 'customer.name is required'), actorId, org, schema.customer.stage || 'inquiry', '')
+      customerId = Number(result.lastInsertRowid)
+    }
+
+    let sourceId = null, followupId = null, privateNoteId = null, taskId = null
+    if (schema.followup) {
+      const source = db.prepare('INSERT INTO source(kind,label,created_by) VALUES(?,?,?)')
+        .run(schema.followup.source?.kind || 'conversation', schema.followup.source?.label || 'WorkBuddy 对话', actorId)
+      sourceId = Number(source.lastInsertRowid)
+      const followup = db.prepare('INSERT INTO followup(customer_id,author_id,body,visibility,summary,source_id) VALUES(?,?,?,?,?,?)')
+        .run(customerId, actorId, schema.followup.body, schema.followup.visibility || 'team',
+          schema.followup.visibility === 'org_summary' ? schema.followup.summary || '' : null, sourceId)
+      followupId = `F-${followup.lastInsertRowid}`
+    }
+    if (schema.private_note) {
+      const note = db.prepare('INSERT INTO private_note(customer_id,author_id,body) VALUES(?,?,?)')
+        .run(customerId, actorId, schema.private_note.body)
+      privateNoteId = `N-${note.lastInsertRowid}`
+    }
+    if (schema.todo?.title && schema.todo.assignee_id) {
+      if (!isMember(db, customerId, Number(schema.todo.assignee_id))) throw fail(400, '任务受派人必须是客户协作者')
+      const task = db.prepare('INSERT INTO task(customer_id,assignee_id,created_by,title,due_at,due_hint) VALUES(?,?,?,?,?,?)')
+        .run(customerId, Number(schema.todo.assignee_id), actorId, schema.todo.title, schema.todo.due_at || null, schema.todo.due_hint || null)
+      taskId = Number(task.lastInsertRowid)
+    }
+    const response = { draft_id: draftId, customer_id: customerId, followup_id: followupId, private_note_id: privateNoteId,
+      source_id: sourceId, task_id: taskId, idempotent_replay: false }
+    db.prepare("UPDATE draft SET customer_id=?,status='confirmed',confirmed_at=CURRENT_TIMESTAMP,task_id=?,confirm_request_key=?,confirm_response_json=? WHERE id=?")
+      .run(customerId, taskId, key, JSON.stringify(response), draftId)
+    db.prepare("INSERT INTO idempotency_receipt(actor_id,operation,request_key,payload_hash,response_json) VALUES(?,'draft.confirm',?,?,?)")
+      .run(actorId, key, payloadHash, JSON.stringify(response))
+    db.exec('COMMIT')
+    return response
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {

@@ -48,3 +48,12 @@ DQ 维护的 Skill、插件和小工具，供团队查阅、安装和追踪版�
 - [galaxy-mall Skill 源码](skills/galaxy-mall/SKILL.md) · [V0.6.0 下载包](galaxy-mall/web/galaxy-mall.zip)
 
 普通用户安装后可直接使用正式银河Mall服务：Skill 默认服务地址为生产站点，首次任务自动连接并打开浏览器授权；凭证存入宿主适配的安全存储，后续会话自动复用，无需手动配置 GALAXY_URL 或 GALAXY_TOKEN。完整替换旧 Skill 目录并在新会话加载。
+
+## 伙伴星图 Mini · Partner Atlas
+
+面向小团队的客户跟进、协作权限与个人/团队工作台。本地 V0.1 候选版含独立 Node/SQLite 服务、结构化待确认草稿、Agent 两 scope 设备授权和网页人工确认。
+
+- [项目说明与独立验收](partner-atlas/README.md)
+- [WorkBuddy Skill 源码与安装步骤](skills/partner-atlas/README.md)
+
+服务与数据独立于银河 Mall，不接入其生产账号或数据库。
