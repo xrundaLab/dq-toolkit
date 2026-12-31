@@ -61,6 +61,12 @@ test('model cannot select invisible or invented targets, or inherit a different 
  for(const prompt of ['给它拟一条','展开未指定对象','展开示例伙伴 A'])assert.match((await b(prompt)).last.text,/无法唯一定位/);
 });
 
+test('ambiguous request cannot silently target a model-selected partner',async t=>{
+ const {login}=await setup(t,[choose('prepare_followup',{title:'核对',partner:'示例伙伴 A'})]);
+ const x=await (await login('dq'))('示例伙伴 A 和示例伙伴 B 里选一家拟跟进，我还没决定是哪家。');
+ assert.equal(x.last.kind,'text');assert.equal(x.last.draft,undefined);assert.match(x.last.text,/无法唯一定位/);
+});
+
 test('unbound Atlas is not a successful empty list or a mock result',async t=>{
  const {login}=await setup(t,[choose('my_followups')],createAtlas({base:'https://example.invalid'}));
  const x=await (await login('dq'))('今天应该干什么');

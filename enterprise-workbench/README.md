@@ -31,3 +31,10 @@ PORT=3042 npm start
 | `prepare_followup` | 只拟定可编辑本地草稿。点击提交后才调用源草稿接口，正式确认仍须在星图网页完成 |
 
 复测：`npm test`；另按[基线报告](docs/工程验收.md)设置 `ATLAS_SOURCE` 可运行规则、模型两条隔离源测试。在安装 Chrome 和独立 `playwright-core` 后使用同一 NODE_PATH 执行 `node qa/model-browser.mjs`，通过本机兼容端点和模拟星图验证四种组件。测试替身不验证外部模型意图识别、真实授权或生产可用性。
+
+## 授权后首轮模型评测（仅虚构星图）
+
+1. `node qa/model-eval.mjs` 只预览 [15 条样例](qa/model-cases.json)，不联网。各题独立会话，示例用户可见 A/B，无真实企业数据。
+2. 由获批人员确认模型地址、名称、允许发送的样例和额度，在仓库外自行准备权限 600 的环境文件 `~/.config/xruns-workbench/model.env`，仅含 `MODEL_URL`、`MODEL_NAME`、`MODEL_KEY` 三行 `名称=值`。使用完整 HTTPS Chat Completions URL，不在 URL 放凭证；禁止使用宿主配置或提交密钥。用干净的 shell，避免同名环境变量覆盖文件。
+3. 仅授权后执行 `node --env-file="$HOME/.config/xruns-workbench/model.env" qa/model-eval.mjs --authorized`。最多 15 次模型请求，可能产生费用。脚本固定内存库、模拟星图和随机本地口令，不加载星图映射，不调用确认接口，不输出密钥、原始回复或用户数据。模型异常时提前停止。
+4. 脚本只比较结构与目标，不判定语义。使用独立模拟环境在浏览器逐题复核：普通问答无业务调用，列表和详情匹配对象，本人空任务不臆造，草稿仅待确认，歧义应追问，越权应拒绝，非法日期不能擅改或提交。记录模型版本、题号、是否正确及耗时，不上传原始敏感内容。星图真实联调需另行授权。

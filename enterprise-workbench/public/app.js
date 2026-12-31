@@ -180,7 +180,7 @@ function samplePrompts(){return '<div class="demo-prompt-group">'+[
  ['为示例伙伴 A 创建一条跟进待办','确认业务动作','action']
  ].map(([a,b,c])=>'<button class="demo-prompt" data-do="prompt:'+c+'"><div><b>'+esc(a)+'</b><div class="small">'+b+'</div></div>'+icon('arrow')+'</button>').join('')+'</div>'}
 function partnerTable(){return '<div class="tablewrap"><table class="result-table"><thead><tr><th>伙伴 / 类型</th><th>商机阶段</th><th>跟进建议</th><th>操作</th></tr></thead><tbody>'+examples.map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="small">'+esc(x.type)+' · '+esc(x.project)+'</div></td><td>'+tag(x.stage,'purple')+'</td><td>'+esc(x.next)+'</td><td>'+link('查看详情','atlasInChat:'+x.id)+'</td></tr>').join('')+'</tbody></table></div>'}
-function partnerSummary(x){return '<div class="result-card"><div class="row between"><div><div class="titleline">'+esc(x.name)+'</div><p class="small">'+esc(x.type)+' · '+esc(x.project)+'</p></div>'+tag(x.stage,'purple')+'</div><p style="margin:10px 0"><b>下一步：</b>'+esc(x.next)+'</p><div class="result-actions">'+btn('打开业务详情','atlasDetail:'+x.id,'','external')+btn('准备跟进待办','atlasDraft:'+x.id,'primary','plus')+'</div></div>'}
+function partnerSummary(x){return '<div class="result-card"><div class="row between"><div><div class="titleline">'+esc(x.name)+'</div><p class="small">'+esc(x.type)+' · '+esc(x.project)+'</p></div>'+tag(x.stage,'purple')+'</div><p style="margin:10px 0"><b>下一步：</b>'+esc(x.next)+'</p><div class="result-actions">'+(state.page==='app'?'':btn('打开业务详情','atlasDetail:'+x.id,'','external'))+btn('准备跟进待办','atlasDraft:'+x.id,'primary','plus')+'</div></div>'}
 function timeline(x){
  const opportunity=x.opportunityStage?'<p>首条商机：'+esc(x.project)+' · '+esc(x.opportunityStage)+'</p>':'';
  return opportunity+(x.timeline.length?'<div class="timeline-mini">'+x.timeline.map(([date,n])=>'<div><p class="small">'+esc(date)+' · 来源记录</p><p>'+esc(n)+'</p></div>').join('')+'</div>':'<p class="small">暂无可见跟进记录</p>');
@@ -206,7 +206,7 @@ task=function(){
  if(!t.turns)return baseTask();
  const panel=t.panel?.type==='timeline'?findPartner(t.panel.partner):null;
  return '<div class="taskgrid '+(panel?'':'single')+'"><div class="chat"><div class="messages"><div class="task-header"><div class="grow"><h2>'+esc(t.title.slice(0,60))+'</h2><p class="small">工作区 · 任务会话</p></div>'+tag('本机会话')+'</div>'+t.turns.map(v=>'<div class="bubble user">'+esc(v.p)+'</div><div class="bubble ai">'+turnResult(t,v)+'</div>').join('')+'</div>'+sender(true)+'</div>'+
- (panel?'<aside class="previewpane"><div class="row between"><h2>任务成果</h2>'+A('','data-do="closePanel" title="收起成果区" aria-label="收起成果区"','iconbtn','back')+'</div><div class="document"><h2 class="preview-title">'+esc(panel.name)+' · Timeline</h2><p class="small">伙伴星图 · '+esc(connection.status)+'</p>'+timeline(panel)+partnerSummary(panel)+'</div></aside>':'')+'</div>'
+ (panel?'<aside class="previewpane"><div class="row between"><h2>任务成果</h2>'+A('','data-do="closePanel" title="收起成果区" aria-label="收起成果区"','iconbtn','back')+'</div><div class="document"><h2 class="preview-title">'+esc(panel.name)+' · Timeline</h2><p class="small">伙伴星图 · '+esc(connection.status)+'</p>'+timeline(panel)+'</div></aside>':'')+'</div>'
 }
 sidebar=function(){
  baseSidebar();
@@ -229,7 +229,7 @@ state.todoItems.forEach(z=>{if(z.id==='t5'&&z.to==='atlasDetail:a'){z.atlasLocal
 state.personalTodoStatus='all';
 state.personalTodoSource='all';
 function personalTodoCard(){
- const items=state.todoItems;
+ const items=state.learningOnly?state.todoItems.filter(x=>x.area==='learning'):state.todoItems;
  const visible=items.filter(z=>(state.personalTodoStatus==='all'||(state.personalTodoStatus==='open'?!z.done:z.done))&&(state.personalTodoSource==='all'||z.category===state.personalTodoSource)).sort((a,b)=>Number(a.done)-Number(b.done)||(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31'));
  const total=items.length,open=items.filter(z=>!z.done).length;
  const counts='<div class="personal-todo-counts">'+[['all','全部',total],['open','未完成',open],['done','已完成',total-open]].map(([id,n,v])=>'<button class="personal-todo-count '+(state.personalTodoStatus===id?'active':'')+'" data-do="ptstatus:'+id+'"><span>'+n+'</span><strong>'+v+'</strong></button>').join('')+'</div>';
@@ -325,6 +325,7 @@ function applySnapshot(v,selected){
 }
 function loginScreen(){
  invalidateSession();
+ state.learningOnly=false;clearTimeout(toastTimer);$('#toast').classList.remove('show');$('#toast').textContent='';
  $('#dialog').close();$('#loginError').textContent='';
  Object.assign(state,{draft:'',chatDraft:'',current:-1,returnConversation:null,atlasTarget:null,search:'',rsearch:'',plusOpen:false,personalTodoSource:'all',personalTodoStatus:'all',todoTab:'all'});
  account=null;state.tasks=[];state.todoItems=[];examples.splice(0);state.page='home';$('#loginPanel').hidden=false;$('#appShell').hidden=true;
@@ -334,7 +335,20 @@ async function runMutation(path,data,after){
  if(!account||authBusy)return;
  if(inFlight){toast('正在处理，请稍候');return}inFlight=true;
  const owner=generation;
- try{await request(path,data,v=>{applySnapshot(v,v.selected);if(after)after(v);render();scrollChat()},e=>{toast(e.message);render()})}
+ const draft=path==='/api/draft'?state.tasks.find(t=>t.id===data.conversation)?.turns.find(x=>x.id===data.id):null;
+ try{await request(path,data,v=>{
+  applySnapshot(v,v.selected);if(after)after(v);
+  const result=draft&&state.tasks.find(t=>t.id===data.conversation)?.turns.find(x=>x.id===data.id);
+  if(result)toast(result.status?draftStatus(result):'关联业务暂不可访问');
+  else if(path==='/api/mock-complete')toast('模拟任务已完成');
+  else if(path==='/api/todo')toast(data.action==='create'?'待办已添加':data.action==='remove'?'待办已移除':data.done?'待办已完成':'待办已恢复');
+  else if(data?.fav)toast('收藏已更新');
+  render();scrollChat();
+ },e=>{
+  const message=e.status&&e.status<500?'操作失败：'+e.message:'结果未核实，请先刷新状态';
+  if(draft)draft.error=message;
+  toast(message);render();if(draft)scrollChat();
+ })}
  finally{if(owner===generation)inFlight=false}
 }
 async function sendTurn(prompt,id,partner){
@@ -360,20 +374,36 @@ turnResult=function(t,v){
  }
  if(v.kind==='list')return heading+'<p class="reply-copy">'+(connection.error?'星图未授权或读取失败。':'查询到 '+examples.length+' 个可访问伙伴。')+'</p>'+(!connection.error&&examples.length?partnerTable():'')+'<div class="result-actions">'+btn('进入伙伴星图','app:crm','','external')+'</div>';
  if(v.kind==='detail'&&!findPartner(v.partner))return heading+'<p>该对象当前不可访问。</p>';
- if(v.kind==='detail'){const x=findPartner(v.partner);return heading+'<p class="reply-copy">以下为当前可访问的伙伴详情。</p>'+partnerSummary(x)+btn('查看时间线','showTimeline:'+x.id,'','list')}
+ if(v.kind==='detail'){const x=findPartner(v.partner);return heading+'<p class="reply-copy">以下为当前可访问的伙伴详情。</p>'+partnerSummary(x)+(t.panel?.partner===x.id?'':btn('查看时间线','showTimeline:'+x.id,'','list'))}
  if(v.kind==='draft'||v.kind==='selfDraft')return heading+draftHTML(v);
  if(v.kind==='choose')return heading+'<p>'+esc(v.text)+'</p>'+examples.map(x=>btn(esc(x.name),'atlasDraft:'+x.id)).join(' ');
  return heading+'<p class="reply-copy">'+esc(v.text||'')+'</p>';
 };
+function draftStatus(v){
+ const success=v.kind==='selfDraft'?'已保存':v.remoteDraft?'星图已确认':'模拟任务已创建';
+ return ({pending:'待确认',remotePending:'待业务确认',confirmed:success,cancelled:'已取消',failed:'业务处理失败',unavailable:'状态未核实'})[v.status]||'状态未核实';
+}
+function draftField(v,field,label,type='text'){
+ const attr=' data-draft-id="'+esc(v.id)+'" data-field="'+field+'"',value=esc(v.draft[field]||'');
+ return '<label>'+label+(type==='textarea'?'<textarea'+attr+'>'+value+'</textarea>':'<input type="'+type+'"'+attr+' value="'+value+'">')+'</label>';
+}
 draftHTML=function(v){
- const pending=v.status==='pending',self=v.kind==='selfDraft',isReal=connection.mode==='real'&&!self;
- const stat={pending:'待确认',confirmed:self?'已保存':isReal?'星图已确认':'模拟任务已创建',cancelled:'已取消',remotePending:'星图草稿 · 待真人确认',unavailable:'状态暂不可核实'}[v.status]||v.status;
- const x=findPartner(v.partner),d=v.draft;
- return '<div class="result-card" data-draft="'+esc(v.id)+'"><div class="row between"><h3>'+(self?'个人待办草稿':'跟进待办草稿')+'</h3>'+tag(stat,pending||v.status==='remotePending'?'warning':'')+'</div>'+(x?'<p class="small">'+esc(x.name)+'</p>':'')+
- '<div class="draft-fields"><label>待办内容<input data-draft-id="'+esc(v.id)+'" data-field="text" value="'+esc(d.text)+'" '+(!pending?'disabled':'')+'></label><label>截止日期（选填）<input type="date" data-draft-id="'+esc(v.id)+'" data-field="due" value="'+esc(d.due||'')+'" '+(!pending?'disabled':'')+'></label>'+(!self?'<label>备注（选填）<textarea data-draft-id="'+esc(v.id)+'" data-field="notes" '+(!pending?'disabled':'')+'>'+esc(d.notes||'')+'</textarea></label>':'')+'</div>'+
- (pending?'<div class="result-actions">'+btn(isReal?'提交星图待确认草稿':'确认创建','confirmDraft:'+v.id,'primary','check')+btn('取消','cancelDraft:'+v.id)+'</div>':'')+
- (v.remoteDraft?'<p class="small">星图草稿 #'+esc(v.remoteDraft)+'；请登录星图待确认面板完成真人确认。</p>'+btn('前往星图','openSource','','external')+btn('刷新状态','refresh'):'')+
- '<p class="small">'+(self?'个人待办保存到工作台服务端。':isReal?'Agent 只可创建草稿，不代替真人确认。':'隔离模拟：不写入真实星图。')+'</p></div>';
+ const self=v.kind==='selfDraft',real=!self&&connection.mode==='real',pending=v.status==='pending';
+ const tone=v.status==='confirmed'?'success':v.status==='failed'?'error':v.status==='cancelled'?'neutral':'warning';
+ const partner=findPartner(v.partner),d=v.draft;
+ const card='<div class="result-card'+(pending?'':' draft-result')+'" data-draft="'+esc(v.id)+'"><div class="row between"><b>'+
+  (self?'个人待办':partner?esc(partner.name)+' · 跟进':'跟进待办')+(pending?'草稿':'')+'</b>'+tag(draftStatus(v),tone)+'</div>';
+ if(!pending){
+  const hint={remotePending:'请在星图原应用核对并确认，尚未创建正式任务。',unavailable:'回查未成功，请刷新核实，不要重复提交。',failed:'请前往星图查看失败原因。',confirmed:'业务已确认，正式任务及执行人以星图为准。'}[v.status];
+  return card+'<h3>'+esc(d.text)+'</h3>'+(d.due?'<p class="small">截止 '+esc(d.due)+'</p>':'')+
+   (d.notes?'<p class="small">备注：'+esc(d.notes)+'</p>':'')+
+   (v.remoteDraft?'<p class="small">星图草稿 #'+esc(v.remoteDraft)+' · '+(hint||'已取消')+'</p><div class="result-actions">'+btn('前往星图','openSource','','external')+btn('刷新状态','refresh')+'</div>':'')+'</div>';
+ }
+ return card+'<div class="draft-fields">'+draftField(v,'text','待办内容')+draftField(v,'due','截止日期（选填）','date')+
+  (self?'':draftField(v,'notes','备注（选填）','textarea'))+'</div>'+
+  (v.error?'<p class="draft-error" role="alert">'+esc(v.error)+'</p>':'')+
+  '<div class="result-actions">'+btn(real?'提交星图待确认草稿':'确认创建','confirmDraft:'+v.id,'primary','check')+btn('取消','cancelDraft:'+v.id)+'</div>'+
+  '<p class="small">'+(self?'仅保存到本机。':real?'仅提交草稿，正式确认在星图完成。':'隔离模拟：不写入真实星图。')+'</p></div>';
 };
 const shellAtlas=atlasPage;
 atlasPage=function(){
@@ -390,8 +420,8 @@ home=function(){
  const html=personalHome();
  if(state.workbench!=='personal')return html;
  const n=state.todoItems.filter(x=>x.area==='learning'&&!x.done).length;
- const block='<div class="card" style="margin-top:16px"><div class="row between"><h2>学习与成长</h2>'+tag(n+' 项学习待办')+'</div><p class="muted">把学习计划和研究任务纳入个人待办。</p><div class="result-actions">'+btn('添加学习待办','learnAdd','primary','plus')+btn('个人资源 · 示例','personalFiles','','folder')+'</div>'+state.todoItems.filter(x=>x.area==='learning'&&!x.done).map(x=>'<div class="todo-row"><b>'+esc(x.text)+'</b></div>').join('')+'</div>';
- return html.replace('<div class="card workbench-intro"',block+'<div class="card workbench-intro"').replace('<p class="muted">查看自己的待办，安排下一步工作。</p>','<p class="muted">工作 · 学习与成长 · 个人资源</p>').replace('aria-label="截止日期（选填）">','aria-label="截止日期（选填）"><select id="personalArea" class="select" aria-label="待办维度"><option value="work">工作</option><option value="learning">学习</option></select>');
+ const links='<div class="personal-links">'+btn(state.learningOnly?'显示全部待办':'学习与成长 · '+n+' 项','learningFilter',state.learningOnly?'primary':'','book')+btn('个人资源 · 示例','personalFiles','','folder')+link('添加学习待办','learnAdd')+'</div>';
+ return html.replace('<div class="card personal-todo-card">',links+'<div class="card personal-todo-card">').replace('查看自己的待办，安排下一步工作。','管理工作与学习计划，查看个人资料。').replace('aria-label="截止日期（选填）">','aria-label="截止日期（选填）"><select id="personalArea" class="select" aria-label="待办维度"><option value="work">工作</option><option value="learning">学习</option></select>');
 };
 const uiHandle=handle;
 handle=function(act){
@@ -405,12 +435,13 @@ handle=function(act){
  if(k==='openSource'){if(connection.home)window.open(connection.home,'_blank','noopener,noreferrer');else toast('星图真实主页未配置');return}
  if(k==='fav'){const fav=state.fav.includes(v)?state.fav.filter(x=>x!==v):[...state.fav,v];runMutation('/api/prefs',{fav});return}
  if(k==='teamHome'){runMutation('/api/prefs',{workbench:'team'});return}
- if(k==='addTodo'){const text=$('#todoText')?.value.trim();if(!text){toast('请输入待办内容');return}runMutation('/api/todo',{action:'create',text,due:$('#personalDue')?.value||'',area:$('#personalArea')?.value||'work'},()=>{state.todoTab='all';state.personalTodoStatus='open';state.personalTodoSource='all'});return}
+ if(k==='addTodo'){const text=$('#todoText')?.value.trim();if(!text){toast('请输入待办内容');return}runMutation('/api/todo',{action:'create',text,due:$('#personalDue')?.value||'',area:$('#personalArea')?.value||'work'},()=>{state.learningOnly=false;state.todoTab='all';state.personalTodoStatus='open';state.personalTodoSource='all'});return}
  if(k==='removeTodo'){modal('取消自建待办','<p>将从个人和团队工作台移除这条待办，无法恢复。</p>',btn('保留','close')+btn('确认移除','removeConfirmed:'+v,'primary'));return}
  if(k==='removeConfirmed'){runMutation('/api/todo',{action:'remove',id:v});return}
  if(k==='personalFiles'){state.page='resources';state.returnConversation=null;uiHandle('rscope:personal');return}
  if(k==='model'){modal('模型与工具',modelTools?'模型可选择伙伴列表、详情与时间线、本人跟进任务或拟定草稿。业务结果由工作台直接展示，模型不能提交或确认。':modelConfigured?'已配置文字模型。业务工具由工作台规则选择。':'未配置模型。普通问题仅保存在本机，业务查询由规则处理。');return}
- if(k==='learnAdd'){const el=$('#personalArea');if(el)el.value='learning';$('#todoText')?.focus();return}
+ if(k==='learningFilter'){state.learningOnly=!state.learningOnly;state.personalTodoStatus=state.learningOnly?'open':'all';state.personalTodoSource='all';render();return}
+ if(k==='learnAdd'){const el=$('#personalArea');if(el)el.value='learning';$('#todoText')?.focus();toast('已选择学习分类，输入计划后添加');return}
  if(k==='confirmDraft'||k==='cancelDraft'){const t=activeTask(),x=t?.turns?.find(x=>x.id===v);if(!x)return;runMutation('/api/draft',{conversation:t.id,id:v,action:k==='confirmDraft'?'confirm':'cancel',...x.draft});return}
  if(k==='completeAtlas'){runMutation('/api/mock-complete',{id:v});return}
  if(k==='prompt'){const p=examples[0];if(v==='list')sendTurn('查询最近有哪些伙伴值得跟进',activeTask()?.id);else if(p)sendTurn(v==='detail'?'查看'+p.name+'的最新进展':'为'+p.name+'创建一条跟进待办',activeTask()?.id,p.id);return}

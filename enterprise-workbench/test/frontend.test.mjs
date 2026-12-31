@@ -30,6 +30,16 @@ function frontend(http){
 }
 
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
+test('draft states: editable pending, read-only result, no unsupported creation claim',async()=>{
+ const {run}=frontend(async()=>Response.json({error:'expired'},{status:401}));await settle();
+ run("connection.mode='real'");
+ const card=(status,remoteDraft)=>run(`draftHTML(${JSON.stringify({id:'turn',kind:'draft',status,remoteDraft,draft:{text:'<test>',notes:'note'}})})`);
+ assert.match(card('pending'),/待确认.*data-field/);
+ for(const [status,label] of Object.entries({remotePending:'待业务确认',confirmed:'星图已确认',failed:'业务处理失败',unavailable:'状态未核实',cancelled:'已取消'})){
+  const html=card(status,'1');assert(html.includes(label));assert(html.includes('&lt;test&gt;'));
+  assert.doesNotMatch(html,/<input|<textarea|confirmDraft:|任务已创建/);
+ }
+});
 test('current session 401 still returns to login',async()=>{
  const {run,get}=frontend(async path=>path==='/api/state'
   ?Response.json({user:{id:'dq',name:'dq'},atlas:{items:[]},tasks:[],todos:[],prefs:{fav:[],workbench:'team'}})

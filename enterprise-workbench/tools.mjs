@@ -42,7 +42,7 @@ export function dispatch(call,source,t,v){
  // Resolve only within this session's authorized view, never by guessing an ID.
  const named=source.items.filter(x=>x.name&&v.p.includes(x.name));
  const matches=args.partner?named.filter(x=>x.name===args.partner):named.length?named:source.items.filter(x=>x.id===t.partner);
- if(matches.length!==1){
+ if(matches.length!==1||named.length>1){
   t.partner=null;t.panel=null;
   v.text='无法唯一定位有权访问的伙伴，请从列表选择后再试。';return;
  }

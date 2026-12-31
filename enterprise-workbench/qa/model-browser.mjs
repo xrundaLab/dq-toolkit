@@ -28,7 +28,8 @@ for(const width of [1440,390])test(`model UI ${width}`,async t=>{
  await send('展开示例伙伴 A','.previewpane .timeline-mini');
  await send('帮我拟一下下一步','[data-field=text]');
  assert.equal(await page.inputValue('[data-field=text]'),'核对需求');
- await page.click('[data-do^="confirmDraft:"]');await page.getByText('模拟任务已创建').waitFor();
+ await page.click('[data-do^="confirmDraft:"]');await page.locator('.draft-result').getByText('模拟任务已创建').waitFor();
+ assert.equal(await page.locator('#toast').textContent(),'模拟任务已创建');
  await send('我接下来还有哪些事','.result-table:has-text("核对需求")');
  await page.locator('.result-table:has-text("核对需求") [data-do="atlasDetail:a"]').click();
  await page.locator('[data-do=backChat]').click();

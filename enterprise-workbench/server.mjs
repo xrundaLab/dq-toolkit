@@ -52,7 +52,14 @@ export function createApp({dbPath=':memory:',password='xruns-local-demo',passwor
   if(atlas.enabled&&!p.error){
     const refs=new Set(w.tasks.flatMap(t=>t.turns.filter(v=>v.kind==='detail').map(v=>v.partner)).slice(-12));
     for(const ref of refs){const i=p.items.findIndex(x=>x.id===ref);if(i>=0)try{p.items[i]=await atlas.detail(user,ref)}catch{p.items.splice(i,1)}}
-    for(const t of w.tasks)for(const v of t.turns)if(v.remoteDraft&&p.items.some(x=>x.id===v.partner)){try{const d=await atlas.draftStatus(user,v.remoteDraft);v.status=d.status==='confirmed'?'confirmed':d.status==='abandoned'?'cancelled':'remotePending'}catch{v.status='unavailable'}}
+    for(const t of w.tasks)for(const v of t.turns)if(v.remoteDraft&&p.items.some(x=>x.id===v.partner)){
+     try{
+      const d=await atlas.draftStatus(user,v.remoteDraft);
+      v.status=String(d.id)!==String(v.remoteDraft)||String(d.customer_id)!==v.partner?'unavailable':
+       d.status==='confirmed'&&d.formal_written===true?'confirmed':d.status==='abandoned'?'cancelled':
+       d.status==='pending_confirmation'?'remotePending':d.status==='failed'?'failed':'unavailable';
+     }catch{v.status='unavailable'}
+    }
   }
   // unauthorized history should not expose cached partner data or actionable drafts.
   const visible=new Set(p.items.map(x=>x.id));
