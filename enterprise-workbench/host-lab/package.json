@@ -1,0 +1,10 @@
+{
+  "name": "@local/workbench-model-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Session-bound workbench model experiment with fictional data only",
+  "exports": {".": "./index.js", "./package.json":"./package.json", "./icon":"./icon.svg", "./locale/*.json":"./locale/*.json"},
+  "files": ["index.js", "adapter.mjs", "shared", "locale", "icon.svg", "cordis.patch.yml", "README.md"],
+  "dsh": {"bundle":{"patch":"./cordis.patch.yml"}}
+}

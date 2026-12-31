@@ -1,0 +1,4 @@
+- insert:
+    - id: workbench-model-lab
+      name: '@local/workbench-model-lab'
+      config: {}
