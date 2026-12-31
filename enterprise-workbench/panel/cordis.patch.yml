@@ -1,0 +1,4 @@
+- insert:
+    - id: xruns-workbench-panel
+      name: '@local/xruns-workbench-panel'
+      config: {}
