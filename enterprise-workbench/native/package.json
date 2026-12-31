@@ -1,0 +1,7 @@
+{
+  "name":"@local/xruns-workbench-native","version":"0.3.0","private":true,"type":"module",
+  "description":"Session-scoped workbench with a fictional Atlas workspace",
+  "exports":{".":"./index.js","./client":"./client.js","./package.json":"./package.json","./icon":"./icon.svg","./locale/*.json":"./locale/*.json"},
+  "files":["index.js","channel.mjs","adapter.mjs","client.js","shared","icon.svg","locale","cordis.patch.yml","README.md"],
+  "dsh":{"bundle":{"patch":"./cordis.patch.yml"},"client":{"platform":"web","immediately":true,"inject":["@deepseek-ai/dsh-api-remotes","@deepseek-ai/dsh-client-ui-conversation","@deepseek-ai/dsh-client-locale"]}}
+}

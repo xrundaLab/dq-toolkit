@@ -1,0 +1,7 @@
+:host{display:block;--text:var(--dsw-alias-label-primary);--muted:var(--dsw-alias-label-tertiary);--split:var(--dsw-alias-border-l1);--border:var(--dsw-alias-border-l1);--side:var(--dsw-alias-interactive-bg-hover);color:var(--text);background:Canvas}
+.shell{height:100%}.main,.card,.topbar,.senderdock,.sender,.sender textarea,.btn:not(.primary),.messages,.chat .bubble.ai,.metric-new,.previewpane,.document,.result-card,.personal-todo-count,.tab:not(.active),.scene-group,.scene-action,input,select,textarea,.approw,.atlas-host,.modal{background:Canvas;color:var(--text)}
+.sidebar,.rank-bar,.todo-row:hover{background:var(--side)}.small,.muted,.crumb,.navlabel{color:var(--muted)}.crumb b{color:var(--text)}
+.brand svg{fill:currentColor}.native-text{white-space:pre-wrap;overflow-wrap:anywhere}.native-pending{margin:8px 0}.native-pending button{margin-top:10px}
+:host([data-scheme=dark]){--primary:var(--dsw-alias-label-primary);--soft:var(--side)}
+:host([data-scheme=dark]) :is(.bubble.user,.draft-result,.previewpane .document,.result-table th,.tag,.navitem.active,.scene-action:hover,.tab.active,.personal-todo-count.active){background:var(--side);color:var(--text)}
+.native-pending progress{display:block;height:5px;margin:8px 0;max-width:100%}

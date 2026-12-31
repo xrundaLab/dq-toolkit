@@ -296,9 +296,11 @@ about=function(){
 
 // V0.1 service integration. Legacy prototype keeps visual shell; this layer owns mutations.
 let account=null, connection={mode:'mock',status:'未登录',home:null,error:false},modelConfigured=false, inFlight=false;
-let generation=0,authBusy=false,modelTools=false;
+const native=typeof nativeBridge==='undefined'?null:nativeBridge;
+let generation=0,authBusy=false,modelTools=false,streaming=false,retryTurn;
 function invalidateSession(){generation++;inFlight=false}
 async function http(path,data){
+ if(native)return native.request(path,data);
  const res=await fetch(path,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'content-type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),credentials:'same-origin',cache:'no-store'});
  const v=await res.json();
  if(!res.ok)throw Object.assign(Error(v.error||'请求失败'),{status:res.status});
@@ -324,13 +326,14 @@ function applySnapshot(v,selected){
  if(state.atlasTarget&&!findPartner(state.atlasTarget))state.atlasTarget=null;
 }
 function loginScreen(){
+ if(native){native.close();return}
  invalidateSession();
  state.learningOnly=false;clearTimeout(toastTimer);$('#toast').classList.remove('show');$('#toast').textContent='';
  $('#dialog').close();$('#loginError').textContent='';
  Object.assign(state,{draft:'',chatDraft:'',current:-1,returnConversation:null,atlasTarget:null,search:'',rsearch:'',plusOpen:false,personalTodoSource:'all',personalTodoStatus:'all',todoTab:'all'});
  account=null;state.tasks=[];state.todoItems=[];examples.splice(0);state.page='home';$('#loginPanel').hidden=false;$('#appShell').hidden=true;
 }
-function boot(){return request('/api/state',undefined,v=>{applySnapshot(v);$('#appShell').hidden=false;$('#loginPanel').hidden=true;render()},loginScreen)}
+function boot(){return request('/api/state',undefined,v=>{applySnapshot(v);$('#appShell').hidden=false;if(!native)$('#loginPanel').hidden=true;render()},loginScreen)}
 async function runMutation(path,data,after){
  if(!account||authBusy)return;
  if(inFlight){toast('正在处理，请稍候');return}inFlight=true;
@@ -352,6 +355,33 @@ async function runMutation(path,data,after){
  finally{if(owner===generation)inFlight=false}
 }
 async function sendTurn(prompt,id,partner){
+ if(native){
+  if(inFlight||!account)return;
+  const owner=generation;
+  if(retryTurn){state.tasks=retryTurn.saved;retryTurn=null}
+  const previous=id?state.tasks.find(t=>t.id===id):null;
+  if(id&&!previous)return;
+  const pending={p:prompt,kind:'stream',text:''};
+  const temp={...(previous||{title:prompt,kind:'generic'}),turns:[...(previous?.turns||[]),pending]};
+  const saved=state.tasks;
+  state.tasks=previous?saved.map(t=>t===previous?temp:t):[...saved,temp];
+  state.page='task';state.current=state.tasks.indexOf(temp);state.chatDraft='';state.draft='';state.plusOpen=false;
+  inFlight=streaming=true;retryTurn=null;render();scrollChat();
+  try{
+   const v=await native.request('/api/conversation',{prompt,id,partner},text=>{
+    if(owner!==generation||!streaming)return;
+    const node=$('.native-text');if(node){node.textContent=text;scrollChat()}
+   });
+   if(owner!==generation)return;
+   applySnapshot(v,v.selected);state.returnConversation=null;
+  }catch(e){
+   if(owner!==generation||!account)return;
+   retryTurn={prompt,id,partner,saved};pending.kind='retry';pending.text=e.message;
+  }finally{
+   if(owner===generation){inFlight=streaming=false;render();scrollChat()}
+  }
+  return;
+ }
  await runMutation('/api/conversation',{prompt,id,partner},v=>{state.page='task';state.current=state.tasks.findIndex(t=>t.id===v.selected);state.draft='';state.chatDraft='';state.returnConversation=null;state.plusOpen=false});
 }
 addTask=(prompt)=>sendTurn(prompt);
@@ -364,6 +394,8 @@ samplePrompts=function(){
 };
 const oldTurn=turnResult;
 turnResult=function(t,v){
+ if(v.kind==='stream')return '<div class="native-pending"><div role="status" class="native-text">正在等待宿主模型…</div><progress aria-label="模型正在响应"></progress>'+btn('停止生成','nativeStop')+'</div>';
+ if(v.kind==='retry')return '<div class="native-pending"><div role="alert">'+esc(v.text)+'</div>'+btn('重试','nativeRetry')+'</div>';
  const label=v.kind==='selfDraft'?'本机待办':v.modelResponse?'模型响应':v.kind==='text'?'系统反馈':connection.mode==='real'?'已授权业务数据':'模拟业务';
  const heading='<div class="row"><div class="tileico">'+icon('spark')+'</div><b>xRunS Agent</b>'+tag((v.tool?'模型选择 · ':'')+label)+'</div>';
  if(v.kind==='followups'){
@@ -426,6 +458,12 @@ home=function(){
 const uiHandle=handle;
 handle=function(act){
  const [k,v]=act.split(':');
+ if(native&&k==='logout'){native.close();return}
+ if(native&&k==='nativeStop'){native.cancel();return}
+ if(streaming){toast('请先停止生成');return}
+ if(native&&k==='nativeRetry'&&retryTurn){const {prompt,id,partner}=retryTurn;return sendTurn(prompt,id,partner)}
+ if(native&&retryTurn){state.tasks=retryTurn.saved;retryTurn=null;state.current=-1;state.page='home';render()}
+ if(native&&k==='about'){modal('企业工作台 V0.3','<p>当前润思会话提供模型。输入会记录在宿主命令日志中。伙伴、待办和草稿使用临时模拟库，关闭视图即清空，不操作真实业务。</p>');return}
  if(authBusy)return;
  if(k==='logout'){
   authBusy=true;invalidateSession();
@@ -463,9 +501,15 @@ render=function(){
  const profile=$('#sidebar .profile');if(profile)profile.innerHTML='<div class="avatar">'+esc(account.name.slice(0,1))+'</div><div class="grow"><b>'+esc(account.name)+'</b><div class="small">本地测试账号</div></div>'+btn('退出','logout');
  // avoid displaying another account’s name
  const welcome=$('.welcome h1');if(welcome)welcome.textContent='你好，'+account.name;
+ if(native){
+  const label=$('#top .tag.neutral');if(label)label.textContent='Harness · 模拟业务';
+  const profile=$('#sidebar .profile');profile.querySelector('.small').textContent='宿主会话 · 临时数据';
+  profile.querySelector('[data-do=logout]').textContent='关闭';
+  if(streaming)all('input,select,textarea,button:not([data-do="nativeStop"]):not([data-do="logout"])').forEach(el=>el.disabled=true);
+ }
 };
 about=function(){modal('独立 Web Demo V0.2','<p>已接入本地会话服务、SQLite、测试身份、个人待办与业务适配层。模型可在服务端配置；星图隔离模拟为默认，通过已授权凭证可调用实际接口。</p><p>团队日报及排行仍为示例；真实星图正式确认由其原应用执行。禁止生产使用。</p>',btn('关闭','close'))};
-$('#loginForm').addEventListener('submit',async e=>{
+if(!native)$('#loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(authBusy)return;
  authBusy=true;invalidateSession();
  try{await http('/api/login',{user:$('#loginUser').value,password:$('#loginPassword').value});$('#loginPassword').value='';await boot()}
