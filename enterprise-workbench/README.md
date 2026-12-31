@@ -1,4 +1,6 @@
-# xRunS 企业 Agent 工作台 · 独立 Web Demo V0.2
+# xRunS 企业 Agent 工作台 V0.3
+
+新增 [Harness Desktop 原生模式](native/README.md)，由宿主当前会话授权，使用独立的内存模拟库。`npm run test:native` 组装并测试插件。参见 [V0.3 验收记录](docs/v03.md)。下面为保留的 V0.2 独立 Web 路径，启动独立服务不会自动借用宿主模型。
 
 V0.5.1 交互基线，Node.js 24+、内置 SQLite，无运行时 npm 依赖。仅限本地测试，不用于生产。请勿输入真实个人或业务信息。
 

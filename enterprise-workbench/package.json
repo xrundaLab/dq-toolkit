@@ -1,1 +1,1 @@
-{"name":"xruns-workbench-demo","version":"0.2.0","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node server.mjs","test":"node --test test/*.test.mjs"}}
+{"name":"xruns-workbench-demo","version":"0.3.0","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node server.mjs","test":"node --test test/*.test.mjs","test:native":"node native/build.mjs && node --check native/client.js && node --test native/check.mjs"}}
