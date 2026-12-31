@@ -96,7 +96,7 @@ const scenes=[
 let todoSaved=[];
 state.todoItems=Array.isArray(todoSaved)?todoSaved:initialTodos;state.todoTab='all';state.tasks=historyDemo.map(t=>({...t,kind:'history',example:true,confirmed:false,replies:[]}));state.rank='active';state.rscope='team';state.rfolder='';state.rtype='全部类型';state.rsearch='';state.navMode={editor:'side',brief:'tabs',creator:'dropdown'};state.plusOpen=false;
 const saveTodos=()=>{};
-function sender(chat=false){return '<div class="senderdock"><form class="sender" id="sendForm"><textarea rows="1" name="prompt" aria-label="任务内容" placeholder="'+(chat?'继续对话，提出修改意见…':'发送消息或创建任务，@ 引用资料')+'">'+esc(chat?(state.chatDraft||''):state.draft)+'</textarea><div class="senderfoot"><div class="row"><div class="composer-plus"><button type="button" class="iconbtn" data-do="plus" aria-label="添加或更多功能">'+icon('plus')+'</button>'+(state.plusOpen?'<div class="plus-menu">'+[['clip','添加文件或文件夹','attach'],['db','引用数据资源','resourcePicker'],['folder','选择项目','workspace'],['spark','技能','skills'],['grid','应用','appPicker'],['lock','权限与模式','mode']].map(([k,t,a])=>A(t,'data-do="'+a+'"','',k)).join('')+'</div>':'')+'</div></div><div class="row">'+btn(modelConfigured?'文字模型':'模型未配置','model','','layers')+'<button class="btn primary" type="submit" aria-label="发送任务">'+icon('send')+'发送</button></div></div></form><p class="sendhint">独立 Web Demo · 业务和模型状态见顶部</p></div>'}
+function sender(chat=false){return '<div class="senderdock"><form class="sender" id="sendForm"><textarea rows="1" name="prompt" aria-label="任务内容" placeholder="'+(chat?'继续对话，提出修改意见…':'发送消息或创建任务，@ 引用资料')+'">'+esc(chat?(state.chatDraft||''):state.draft)+'</textarea><div class="senderfoot"><div class="row"><div class="composer-plus"><button type="button" class="iconbtn" data-do="plus" aria-label="添加或更多功能">'+icon('plus')+'</button>'+(state.plusOpen?'<div class="plus-menu">'+[['clip','添加文件或文件夹','attach'],['db','引用数据资源','resourcePicker'],['folder','选择项目','workspace'],['spark','技能','skills'],['grid','应用','appPicker'],['lock','权限与模式','mode']].map(([k,t,a])=>A(t,'data-do="'+a+'"','',k)).join('')+'</div>':'')+'</div></div><div class="row">'+btn(modelTools?'受控工具':modelConfigured?'文字模型':'模型未配置','model','','layers')+'<button class="btn primary" type="submit" aria-label="发送任务">'+icon('send')+'发送</button></div></div></form><p class="sendhint">独立 Web Demo · 业务和模型状态见顶部</p></div>'}
 function home(){const team=state.workbench==='team', actions='<select class="select" id="workbench" aria-label="切换工作台"><option value="team" '+(team?'selected':'')+'>团队工作台</option><option value="personal" '+(!team?'selected':'')+'>个人工作台</option></select>'+(team?btn('工作台说明','config','','setting'):'');
 if(!team)return '<div class="page">'+title('个人工作台','',actions)+'<div class="card workbench-intro"><h2>和 AI 一起创建你的工作台</h2><p>告诉 AI 你的岗位、工作目标和常用任务。工作台创作插件拟通过对话确认需求，发现已授权的应用、数据、技能与可用组件，再动态生成专属首页。</p><div class="example-flow"><span>描述工作场景</span>'+icon('right')+'<span>确认关心事项</span>'+icon('right')+'<span>发现可用能力</span>'+icon('right')+'<span>生成并预览</span></div>'+tag('规划能力 · 后续开发','warning')+' '+btn('查看产品经理示例','personalExample','primary','spark')+'</div><div class="card" style="margin-top:16px"><h2>默认工作台</h2><p class="muted">未创建个人工作台时，默认进入团队工作台或新会话；个人工作台允许后续创建多个独立页面。首期无需模板式配置器。</p>'+btn('返回团队工作台','teamHome')+'</div></div>';
 const summary='<div class="card">'+headCard('团队日报','calendar',link('查看完整日报','app:brief'))+digest.map(([t,k,d])=>'<section class="digest-item"><h3>'+icon(k)+t+'</h3><p>'+d+'</p></section>').join('')+'<div class="divider"></div><p class="small">企业会话助手 · 昨日样例 · 08:00 前生成（目标） · 数据接口待联调</p></div>';
@@ -296,7 +296,7 @@ about=function(){
 
 // V0.1 service integration. Legacy prototype keeps visual shell; this layer owns mutations.
 let account=null, connection={mode:'mock',status:'未登录',home:null,error:false},modelConfigured=false, inFlight=false;
-let generation=0,authBusy=false;
+let generation=0,authBusy=false,modelTools=false;
 function invalidateSession(){generation++;inFlight=false}
 async function http(path,data){
  const res=await fetch(path,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'content-type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),credentials:'same-origin',cache:'no-store'});
@@ -318,7 +318,7 @@ async function request(path,data,success,failure=e=>toast(e.message)){
 }
 function applySnapshot(v,selected){
  const currentId=selected||state.tasks[state.current]?.id;
- account=v.user;connection=v.atlas;modelConfigured=v.model==='configured';examples.splice(0,examples.length,...v.atlas.items);
+ account=v.user;connection=v.atlas;modelConfigured=v.model==='configured';modelTools=!!v.modelTools;examples.splice(0,examples.length,...v.atlas.items);
  state.tasks=v.tasks;state.todoItems=v.todos;state.fav=v.prefs.fav;state.workbench=v.prefs.workbench;state.current=state.tasks.findIndex(x=>x.id===currentId);
  if(state.page==='task'&&state.current<0)state.page='home';
  if(state.atlasTarget&&!findPartner(state.atlasTarget))state.atlasTarget=null;
@@ -351,7 +351,13 @@ samplePrompts=function(){
 const oldTurn=turnResult;
 turnResult=function(t,v){
  const label=v.kind==='selfDraft'?'本机待办':v.modelResponse?'模型响应':v.kind==='text'?'系统反馈':connection.mode==='real'?'已授权业务数据':'模拟业务';
- const heading='<div class="row"><div class="tileico">'+icon('spark')+'</div><b>xRunS Agent</b>'+tag(label)+'</div>';
+ const heading='<div class="row"><div class="tileico">'+icon('spark')+'</div><b>xRunS Agent</b>'+tag((v.tool?'模型选择 · ':'')+label)+'</div>';
+ if(v.kind==='followups'){
+  if(connection.error)return heading+'<p>星图未授权或读取失败，无法核实本人任务。</p>';
+  const rows=state.todoItems.filter(x=>x.category==='app'&&x.partner);
+  if(!rows.length)return heading+'<p>暂无可见的本人跟进任务。</p>';
+  return heading+'<p class="reply-copy">我的跟进 · '+rows.length+' 项</p><div class="tablewrap"><table class="result-table"><thead><tr><th>跟进任务</th><th>状态</th><th>截止日期</th><th>来源</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.text)+'</td><td>'+tag(x.done?'已完成':'未完成')+'</td><td>'+esc(x.due||'未设置')+'</td><td>'+link('查看详情','atlasDetail:'+esc(x.partner))+'</td></tr>').join('')+'</tbody></table></div>';
+ }
  if(v.kind==='list')return heading+'<p class="reply-copy">'+(connection.error?'星图未授权或读取失败。':'查询到 '+examples.length+' 个可访问伙伴。')+'</p>'+(!connection.error&&examples.length?partnerTable():'')+'<div class="result-actions">'+btn('进入伙伴星图','app:crm','','external')+'</div>';
  if(v.kind==='detail'&&!findPartner(v.partner))return heading+'<p>该对象当前不可访问。</p>';
  if(v.kind==='detail'){const x=findPartner(v.partner);return heading+'<p class="reply-copy">以下为当前可访问的伙伴详情。</p>'+partnerSummary(x)+btn('查看时间线','showTimeline:'+x.id,'','list')}
@@ -403,7 +409,7 @@ handle=function(act){
  if(k==='removeTodo'){modal('取消自建待办','<p>将从个人和团队工作台移除这条待办，无法恢复。</p>',btn('保留','close')+btn('确认移除','removeConfirmed:'+v,'primary'));return}
  if(k==='removeConfirmed'){runMutation('/api/todo',{action:'remove',id:v});return}
  if(k==='personalFiles'){state.page='resources';state.returnConversation=null;uiHandle('rscope:personal');return}
- if(k==='model'){modal('文字模型',modelConfigured?'已配置文字模型。业务工具由工作台规则选择。':'未配置模型。普通问题仅保存在本机，业务查询由规则处理。');return}
+ if(k==='model'){modal('模型与工具',modelTools?'模型可选择伙伴列表、详情与时间线、本人跟进任务或拟定草稿。业务结果由工作台直接展示，模型不能提交或确认。':modelConfigured?'已配置文字模型。业务工具由工作台规则选择。':'未配置模型。普通问题仅保存在本机，业务查询由规则处理。');return}
  if(k==='learnAdd'){const el=$('#personalArea');if(el)el.value='learning';$('#todoText')?.focus();return}
  if(k==='confirmDraft'||k==='cancelDraft'){const t=activeTask(),x=t?.turns?.find(x=>x.id===v);if(!x)return;runMutation('/api/draft',{conversation:t.id,id:v,action:k==='confirmDraft'?'confirm':'cancel',...x.draft});return}
  if(k==='completeAtlas'){runMutation('/api/mock-complete',{id:v});return}
@@ -422,12 +428,12 @@ render=function(){
  draw();
  body.dataset.view=view;body.scrollTop=scroll;
  if(connection.error&&state.page==='home')$('.todo-input')?.insertAdjacentHTML('beforebegin','<p class="small">星图'+esc(connection.status)+'，计数不含应用待办。</p>');
- const row=$('#top .row');if(row)row.insertAdjacentHTML('afterbegin',tag(connection.mode==='real'?'星图 · '+connection.status:'星图 · 隔离模拟',connection.mode==='real'&&!connection.error?'success':'warning')+tag(modelConfigured?'模型 · 已配置':'模型 · 未配置')+btn('刷新','refresh'));
+ const row=$('#top .row');if(row)row.insertAdjacentHTML('afterbegin',tag(connection.mode==='real'?'星图 · '+connection.status:'星图 · 隔离模拟',connection.mode==='real'&&!connection.error?'success':'warning')+tag(modelTools?'模型 · 受控工具':modelConfigured?'模型 · 已配置':'模型 · 未配置')+btn('刷新','refresh'));
  const profile=$('#sidebar .profile');if(profile)profile.innerHTML='<div class="avatar">'+esc(account.name.slice(0,1))+'</div><div class="grow"><b>'+esc(account.name)+'</b><div class="small">本地测试账号</div></div>'+btn('退出','logout');
  // avoid displaying another account’s name
  const welcome=$('.welcome h1');if(welcome)welcome.textContent='你好，'+account.name;
 };
-about=function(){modal('独立 Web Demo V0.1','<p>已接入本地会话服务、SQLite、测试身份、个人待办与业务适配层。模型可在服务端配置；星图隔离模拟为默认，通过已授权凭证可调用实际接口。</p><p>团队日报及排行仍为示例；真实星图正式确认由其原应用执行。禁止生产使用。</p>',btn('关闭','close'))};
+about=function(){modal('独立 Web Demo V0.2','<p>已接入本地会话服务、SQLite、测试身份、个人待办与业务适配层。模型可在服务端配置；星图隔离模拟为默认，通过已授权凭证可调用实际接口。</p><p>团队日报及排行仍为示例；真实星图正式确认由其原应用执行。禁止生产使用。</p>',btn('关闭','close'))};
 $('#loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(authBusy)return;
  authBusy=true;invalidateSession();
