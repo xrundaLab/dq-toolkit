@@ -6,11 +6,13 @@ import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createAtlas} from './atlas.mjs';
 import {createModel} from './model.mjs';
+import {dispatch} from './tools.mjs';
+import {calendarDate} from './date.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const sha=x=>createHash('sha256').update(String(x)).digest('hex');
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const clean=(x,n=2000)=>typeof x==='string'?x.trim().slice(0,n):'';
-const due=x=>{if(!x)return '';if(!/^\d{4}-\d{2}-\d{2}$/.test(x)||Number.isNaN(Date.parse(x)))throw fail(400,'截止日期无效');return x};
+const due=x=>{if(x==null||x==='')return '';if(!calendarDate(x))throw fail(400,'截止日期无效，请填写实际存在的日期（YYYY-MM-DD）');return x};
 const users={dq:{name:'示例用户'},colleague:{name:'示例同事'}};
 const sample=[
 {id:'a',name:'示例伙伴 A',type:'客户',project:'品牌官网项目',stage:'需求确认',next:'核对需求范围与素材清单',timeline:[['12-29','首次沟通，了解品牌官网目标'],['12-30','补充素材范围，待核对需求']]},
@@ -51,24 +53,42 @@ export function createApp({dbPath=':memory:',password='xruns-local-demo',passwor
   if(atlas.enabled&&!p.error){
     const refs=new Set(w.tasks.flatMap(t=>t.turns.filter(v=>v.kind==='detail').map(v=>v.partner)).slice(-12));
     for(const ref of refs){const i=p.items.findIndex(x=>x.id===ref);if(i>=0)try{p.items[i]=await atlas.detail(user,ref)}catch{p.items.splice(i,1)}}
-    for(const t of w.tasks)for(const v of t.turns)if(v.remoteDraft&&p.items.some(x=>x.id===v.partner)){try{const d=await atlas.draftStatus(user,v.remoteDraft);v.status=d.status==='confirmed'?'confirmed':d.status==='abandoned'?'cancelled':'remotePending'}catch{v.status='unavailable'}}
+    for(const t of w.tasks)for(const v of t.turns)if(v.remoteDraft&&p.items.some(x=>x.id===v.partner)){
+     try{
+      const d=await atlas.draftStatus(user,v.remoteDraft);
+      v.status=String(d.id)!==String(v.remoteDraft)||String(d.customer_id)!==v.partner?'unavailable':
+       d.status==='confirmed'&&d.formal_written===true?'confirmed':d.status==='abandoned'?'cancelled':
+       d.status==='pending_confirmation'?'remotePending':d.status==='failed'?'failed':'unavailable';
+     }catch{v.status='unavailable'}
+    }
   }
   // unauthorized history should not expose cached partner data or actionable drafts.
   const visible=new Set(p.items.map(x=>x.id));
   const tasks=w.tasks.map(t=>({...t,
     ...(t.turns[0]?.partner&&!visible.has(t.turns[0].partner)?{title:'关联业务当前不可访问',prompt:''}:{}),
     partner:visible.has(t.partner)?t.partner:null,panel:t.panel&&visible.has(t.panel.partner)?t.panel:null,turns:t.turns.map(v=>v.partner&&!visible.has(v.partner)?{id:v.id,p:'[关联业务当前不可访问]',kind:'text',text:'无权限、已撤权或读取失败。请重新授权后查询。'}:v)}));
-  return {user:{id:user,name:users[user].name},tasks,todos:[...w.self,...p.todos],prefs:w.prefs,atlas:{mode:p.mode,items:p.items,status:p.status,home:atlas.home||null,error:!!p.error},model:model.enabled?'configured':'not-configured'};
+  return {user:{id:user,name:users[user].name},tasks,todos:[...w.self,...p.todos],prefs:w.prefs,atlas:{mode:p.mode,items:p.items,status:p.status,home:atlas.home||null,error:!!p.error},model:model.enabled?'configured':'not-configured',modelTools:!!model.toolMode};
  }
  async function turn(user,w,t,prompt,explicit){
-  const p=await provider(user),v={id:randomUUID(),p:prompt,kind:'text',text:''};
+  const v={id:randomUUID(),p:prompt,kind:'text',text:''};
+  // Explicit UI selections and local reminders do not need a model round trip.
+  const personal=/^(?:请)?(?:提醒我|帮我(?:创建|添加|记一个|记下)(?:一个)?待办|给我(?:创建|添加)(?:一个)?待办)/;
+  if(model.toolMode&&!explicit&&!personal.test(prompt)){
+   try{
+    const decision=await model.decide(prompt,t.turns);
+    if(decision.call)dispatch(decision.call,await provider(user),t,v);
+    else{v.text=decision.text;v.modelResponse=true}
+   }catch{v.text='模型调用失败或工具请求无效，未执行操作。请重试。'}
+   t.turns.push(v);return v;
+  }
+  const p=await provider(user);
   const matched=explicit?p.items.find(x=>x.id===explicit):p.items.find(x=>prompt.includes(x.name));
   if(explicit&&!matched)throw fail(404,'业务对象不存在或无权限');
   if(matched)t.partner=matched.id;
   const isAtlas=!!matched||/伙伴|星图|商机|客户跟进|客户进展|跟进.*客户|哪些客户/.test(prompt);
   const action=/创建|新增|添加|安排|记录|登记|记下|生成|准备/.test(prompt)&&/跟进|待办|任务/.test(prompt);
-  const self=/^(?:请)?(?:提醒我|帮我(?:创建|添加|记一个|记下)(?:一个)?待办|给我(?:创建|添加)(?:一个)?待办)/.test(prompt)&&!isAtlas;
-  if(self){v.kind='selfDraft';v.draft={text:prompt.replace(/^(?:请)?(?:提醒我|帮我(?:创建|添加|记一个|记下)(?:一个)?待办|给我(?:创建|添加)(?:一个)?待办)[：:，, ]*/,'')||prompt,due:'',notes:'',area:'work'};v.status='pending'}
+  const self=personal.test(prompt)&&!explicit&&(model.toolMode||!isAtlas);
+  if(self){v.kind='selfDraft';v.draft={text:prompt.replace(personal,'').replace(/^[：:，, ]*/,'')||prompt,due:'',notes:'',area:'work'};v.status='pending'}
   else if((isAtlas||((action||/详情|时间线|进展/.test(prompt))&&t.partner))&&p.error){v.text='伙伴星图当前'+p.status+'，没有使用样例冒充实际结果。'}
   else if(action&&(isAtlas||t.partner)){const x=p.items.find(x=>x.id===t.partner);if(!x){v.kind='choose';v.text='请选择有权访问的伙伴。'}else{v.kind='draft';v.partner=x.id;v.draft={text:prompt.includes('一条跟进待办')?x.next:prompt,notes:'',due:''};v.status='pending'}}
   else if(matched||(/详情|时间线|进展|具体|记录/.test(prompt)&&t.partner)){const x=p.items.find(x=>x.id===t.partner);if(!x){v.text='未获得该对象的访问权限。'}else{if(atlas.enabled)await atlas.detail(user,x.id);v.kind='detail';v.partner=x.id;t.panel={type:'timeline',partner:x.id}}}
@@ -78,7 +98,7 @@ export function createApp({dbPath=':memory:',password='xruns-local-demo',passwor
  }
  async function body(req){if(!String(req.headers['content-type']||'').startsWith('application/json'))throw fail(415,'需要 JSON');let s='';for await(const b of req){s+=b;if(s.length>100000)throw fail(413,'请求过大')}try{return JSON.parse(s||'{}')}catch{throw fail(400,'JSON 无效')}}
  const send=(res,status,obj,extra={})=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...extra});res.end(JSON.stringify(obj))};
- const session=req=>{const token=String(req.headers.cookie||'').match(/(?:^|;\s*)wb_session=([^;]+)/)?.[1];return token&&db.prepare('SELECT uid FROM sessions WHERE hash=? AND expires>?').get(sha(token),Date.now())?.uid};
+ const session=req=>{const token=String(req.headers.cookie||'').match(/(?:^|;\s*)wb_v02_session=([^;]+)/)?.[1];return token&&db.prepare('SELECT uid FROM sessions WHERE hash=? AND expires>?').get(sha(token),Date.now())?.uid};
  const app=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://localhost'),path=url.pathname,method=req.method;
@@ -86,9 +106,9 @@ export function createApp({dbPath=':memory:',password='xruns-local-demo',passwor
   if(path==='/api/health'&&method==='GET')return send(res,200,{ok:true});
   if(!path.startsWith('/api/'))throw fail(404,'不存在');
   if(!['GET','HEAD'].includes(method)){const origin=req.headers.origin;if(origin&&origin!==(allowedOrigin||'http://'+req.headers.host))throw fail(403,'跨站请求已拒绝')}
-  if(path==='/api/login'&&method==='POST'){const x=await body(req);if(!Object.hasOwn(users,x.user)||!timingSafeEqual(Buffer.from(sha(x.password)),Buffer.from(sha(passwords?.[x.user]||password))))throw fail(401,'账号或密码不正确');const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(sha(token),x.user,Date.now()+86400000);return send(res,200,{ok:true},{'set-cookie':'wb_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'})}
+  if(path==='/api/login'&&method==='POST'){const x=await body(req);if(!Object.hasOwn(users,x.user)||!timingSafeEqual(Buffer.from(sha(x.password)),Buffer.from(sha(passwords?.[x.user]||password))))throw fail(401,'账号或密码不正确');const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(sha(token),x.user,Date.now()+86400000);return send(res,200,{ok:true},{'set-cookie':'wb_v02_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'})}
   const user=session(req);if(!user)throw fail(401,'请登录');
-  if(path==='/api/logout'&&method==='POST'){const token=String(req.headers.cookie).match(/wb_session=([^;]+)/)?.[1];db.prepare('DELETE FROM sessions WHERE hash=?').run(sha(token));return send(res,200,{ok:true},{'set-cookie':'wb_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'})}
+  if(path==='/api/logout'&&method==='POST'){const token=String(req.headers.cookie).match(/wb_v02_session=([^;]+)/)?.[1];db.prepare('DELETE FROM sessions WHERE hash=?').run(sha(token));return send(res,200,{ok:true},{'set-cookie':'wb_v02_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'})}
   if(path==='/api/state'&&method==='GET')return send(res,200,await serialize(user,()=>snapshot(user,get(user))));
   if(path.startsWith('/api/partner/')&&method==='GET'){const ref=decodeURIComponent(path.slice(13));const x=atlas.enabled?await atlas.detail(user,ref):mockList(user).find(x=>x.id===ref);if(!x)throw fail(404,'无权访问');return send(res,200,x)}
   if(method!=='POST')throw fail(404,'不存在');
@@ -118,7 +138,7 @@ export function createApp({dbPath=':memory:',password='xruns-local-demo',passwor
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const cfg=process.env;const atlas=createAtlas({base:cfg.ATLAS_URL,accounts:{dq:{token:cfg.ATLAS_TOKEN_DQ,sourceUser:cfg.ATLAS_USER_DQ},colleague:{token:cfg.ATLAS_TOKEN_COLLEAGUE,sourceUser:cfg.ATLAS_USER_COLLEAGUE}}});
- const model=createModel({url:cfg.MODEL_URL,key:cfg.MODEL_KEY,name:cfg.MODEL_NAME});
- const port=Number(cfg.PORT)||3040;
+ const model=createModel({url:cfg.MODEL_URL,key:cfg.MODEL_KEY,name:cfg.MODEL_NAME,toolMode:cfg.MODEL_TOOLS==='1'});
+ const port=Number(cfg.PORT)||3042;
  createApp({dbPath:cfg.WB_DB||resolve(here,atlas.enabled||model.enabled?'data/connected.sqlite':'data/workbench.sqlite'),password:cfg.WB_PASSWORD||'xruns-local-demo',passwords:atlas.enabled||model.enabled?{dq:cfg.WB_PASSWORD_DQ,colleague:cfg.WB_PASSWORD_COLLEAGUE}:null,atlas,model}).listen(port,'127.0.0.1',()=>console.log('xRunS Workbench Demo: http://127.0.0.1:'+port+' · LOCAL ONLY'));
 }
