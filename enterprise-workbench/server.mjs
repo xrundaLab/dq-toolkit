@@ -7,11 +7,12 @@ import {fileURLToPath} from 'node:url';
 import {createAtlas} from './atlas.mjs';
 import {createModel} from './model.mjs';
 import {dispatch} from './tools.mjs';
+import {calendarDate} from './date.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const sha=x=>createHash('sha256').update(String(x)).digest('hex');
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const clean=(x,n=2000)=>typeof x==='string'?x.trim().slice(0,n):'';
-const due=x=>{if(!x)return '';if(!/^\d{4}-\d{2}-\d{2}$/.test(x)||Number.isNaN(Date.parse(x)))throw fail(400,'截止日期无效');return x};
+const due=x=>{if(x==null||x==='')return '';if(!calendarDate(x))throw fail(400,'截止日期无效，请填写实际存在的日期（YYYY-MM-DD）');return x};
 const users={dq:{name:'示例用户'},colleague:{name:'示例同事'}};
 const sample=[
 {id:'a',name:'示例伙伴 A',type:'客户',project:'品牌官网项目',stage:'需求确认',next:'核对需求范围与素材清单',timeline:[['12-29','首次沟通，了解品牌官网目标'],['12-30','补充素材范围，待核对需求']]},

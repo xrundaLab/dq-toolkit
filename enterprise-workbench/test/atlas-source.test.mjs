@@ -28,13 +28,16 @@ for(const useTools of [false,true])test(`${useTools?'model fixture':'rules'} + r
  x=await ok(w('/api/conversation',{prompt:'查询最近有哪些伙伴值得跟进'}));const cid=x.selected;
   const partner=useTools?undefined:String(customer.id);
   x=await ok(w('/api/conversation',{id:cid,prompt:'查看独立联调示例伙伴的最新进展',partner}));assert.equal(x.tasks[0].turns.at(-1).kind,'detail');
-  assert.equal(x.atlas.items[0].project,'示例试点');
+   assert.equal(x.atlas.items[0].stage,'lead');
+   assert.equal(x.atlas.items[0].project,'示例试点');
   assert.equal(x.atlas.items[0].opportunityStage,'proposal');
  x=await ok(w('/api/conversation',{id:cid,prompt:'为独立联调示例伙伴创建一条跟进待办',partner}));const draft=x.tasks[0].turns.at(-1);
  assert.equal(draft.status,'pending');assert.equal(draft.remoteDraft,undefined);
  assert.equal((await ok(b('/api/drafts?status=pending_confirmation'))).items.length,0);
  if(useTools)assert.equal(draft.tool,'prepare_followup');
- let form={conversation:cid,id:draft.id,action:'confirm',text:'真实契约联调任务',due:'2027-01-05'};
+  let form={conversation:cid,id:draft.id,action:'confirm',text:'真实契约联调任务',due:'2027-01-05'};
+  assert.equal((await w('/api/draft',{...form,due:'2027-02-30'})).status,400);
+  assert.equal((await ok(b('/api/drafts?status=pending_confirmation'))).items.length,0);
  x=await ok(w('/api/draft',form));let d=x.tasks[0].turns.at(-1);assert.equal(d.status,'remotePending');assert(d.remoteDraft);assert.equal(x.todos.filter(t=>t.category==='app').length,0);
  const first=d.remoteDraft;x=await ok(w('/api/draft',form));assert.equal(x.tasks[0].turns.at(-1).remoteDraft,first);
  assert.equal((await b('/api/atlas/v1/drafts/'+first+'/confirm',{request_key:'forbidden'},'POST',B.access_token)).status,403);

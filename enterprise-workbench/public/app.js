@@ -179,10 +179,10 @@ function samplePrompts(){return '<div class="demo-prompt-group">'+[
  ['查看示例伙伴 A 的最新进展','查看详情与时间线','detail'],
  ['为示例伙伴 A 创建一条跟进待办','确认业务动作','action']
  ].map(([a,b,c])=>'<button class="demo-prompt" data-do="prompt:'+c+'"><div><b>'+esc(a)+'</b><div class="small">'+b+'</div></div>'+icon('arrow')+'</button>').join('')+'</div>'}
-function partnerTable(){return '<div class="tablewrap"><table class="result-table"><thead><tr><th>伙伴 / 类型</th><th>商机阶段</th><th>跟进建议</th><th>操作</th></tr></thead><tbody>'+examples.map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="small">'+esc(x.type)+' · '+esc(x.project)+'</div></td><td>'+tag(x.stage,'purple')+'</td><td>'+esc(x.next)+'</td><td>'+link('查看详情','atlasInChat:'+x.id)+'</td></tr>').join('')+'</tbody></table></div>'}
+function partnerTable(){return '<div class="tablewrap"><table class="result-table"><thead><tr><th>伙伴 / 类型</th><th>客户阶段</th><th>跟进建议</th><th>操作</th></tr></thead><tbody>'+examples.map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="small">'+esc(x.type)+(x.project?' · '+esc(x.project):'')+'</div></td><td>'+tag(x.stage,'purple')+'</td><td>'+esc(x.next)+'</td><td>'+link('查看详情','atlasInChat:'+x.id)+'</td></tr>').join('')+'</tbody></table></div>'}
 function partnerSummary(x){return '<div class="result-card"><div class="row between"><div><div class="titleline">'+esc(x.name)+'</div><p class="small">'+esc(x.type)+' · '+esc(x.project)+'</p></div>'+tag(x.stage,'purple')+'</div><p style="margin:10px 0"><b>下一步：</b>'+esc(x.next)+'</p><div class="result-actions">'+(state.page==='app'?'':btn('打开业务详情','atlasDetail:'+x.id,'','external'))+btn('准备跟进待办','atlasDraft:'+x.id,'primary','plus')+'</div></div>'}
 function timeline(x){
- const opportunity=x.opportunityStage?'<p>首条商机：'+esc(x.project)+' · '+esc(x.opportunityStage)+'</p>':'';
+ const opportunity=x.opportunityStage?'<p>首条商机：'+esc(x.project)+' · 商机阶段：'+esc(x.opportunityStage)+'</p>':'';
  return opportunity+(x.timeline.length?'<div class="timeline-mini">'+x.timeline.map(([date,n])=>'<div><p class="small">'+esc(date)+' · 来源记录</p><p>'+esc(n)+'</p></div>').join('')+'</div>':'<p class="small">暂无可见跟进记录</p>');
 }
 function draftHTML(turn){

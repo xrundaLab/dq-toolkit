@@ -30,6 +30,12 @@ function frontend(http){
 }
 
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
+test('partner table uses customer stage and Timeline labels opportunity separately',async()=>{
+ const {run}=frontend(async()=>Response.json({error:'expired'},{status:401}));await settle();
+ run("examples.push({id:'1',name:'测试伙伴',stage:'lead',project:'试点',opportunityStage:'proposal',timeline:[]})");
+ const list=run('partnerTable()');assert.match(list,/客户阶段.*lead/);assert.doesNotMatch(list,/商机阶段|proposal/);
+ assert.match(run('timeline(examples[0])'),/商机阶段：proposal/);
+});
 test('draft states: editable pending, read-only result, no unsupported creation claim',async()=>{
  const {run}=frontend(async()=>Response.json({error:'expired'},{status:401}));await settle();
  run("connection.mode='real'");

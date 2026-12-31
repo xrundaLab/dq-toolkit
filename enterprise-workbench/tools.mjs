@@ -1,4 +1,5 @@
 // One decision per turn. No model-supplied URLs, actors, source IDs or confirmation actions.
+import {calendarDate} from './date.mjs';
 const partner={type:'string',maxLength:200,description:'用户本句给出的完整伙伴名；指代当前伙伴时省略，不猜名称或 ID。'};
 function tool(name,description,properties={},required=[]){
  return {type:'function',function:{name,description,parameters:{type:'object',properties,required,additionalProperties:false}}};
@@ -26,7 +27,7 @@ export function parseCall(calls){
   if(!value.trim()||value.length>rule.maxLength||(rule.pattern&&!new RegExp(rule.pattern).test(value)))invalid();
   args[key]=value.trim();
  }
- if(args.due&&new Date(args.due).toISOString().slice(0,10)!==args.due)invalid();
+ if(args.due&&!calendarDate(args.due))invalid();
  return {name:fn.name,args};
 }
 
