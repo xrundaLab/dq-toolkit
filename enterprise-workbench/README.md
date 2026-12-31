@@ -1,4 +1,8 @@
-# xRunS 企业 Agent 工作台 V0.3
+# xRunS 企业 Agent 工作台 V0.4
+
+当前入口为 [Harness 原生工作台面板](panel/README.md)。在本目录执行 `node panel/build.mjs` 后安装 `panel` 目录，或使用已组装的安装包。V0.4 不安装下方 V0.3 弹层，也不启动独立 Web 服务。验证：`node --test panel/check.mjs`。
+
+## 归档：V0.3 与独立 Web 原型
 
 新增 [Harness Desktop 原生模式](native/README.md)，由宿主当前会话授权，使用独立的内存模拟库。`npm run test:native` 组装并测试插件。参见 [V0.3 验收记录](docs/v03.md)。下面为保留的 V0.2 独立 Web 路径，启动独立服务不会自动借用宿主模型。
 
