@@ -19,12 +19,16 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS user(id INTEGER PRIMARY KEY, login TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, password_hash TEXT NOT NULL, organization_id INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE IF NOT EXISTS session(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES user(id), expires_at INTEGER NOT NULL, revoked_at INTEGER);
-    CREATE TABLE IF NOT EXISTS customer(id INTEGER PRIMARY KEY, name TEXT NOT NULL, owner_id INTEGER NOT NULL REFERENCES user(id), organization_id INTEGER NOT NULL, stage TEXT NOT NULL DEFAULT 'lead', next_step TEXT NOT NULL DEFAULT '', project_url TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, version INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS customer(id INTEGER PRIMARY KEY, name TEXT NOT NULL, owner_id INTEGER NOT NULL REFERENCES user(id), organization_id INTEGER NOT NULL, stage TEXT NOT NULL DEFAULT 'lead', next_step TEXT NOT NULL DEFAULT '', project_url TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, version INTEGER NOT NULL DEFAULT 0, types_json TEXT NOT NULL DEFAULT '["customer"]', aliases TEXT NOT NULL DEFAULT '', industry TEXT NOT NULL DEFAULT '', region TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', relationship_source TEXT NOT NULL DEFAULT '', relationship_status TEXT NOT NULL DEFAULT 'contact_pending', notes TEXT NOT NULL DEFAULT '', archived_at TEXT);
     CREATE TABLE IF NOT EXISTS membership(customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES user(id), role TEXT NOT NULL CHECK(role IN ('manager','editor','viewer')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(customer_id,user_id));
-    CREATE TABLE IF NOT EXISTS contact(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '');
+    CREATE TABLE IF NOT EXISTS contact(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', wechat TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', other TEXT NOT NULL DEFAULT '', maintainer_id INTEGER REFERENCES user(id), visibility TEXT NOT NULL DEFAULT 'private', notes TEXT NOT NULL DEFAULT '');
     CREATE TABLE IF NOT EXISTS tag(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
     CREATE TABLE IF NOT EXISTS customer_tag(customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, tag_id INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE, PRIMARY KEY(customer_id,tag_id));
-    CREATE TABLE IF NOT EXISTS opportunity(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, title TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'inquiry', amount REAL, next_step TEXT NOT NULL DEFAULT '', due_at TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE IF NOT EXISTS opportunity(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, title TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'inquiry', amount REAL, next_step TEXT NOT NULL DEFAULT '', due_at TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, owner_id INTEGER REFERENCES user(id), requirement TEXT NOT NULL DEFAULT '', contract_status TEXT NOT NULL DEFAULT 'unsigned', invoice_status TEXT NOT NULL DEFAULT 'uninvoiced', payment_status TEXT NOT NULL DEFAULT 'unpaid', contract_next TEXT NOT NULL DEFAULT '', invoice_next TEXT NOT NULL DEFAULT '', payment_next TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', closed_reason TEXT, archived_at TEXT, version INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS project(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id), opportunity_id INTEGER UNIQUE REFERENCES opportunity(id), title TEXT NOT NULL, owner_id INTEGER NOT NULL REFERENCES user(id), status TEXT NOT NULL DEFAULT 'not_started', goal TEXT NOT NULL DEFAULT '', planned_delivery_at TEXT, next_step TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, archived_at TEXT);
+    CREATE TABLE IF NOT EXISTS project_member(project_id INTEGER NOT NULL REFERENCES project(id) ON DELETE CASCADE,user_id INTEGER NOT NULL REFERENCES user(id),role TEXT NOT NULL DEFAULT 'delivery',PRIMARY KEY(project_id,user_id));
+    CREATE TABLE IF NOT EXISTS partner_relation(id INTEGER PRIMARY KEY,from_customer_id INTEGER NOT NULL REFERENCES customer(id),to_customer_id INTEGER NOT NULL REFERENCES customer(id),kind TEXT NOT NULL,notes TEXT NOT NULL DEFAULT '',created_by INTEGER NOT NULL REFERENCES user(id),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,CHECK(from_customer_id<>to_customer_id));
+    CREATE TABLE IF NOT EXISTS business_event(id TEXT PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES customer(id),opportunity_id INTEGER REFERENCES opportunity(id),project_id INTEGER REFERENCES project(id),actor_id INTEGER NOT NULL REFERENCES user(id),kind TEXT NOT NULL,summary TEXT NOT NULL,visibility TEXT NOT NULL DEFAULT 'team',event_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS source(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL, external_ref TEXT, created_by INTEGER NOT NULL REFERENCES user(id), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS private_note(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, author_id INTEGER NOT NULL REFERENCES user(id), body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS followup(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, author_id INTEGER NOT NULL REFERENCES user(id), body TEXT NOT NULL, visibility TEXT NOT NULL CHECK(visibility IN ('private','team','org_summary')), summary TEXT, source_id INTEGER REFERENCES source(id), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
@@ -40,6 +44,9 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
     CREATE INDEX IF NOT EXISTS idx_task_assignee ON task(assignee_id,status);
   `)
   ensureColumn(db, 'task', 'due_hint', 'TEXT')
+  for (const [name,definition] of Object.entries({types_json:`TEXT NOT NULL DEFAULT '["customer"]'`,aliases:"TEXT NOT NULL DEFAULT ''",industry:"TEXT NOT NULL DEFAULT ''",region:"TEXT NOT NULL DEFAULT ''",website:"TEXT NOT NULL DEFAULT ''",description:"TEXT NOT NULL DEFAULT ''",relationship_source:"TEXT NOT NULL DEFAULT ''",relationship_status:"TEXT NOT NULL DEFAULT 'contact_pending'",notes:"TEXT NOT NULL DEFAULT ''",archived_at:'TEXT'})) ensureColumn(db,'customer',name,definition)
+  for (const [name,definition] of Object.entries({phone:"TEXT NOT NULL DEFAULT ''",wechat:"TEXT NOT NULL DEFAULT ''",email:"TEXT NOT NULL DEFAULT ''",other:"TEXT NOT NULL DEFAULT ''",maintainer_id:'INTEGER REFERENCES user(id)',visibility:"TEXT NOT NULL DEFAULT 'private'",notes:"TEXT NOT NULL DEFAULT ''"})) ensureColumn(db,'contact',name,definition)
+  for (const [name,definition] of Object.entries({owner_id:'INTEGER REFERENCES user(id)',requirement:"TEXT NOT NULL DEFAULT ''",contract_status:"TEXT NOT NULL DEFAULT 'unsigned'",invoice_status:"TEXT NOT NULL DEFAULT 'uninvoiced'",payment_status:"TEXT NOT NULL DEFAULT 'unpaid'",contract_next:"TEXT NOT NULL DEFAULT ''",invoice_next:"TEXT NOT NULL DEFAULT ''",payment_next:"TEXT NOT NULL DEFAULT ''",notes:"TEXT NOT NULL DEFAULT ''",closed_reason:'TEXT',archived_at:'TEXT',version:'INTEGER NOT NULL DEFAULT 0'})) ensureColumn(db,'opportunity',name,definition)
   ensureColumn(db, 'draft', 'schema_json', 'TEXT')
   ensureColumn(db, 'draft', 'status', "TEXT NOT NULL DEFAULT 'pending_confirmation'")
   ensureColumn(db, 'draft', 'revision', 'INTEGER NOT NULL DEFAULT 1')
@@ -55,6 +62,9 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
       const url = new URL(req.url, 'http://localhost')
       const path = url.pathname
       if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(readFileSync(join(import.meta.dirname, 'public', 'index.html'))); return
+      }
+      if (req.method === 'GET' && path.startsWith('/app/')) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(readFileSync(join(import.meta.dirname, 'public', 'index.html'))); return
       }
       if (req.method === 'GET' && path === '/authorize') {
@@ -132,11 +142,19 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
         const result=db.prepare('UPDATE agent_token SET revoked_at=? WHERE user_id=? AND token_hash=? AND revoked_at IS NULL').run(Date.now(),actor.id,hash(String(body.access_token||'')))
         if(!result.changes)throw fail(404,'credential not found');return json(res,200,{revoked:true})
       }
-      if (v1 && (route==='/customers' || /^\/customers\/\d+$/.test(route) || route==='/tasks')) {
+      if (v1 && (route==='/customers' || /^\/customers\/\d+$/.test(route) || route==='/tasks' || route==='/opportunities' || route==='/projects')) {
         const context=agentContext(req,db,'read')
         if(req.method==='GET'&&route==='/customers'){
           const q=`%${url.searchParams.get('q')||''}%`,rows=db.prepare(`SELECT c.id,c.name,c.owner_id,c.stage,c.next_step,c.version,c.updated_at,u.display_name owner_name FROM customer c JOIN user u ON u.id=c.owner_id WHERE c.organization_id=? AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) AND (c.name LIKE ? OR c.next_step LIKE ?) ORDER BY c.updated_at DESC`).all(context.actor.organization_id,context.actor.id,context.actor.id,q,q)
           return json(res,200,{items:rows,total:rows.length})
+        }
+        if(req.method==='GET'&&route==='/opportunities'){
+          const q=`%${url.searchParams.get('q')||''}%`,items=db.prepare(`SELECT o.id,o.customer_id,c.name customer_name,o.title,o.stage,o.next_step,o.due_at,o.updated_at,o.owner_id FROM opportunity o JOIN customer c ON c.id=o.customer_id WHERE c.organization_id=? AND o.archived_at IS NULL AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) AND (o.title LIKE ? OR o.next_step LIKE ? OR c.name LIKE ?) ORDER BY o.updated_at DESC`).all(context.actor.organization_id,context.actor.id,context.actor.id,q,q,q)
+          return json(res,200,{items,total:items.length})
+        }
+        if(req.method==='GET'&&route==='/projects'){
+          const q=`%${url.searchParams.get('q')||''}%`,items=db.prepare(`SELECT p.id,p.customer_id,c.name customer_name,p.opportunity_id,p.title,p.status,p.next_step,p.planned_delivery_at,p.updated_at,p.owner_id FROM project p JOIN customer c ON c.id=p.customer_id WHERE c.organization_id=? AND p.archived_at IS NULL AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) AND (p.title LIKE ? OR p.next_step LIKE ? OR c.name LIKE ?) ORDER BY p.updated_at DESC`).all(context.actor.organization_id,context.actor.id,context.actor.id,q,q,q)
+          return json(res,200,{items,total:items.length})
         }
         if(req.method==='GET'&&route==='/tasks'){
           const view=url.searchParams.get('view')||'personal',sql=view==='personal'?`SELECT t.*,c.name customer_name FROM task t JOIN customer c ON c.id=t.customer_id WHERE t.assignee_id=? AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) ORDER BY t.id DESC`:`SELECT t.*,c.name customer_name FROM task t JOIN customer c ON c.id=t.customer_id WHERE c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=? AND m.role IN ('manager','editor')) ORDER BY t.id DESC`,args=view==='personal'?[context.actor.id,context.actor.id,context.actor.id]:[context.actor.id,context.actor.id]
@@ -163,6 +181,23 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
       }
       const actor = requireActor(req, db)
       if (req.method === 'GET' && path === '/api/me') return json(res, 200, { id: actor.id, name: actor.display_name, login: actor.login })
+      const projectDetail=path.match(/^\/api\/projects\/(\d+)$/)
+      if(projectDetail&&req.method==='GET'){
+        const p=db.prepare(`SELECT p.*,c.name customer_name,c.owner_id customer_owner FROM project p JOIN customer c ON c.id=p.customer_id WHERE p.id=? AND p.archived_at IS NULL`).get(Number(projectDetail[1]))
+        if(!p||!canAccess(db,actor.id,p.customer_id))throw fail(404,'项目不存在')
+        p.opportunity=p.opportunity_id?db.prepare('SELECT * FROM opportunity WHERE id=?').get(p.opportunity_id):null
+        p.events=db.prepare(`SELECT e.* FROM business_event e WHERE e.project_id=? AND e.visibility='team' AND (e.customer_id IN (SELECT c.id FROM customer c WHERE c.id=? AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)))) ORDER BY e.event_at,e.id`).all(p.id,p.customer_id,actor.id,actor.id)
+        if(p.opportunity_id)p.prior_events=db.prepare(`SELECT e.* FROM business_event e WHERE e.opportunity_id=? AND e.visibility='team' ORDER BY e.event_at,e.id`).all(p.opportunity_id)
+        return json(res,200,p)
+      }
+      const opportunityDetail=path.match(/^\/api\/opportunities\/(\d+)$/)
+      if(opportunityDetail&&req.method==='GET'){
+        const o=db.prepare('SELECT * FROM opportunity WHERE id=? AND archived_at IS NULL').get(Number(opportunityDetail[1]))
+        if(!o||!canAccess(db,actor.id,o.customer_id))throw fail(404,'商机不存在')
+        o.project=db.prepare('SELECT id,title,status FROM project WHERE opportunity_id=? AND archived_at IS NULL').get(o.id)||null
+        o.events=db.prepare("SELECT * FROM business_event WHERE opportunity_id=? AND visibility='team' ORDER BY event_at,id").all(o.id)
+        return json(res,200,o)
+      }
       if (req.method === 'GET' && path === '/api/drafts') {
         const status=url.searchParams.get('status')||'pending_confirmation',items=db.prepare('SELECT * FROM draft WHERE owner_id=? AND status=? ORDER BY id DESC').all(actor.id,status).map(row=>getDraft(db,actor.id,row.id))
         return json(res,200,{items,total:items.length})
@@ -191,9 +226,9 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
       }
       if (req.method === 'POST' && path === '/api/customers') {
         const body = await readBody(req)
-        const result = db.prepare('INSERT INTO customer(name,owner_id,organization_id,stage,next_step) VALUES(?,?,?,?,?)').run(required(body.name,'客户名称不能为空'),actor.id,actor.organization_id,body.stage || 'lead',body.next_step || '')
+        const customerOwner=Number(body.owner_id)||actor.id;if(!db.prepare('SELECT 1 FROM user WHERE id=? AND organization_id=? AND active=1').get(customerOwner,actor.organization_id))throw fail(400,'主负责人必须是当前组织有效成员');const result = db.prepare('INSERT INTO customer(name,owner_id,organization_id,stage,next_step,types_json,aliases,industry,region,website,description,relationship_source,relationship_status,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(required(body.name,'客户名称不能为空'),customerOwner,actor.organization_id,body.stage || 'lead',body.next_step || '',JSON.stringify(Array.isArray(body.types)&&body.types.length?body.types:['customer']),String(body.aliases||''),String(body.industry||''),String(body.region||''),String(body.website||''),String(body.description||''),String(body.relationship_source||''),String(body.relationship_status||'contact_pending'),String(body.notes||''))
         const id = Number(result.lastInsertRowid)
-        if (body.contact_name) db.prepare('INSERT INTO contact(customer_id,name,role) VALUES(?,?,?)').run(id,body.contact_name,body.contact_role || '')
+        if (body.contact_name || body.contact_role) { if(!body.contact_name)throw fail(400,'填写联系人角色时必须同时填写联系人姓名');db.prepare('INSERT INTO contact(customer_id,name,role,maintainer_id) VALUES(?,?,?,?)').run(id,required(body.contact_name,'联系人姓名不能为空'),body.contact_role || '',actor.id) }
         if (Array.isArray(body.tags)) for (const tagName of body.tags) {
           db.prepare('INSERT INTO tag(name) VALUES(?) ON CONFLICT(name) DO NOTHING').run(String(tagName))
           const tag = db.prepare('SELECT id FROM tag WHERE name=?').get(String(tagName)); db.prepare('INSERT OR IGNORE INTO customer_tag VALUES(?,?)').run(id,tag.id)
@@ -202,8 +237,25 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
       }
       if (req.method === 'GET' && path === '/api/customers') {
         const q = `%${url.searchParams.get('q') || ''}%`
-        const rows = db.prepare(`SELECT c.id,c.name,c.owner_id,c.stage,c.next_step,c.project_url,c.updated_at, u.display_name owner_name FROM customer c JOIN user u ON u.id=c.owner_id WHERE c.organization_id=? AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) AND (c.name LIKE ? OR c.next_step LIKE ?) ORDER BY c.updated_at DESC`).all(actor.organization_id,actor.id,actor.id,q,q)
+        const rows = db.prepare(`SELECT c.id,c.name,c.owner_id,c.stage,c.next_step,c.project_url,c.types_json,c.aliases,c.industry,c.region,c.website,c.relationship_status,c.updated_at, u.display_name owner_name FROM customer c JOIN user u ON u.id=c.owner_id WHERE c.organization_id=? AND c.archived_at IS NULL AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) AND (c.name LIKE ? OR c.aliases LIKE ? OR c.next_step LIKE ? OR EXISTS(SELECT 1 FROM customer_tag ct JOIN tag t ON t.id=ct.tag_id WHERE ct.customer_id=c.id AND t.name LIKE ?)) ORDER BY c.updated_at DESC`).all(actor.organization_id,actor.id,actor.id,q,q,q,q)
         return json(res,200,{items:rows,total:rows.length})
+      }
+      if (req.method === 'GET' && path === '/api/atlas/home') {
+        const customers=db.prepare(`SELECT c.id,c.name,c.owner_id,c.stage,c.next_step,c.updated_at,c.archived_at,u.display_name owner_name FROM customer c JOIN user u ON u.id=c.owner_id WHERE c.organization_id=? AND c.archived_at IS NULL AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) ORDER BY c.updated_at DESC`).all(actor.organization_id,actor.id,actor.id)
+        const opportunities=db.prepare(`SELECT o.id,o.title,o.stage,o.next_step,o.due_at,o.updated_at,o.customer_id,c.name customer_name,o.owner_id FROM opportunity o JOIN customer c ON c.id=o.customer_id WHERE c.organization_id=? AND o.archived_at IS NULL AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?))`).all(actor.organization_id,actor.id,actor.id)
+        const projects=db.prepare(`SELECT p.*,c.name customer_name FROM project p JOIN customer c ON c.id=p.customer_id WHERE c.organization_id=? AND p.archived_at IS NULL AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?))`).all(actor.organization_id,actor.id,actor.id)
+        const tasks=db.prepare(`SELECT t.id,t.status,t.assignee_id,t.due_at FROM task t JOIN customer c ON c.id=t.customer_id WHERE t.assignee_id=? AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?))`).all(actor.id,actor.id,actor.id)
+        return json(res,200,{app:{app_id:'partner-atlas',name:'伙伴星图 Mini',home_url:'/',available:true,login:'独立星图账号'},metrics:{partners:customers.length,opportunities:opportunities.filter(o=>['inquiry','qualified','proposal','negotiation'].includes(o.stage)).length,projects:projects.filter(p=>['not_started','in_progress','acceptance'].includes(p.status)).length,todos:tasks.filter(t=>t.status==='open').length},customers,opportunities,projects,tasks})
+      }
+      if (req.method === 'GET' && path === '/api/atlas/search') {
+        const q=`%${url.searchParams.get('q')||''}%`,customers=db.prepare(`SELECT c.id,c.name,c.next_step,c.owner_id,'partner' type FROM customer c WHERE c.organization_id=? AND c.archived_at IS NULL AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) AND (c.name LIKE ? OR c.aliases LIKE ? OR c.next_step LIKE ?)`).all(actor.organization_id,actor.id,actor.id,q,q,q)
+        const opportunities=db.prepare(`SELECT o.id,o.customer_id,c.name customer_name,o.title,o.stage,o.next_step,o.due_at,o.updated_at,o.owner_id,'opportunity' type FROM opportunity o JOIN customer c ON c.id=o.customer_id WHERE c.organization_id=? AND o.archived_at IS NULL AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) AND (o.title LIKE ? OR o.next_step LIKE ? OR c.name LIKE ?)`).all(actor.organization_id,actor.id,actor.id,q,q,q)
+        const projects=db.prepare(`SELECT p.id,p.customer_id,c.name customer_name,p.title,p.status stage,p.next_step,p.updated_at,p.owner_id,'project' type FROM project p JOIN customer c ON c.id=p.customer_id WHERE c.organization_id=? AND p.archived_at IS NULL AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) AND (p.title LIKE ? OR p.next_step LIKE ? OR c.name LIKE ?)`).all(actor.organization_id,actor.id,actor.id,q,q,q)
+        return json(res,200,{items:[...customers,...opportunities,...projects],total:customers.length+opportunities.length+projects.length})
+      }
+      if (req.method === 'GET' && path === '/api/projects') {
+        const items=db.prepare(`SELECT p.*,c.name customer_name FROM project p JOIN customer c ON c.id=p.customer_id WHERE c.organization_id=? AND p.archived_at IS NULL AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=c.id AND m.user_id=?)) ORDER BY p.updated_at DESC`).all(actor.organization_id,actor.id,actor.id)
+        return json(res,200,{items,total:items.length})
       }
       if (req.method === 'GET' && path === '/api/org-summaries') {
         const rows = db.prepare(`SELECT f.id,f.summary,f.created_at,u.display_name author_name FROM followup f JOIN customer c ON c.id=f.customer_id JOIN user u ON u.id=f.author_id WHERE c.organization_id=? AND f.visibility='org_summary' AND f.summary IS NOT NULL ORDER BY f.created_at DESC`).all(actor.organization_id)
@@ -211,6 +263,51 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
       }
       const customerMatch = path.match(/^\/api\/customers\/(\d+)$/)
       if (req.method === 'GET' && customerMatch) return json(res,200,customerView(db,actor.id,Number(customerMatch[1])))
+      const oppCollection=path.match(/^\/api\/customers\/(\d+)\/opportunities$/)
+      if(oppCollection&&req.method==='POST'){
+        const cid=Number(oppCollection[1]);if(!canEdit(db,actor.id,cid))throw fail(404,'伙伴不存在')
+        const body=await readBody(req),stage=body.stage||'inquiry';if(!['inquiry','qualified','proposal','negotiation','won','paused','lost','cancelled'].includes(stage))throw fail(400,'商机阶段不正确')
+        const ownerId=Number(body.owner_id)||actor.id;if(!db.prepare('SELECT 1 FROM user WHERE id=? AND organization_id=? AND active=1').get(ownerId,actor.organization_id))throw fail(400,'商机负责人必须是当前组织有效成员')
+        const r=db.prepare('INSERT INTO opportunity(customer_id,title,stage,next_step,due_at,owner_id,requirement,notes) VALUES(?,?,?,?,?,?,?,?)').run(cid,required(body.title,'商机名称不能为空'),stage,String(body.next_step||''),body.due_at||null,ownerId,String(body.requirement||''),String(body.notes||''));db.prepare('INSERT INTO business_event(id,customer_id,opportunity_id,actor_id,kind,summary) VALUES(?,?,?,?,?,?)').run(`EV-${randomBytes(8).toString('hex')}`,cid,Number(r.lastInsertRowid),actor.id,'opportunity.created',`新增商机：${body.title}`);return json(res,201,{id:Number(r.lastInsertRowid),stage})
+      }
+      const customerPatch=path.match(/^\/api\/customers\/(\d+)$/)
+      if(customerPatch&&req.method==='PATCH'){
+        const id=Number(customerPatch[1]),body=await readBody(req)
+        if(!canEdit(db,actor.id,id))throw fail(404,'伙伴不存在')
+        const fields={name:'name',next_step:'next_step',aliases:'aliases',industry:'industry',region:'region',website:'website',description:'description',relationship_source:'relationship_source',relationship_status:'relationship_status',notes:'notes'}
+        const sets=[],values=[]
+        for(const [key,column] of Object.entries(fields))if(body[key]!==undefined){sets.push(`${column}=?`);values.push(String(body[key]))}
+        if(body.owner_id!==undefined){const owner=db.prepare('SELECT 1 FROM user WHERE id=? AND organization_id=? AND active=1').get(Number(body.owner_id),actor.organization_id);if(!owner)throw fail(400,'主负责人必须是当前组织有效成员');sets.push('owner_id=?');values.push(Number(body.owner_id))}
+        if(body.types!==undefined){if(!Array.isArray(body.types)||!body.types.length)throw fail(400,'至少选择一种伙伴类型');sets.push('types_json=?');values.push(JSON.stringify(body.types))}
+        if(body.archived===true){sets.push('archived_at=CURRENT_TIMESTAMP')}
+        if(body.archived===false){sets.push('archived_at=NULL')}
+        if(sets.length){sets.push('updated_at=CURRENT_TIMESTAMP','version=version+1');db.prepare(`UPDATE customer SET ${sets.join(',')} WHERE id=?`).run(...values,id)}
+        if(Array.isArray(body.tags)){db.prepare('DELETE FROM customer_tag WHERE customer_id=?').run(id);for(const label of body.tags){db.prepare('INSERT INTO tag(name) VALUES(?) ON CONFLICT(name) DO NOTHING').run(String(label));const t=db.prepare('SELECT id FROM tag WHERE name=?').get(String(label));db.prepare('INSERT OR IGNORE INTO customer_tag VALUES(?,?)').run(id,t.id)}}
+        return json(res,200,{id,updated:true})
+      }
+      const contactCollection=path.match(/^\/api\/customers\/(\d+)\/contacts$/)
+      if(contactCollection&&req.method==='POST'){
+        const cid=Number(contactCollection[1]),body=await readBody(req);if(!canEdit(db,actor.id,cid))throw fail(404,'伙伴不存在')
+        if(body.visibility&&!['private','team','org'].includes(body.visibility))throw fail(400,'联系人可见范围不正确')
+        const maintainer=body.maintainer_id===undefined?actor.id:Number(body.maintainer_id)
+        if(!db.prepare('SELECT 1 FROM user WHERE id=? AND organization_id=? AND active=1').get(maintainer,actor.organization_id))throw fail(400,'联络维护人必须是当前组织有效成员')
+        const result=db.prepare('INSERT INTO contact(customer_id,name,role,phone,wechat,email,other,maintainer_id,visibility,notes) VALUES(?,?,?,?,?,?,?,?,?,?)').run(cid,required(body.name,'联系人姓名不能为空'),String(body.role||''),String(body.phone||''),String(body.wechat||''),String(body.email||''),String(body.other||''),maintainer,body.visibility||'private',String(body.notes||''))
+        return json(res,201,{id:Number(result.lastInsertRowid)})
+      }
+      const contactMatch=path.match(/^\/api\/contacts\/(\d+)$/)
+      if(contactMatch&&req.method==='PATCH'){
+        const id=Number(contactMatch[1]),contact=db.prepare('SELECT * FROM contact WHERE id=?').get(id);if(!contact||!canEdit(db,actor.id,contact.customer_id))throw fail(404,'联系人不存在')
+        const body=await readBody(req),columns=['name','role','phone','wechat','email','other','maintainer_id','visibility','notes'],sets=[],values=[]
+        for(const key of columns)if(body[key]!==undefined){if(key==='name'&&!String(body[key]).trim())throw fail(400,'联系人姓名不能为空');if(key==='visibility'&&!['private','team','org'].includes(body[key]))throw fail(400,'联系人可见范围不正确');sets.push(`${key}=?`);values.push(key==='maintainer_id'?Number(body[key]):String(body[key]))}
+        if(sets.length)db.prepare(`UPDATE contact SET ${sets.join(',')} WHERE id=?`).run(...values,id)
+        return json(res,200,{id,updated:true})
+      }
+      const relationCollection=path.match(/^\/api\/customers\/(\d+)\/relations$/)
+      if(relationCollection&&req.method==='POST'){
+        const from=Number(relationCollection[1]),body=await readBody(req),to=Number(body.to_customer_id);if(!canEdit(db,actor.id,from)||!canEdit(db,actor.id,to))throw fail(404,'关联伙伴不存在或不可访问')
+        const result=db.prepare('INSERT INTO partner_relation(from_customer_id,to_customer_id,kind,notes,created_by) VALUES(?,?,?,?,?)').run(from,to,required(body.kind,'关系类型不能为空'),String(body.notes||''),actor.id)
+        return json(res,201,{id:Number(result.lastInsertRowid)})
+      }
       const collabMatch = path.match(/^\/api\/customers\/(\d+)\/collaborators(?:\/(\d+))?$/)
       if (collabMatch && req.method === 'POST' && !collabMatch[2]) {
         const cid=Number(collabMatch[1]); requireOwner(db,actor.id,cid); const body=await readBody(req)
@@ -231,6 +328,35 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
         if (!isMember(db,cid,Number(body.assignee_id))) throw fail(400,'受派人必须是客户协作者')
         const r=db.prepare('INSERT INTO task(customer_id,opportunity_id,assignee_id,created_by,title,due_at) VALUES(?,?,?,?,?,?)').run(cid,body.opportunity_id || null,body.assignee_id,actor.id,required(body.title,'任务标题不能为空'),body.due_at || null)
         return json(res,201,{id:Number(r.lastInsertRowid)})
+      }
+      if(req.method==='POST'&&path==='/api/projects'){
+        const body=await readBody(req),customerId=Number(body.customer_id)
+        if(!canEdit(db,actor.id,customerId))throw fail(404,'伙伴不存在')
+        const ownerId=Number(body.owner_id)||actor.id,owner=db.prepare('SELECT 1 FROM user WHERE id=? AND organization_id=? AND active=1').get(ownerId,actor.organization_id)
+        if(!owner)throw fail(400,'项目负责人必须是当前组织有效成员')
+        const status=body.status||'not_started';if(!['not_started','in_progress','acceptance','delivered','ended','paused'].includes(status))throw fail(400,'项目状态不正确')
+        if(body.opportunity_id){const o=db.prepare('SELECT * FROM opportunity WHERE id=? AND customer_id=?').get(Number(body.opportunity_id),customerId);if(!o)throw fail(400,'来源商机与伙伴不匹配');if(!canEdit(db,actor.id,customerId))throw fail(403,'没有关联商机权限')}
+        try{const r=db.prepare('INSERT INTO project(customer_id,opportunity_id,title,owner_id,status,goal,planned_delivery_at,next_step,notes) VALUES(?,?,?,?,?,?,?,?,?)').run(customerId,Number(body.opportunity_id)||null,required(body.title,'项目名称不能为空'),ownerId,status,String(body.goal||''),body.planned_delivery_at||null,String(body.next_step||''),String(body.notes||''));db.prepare("INSERT INTO business_event(id,customer_id,opportunity_id,project_id,actor_id,kind,summary) VALUES(?,?,?,?,?,'project.created',?)").run(`EV-${randomBytes(8).toString('hex')}`,customerId,Number(body.opportunity_id)||null,Number(r.lastInsertRowid),actor.id,`创建项目：${body.title}`);return json(res,201,{id:Number(r.lastInsertRowid),status})}catch(error){if(String(error.message).includes('UNIQUE'))throw fail(409,'该商机已关联主要交付项目');throw error}
+      }
+      const projectPatch=path.match(/^\/api\/projects\/(\d+)$/)
+      if(projectPatch&&req.method==='PATCH'){
+        const id=Number(projectPatch[1]),project=db.prepare('SELECT * FROM project WHERE id=?').get(id);if(!project||!canEdit(db,actor.id,project.customer_id))throw fail(404,'项目不存在')
+        const body=await readBody(req),nextStatus=body.status??project.status;if(!['not_started','in_progress','acceptance','delivered','ended','paused'].includes(nextStatus))throw fail(400,'项目状态不正确')
+        const allowed=['title','status','goal','planned_delivery_at','next_step','notes','owner_id'],sets=[],values=[]
+        for(const key of allowed)if(body[key]!==undefined){if(key==='owner_id'&&!db.prepare('SELECT 1 FROM user WHERE id=? AND organization_id=? AND active=1').get(Number(body[key]),actor.organization_id))throw fail(400,'项目负责人必须是当前组织有效成员');sets.push(`${key}=?`);values.push(key==='owner_id'?Number(body[key]):body[key])}
+        if(sets.length){sets.push('updated_at=CURRENT_TIMESTAMP');db.prepare(`UPDATE project SET ${sets.join(',')} WHERE id=?`).run(...values,id)}
+        if(body.status&&body.status!==project.status)db.prepare('INSERT INTO business_event(id,customer_id,opportunity_id,project_id,actor_id,kind,summary) VALUES(?,?,?,?,?,?,?)').run(`EV-${randomBytes(8).toString('hex')}`,project.customer_id,project.opportunity_id,id,actor.id,'project.status',`项目状态：${project.status} → ${body.status}`)
+        return json(res,200,{id,updated:true})
+      }
+      const convertWon=path.match(/^\/api\/opportunities\/(\d+)\/win$/)
+      if(convertWon&&req.method==='POST'){
+        const id=Number(convertWon[1]),opp=db.prepare('SELECT * FROM opportunity WHERE id=?').get(id);if(!opp||!canEdit(db,actor.id,opp.customer_id))throw fail(404,'商机不存在')
+        const body=await readBody(req),key=required(String(body.request_key||''),'缺少 request_key'),payloadHash=hash(stable(body)),prior=db.prepare("SELECT payload_hash,response_json FROM idempotency_receipt WHERE actor_id=? AND operation='opportunity.win' AND request_key=?").get(actor.id,key)
+        if(prior){if(prior.payload_hash!==payloadHash)throw fail(409,'request_key_conflict');return json(res,200,{...JSON.parse(prior.response_json),idempotent_replay:true})}
+        db.exec('BEGIN IMMEDIATE');try{db.prepare("UPDATE opportunity SET stage='won',updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=?").run(id);db.prepare('INSERT INTO business_event(id,customer_id,opportunity_id,actor_id,kind,summary) VALUES(?,?,?,?,?,?)').run(`EV-${randomBytes(8).toString('hex')}`,opp.customer_id,id,actor.id,'opportunity.won',`商机成交：${opp.title}`);let projectId=null
+          if(body.project_choice==='create'){const status=body.project?.status||'not_started',ownerId=Number(body.project?.owner_id)||actor.id;const result=db.prepare('INSERT INTO project(customer_id,opportunity_id,title,owner_id,status,goal,planned_delivery_at,next_step,notes) VALUES(?,?,?,?,?,?,?,?,?)').run(opp.customer_id,id,required(body.project?.title||opp.title,'项目名称不能为空'),ownerId,status,String(body.project?.goal||''),body.project?.planned_delivery_at||null,String(body.project?.next_step||''),String(body.project?.notes||''));projectId=Number(result.lastInsertRowid);db.prepare("INSERT INTO business_event(id,customer_id,opportunity_id,project_id,actor_id,kind,summary) VALUES(?,?,?,?,?,'project.created',?)").run(`EV-${randomBytes(8).toString('hex')}`,opp.customer_id,id,projectId,actor.id,`创建项目：${body.project?.title||opp.title}`)}else if(body.project_choice==='link'){const p=db.prepare('SELECT id FROM project WHERE id=? AND customer_id=?').get(Number(body.project_id),opp.customer_id);if(!p)throw fail(400,'关联项目不存在或不属于该伙伴');db.prepare('UPDATE project SET opportunity_id=? WHERE id=? AND opportunity_id IS NULL').run(id,p.id);projectId=p.id}else if(body.project_choice!=='later')throw fail(400,'请选择创建、关联或暂不创建项目')
+          const response={opportunity_id:id,stage:'won',project_id:projectId};db.prepare("INSERT INTO idempotency_receipt(actor_id,operation,request_key,payload_hash,response_json) VALUES(?,'opportunity.win',?,?,?)").run(actor.id,key,payloadHash,JSON.stringify(response));db.exec('COMMIT');return json(res,200,response)
+        }catch(error){db.exec('ROLLBACK');throw error}
       }
       if (req.method === 'GET' && path === '/api/tasks') {
         const view=url.searchParams.get('view') || 'personal'
@@ -263,11 +389,14 @@ export function createApp({ dbPath = ':memory:', seed = true } = {}) {
       if (req.method==='PATCH' && /^\/api\/opportunities\/\d+$/.test(path)) {
         const id=Number(path.split('/').at(-1)),opp=db.prepare('SELECT * FROM opportunity WHERE id=?').get(id)
         if(!opp || !canEdit(db,actor.id,opp.customer_id)) throw fail(404,'商机不存在')
-        const body=await readBody(req); const stage=body.stage || opp.stage
-        if (!['inquiry','qualified','proposal','negotiation','won','lost'].includes(stage)) throw fail(400,'商机阶段不正确')
-        db.prepare('UPDATE opportunity SET stage=?,next_step=coalesce(?,next_step),updated_at=CURRENT_TIMESTAMP WHERE id=?').run(stage,body.next_step ?? null,id)
-        if(stage==='won' && body.project_url) db.prepare('UPDATE customer SET project_url=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(body.project_url,opp.customer_id)
-        return json(res,200,{id,stage,project_url:stage==='won'?body.project_url || null:null})
+        const body=await readBody(req),stage=body.stage||opp.stage
+        if (!['inquiry','qualified','proposal','negotiation','won','paused','lost','cancelled'].includes(stage)) throw fail(400,'商机阶段不正确')
+        const map={stage,next_step:'next_step',requirement:'requirement',due_at:'due_at',owner_id:'owner_id',contract_status:'contract_status',invoice_status:'invoice_status',payment_status:'payment_status',contract_next:'contract_next',invoice_next:'invoice_next',payment_next:'payment_next',notes:'notes',closed_reason:'closed_reason'},sets=[],values=[]
+        for(const [key,column] of Object.entries(map))if(body[key]!==undefined){sets.push(`${column}=?`);values.push(key==='owner_id'?Number(body[key]):body[key])}
+        if(body.archived===true)sets.push('archived_at=CURRENT_TIMESTAMP');if(body.archived===false)sets.push('archived_at=NULL')
+        if(sets.length){sets.push('updated_at=CURRENT_TIMESTAMP','version=version+1');db.prepare(`UPDATE opportunity SET ${sets.join(',')} WHERE id=?`).run(...values,id)}
+        if(stage!==opp.stage)db.prepare('INSERT INTO business_event(id,customer_id,opportunity_id,actor_id,kind,summary) VALUES(?,?,?,?,?,?)').run(`EV-${randomBytes(8).toString('hex')}`,opp.customer_id,id,actor.id,'opportunity.status',`商机阶段：${opp.stage} → ${stage}`)
+        return json(res,200,{id,stage})
       }
       throw fail(404,'接口不存在')
     } catch (error) {
@@ -313,9 +442,9 @@ function normalizeDraft(input,actor,db,{forcePrivate=false}={}){
   schema.request_key=required(String(input.request_key||schema.request_key||''),'缺少 request_key');schema.customer=schema.customer&&typeof schema.customer==='object'&&!Array.isArray(schema.customer)?schema.customer:{};schema.followup=schema.followup&&typeof schema.followup==='object'&&!Array.isArray(schema.followup)?schema.followup:null;schema.private_note=schema.private_note&&typeof schema.private_note==='object'&&!Array.isArray(schema.private_note)?schema.private_note:null;schema.todo=schema.todo&&typeof schema.todo==='object'&&!Array.isArray(schema.todo)?schema.todo:null;schema.needs_confirmation=Array.isArray(schema.needs_confirmation)?schema.needs_confirmation.filter(n=>n&&typeof n==='object'):[]
   if(schema.customer.id){const idMatch=String(schema.customer.id).match(/^C-(\d+)$/i),parsed=idMatch?Number(idMatch[1]):Number(schema.customer.id);if(!Number.isSafeInteger(parsed)||parsed<1)throw fail(400,'customer.id must be a numeric ID or C- ID');schema.customer.id=parsed}
   schema.customer.name=String(schema.customer.name||'').trim();if(!schema.customer.name&&!schema.customer.id)throw fail(400,'customer.name is required')
-  if(schema.followup){schema.followup.body=required(String(schema.followup.body||''),'followup.body is required');schema.followup.visibility=schema.followup.visibility||'team';if(!['team','org_summary'].includes(schema.followup.visibility))throw fail(400,'private text belongs in private_note');schema.followup.source={kind:String(schema.followup.source?.kind||'manual'),label:String(schema.followup.source?.label||'WorkBuddy 对话')}}
+  if(schema.followup){if(schema.followup.visibility==='org_summary'&&!String(schema.followup.summary||'').trim())throw fail(400,'org_summary visibility requires a summary');schema.followup.body=required(String(schema.followup.body||''),'followup.body is required');schema.followup.visibility=schema.followup.visibility||'team';if(!['team','org_summary'].includes(schema.followup.visibility))throw fail(400,'private text belongs in private_note');schema.followup.source={kind:String(schema.followup.source?.kind||'manual'),label:String(schema.followup.source?.label||'WorkBuddy 对话')}}
   if(schema.private_note){schema.private_note.body=required(String(schema.private_note.body||''),'private_note.body is required');schema.private_note.visibility='private'}
-  if(schema.todo){schema.todo.title=String(schema.todo.title||'').trim();schema.todo.assignee_hint=String(schema.todo.assignee_hint||'');schema.todo.due_hint=String(schema.todo.due_hint||'');if(schema.todo.due_at&&!/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(schema.todo.due_at))throw fail(400,'todo.due_at must be an ISO date');if(schema.todo.assignee_hint&&!schema.todo.assignee_id&&schema.todo.assignee_status!=='resolved'&&!schema.needs_confirmation.some(n=>n.field==='todo.assignee'))schema.needs_confirmation.push({field:'todo.assignee',reason:'display_name_ambiguous',candidates:[]});if(schema.todo.due_hint&&!schema.todo.due_at&&schema.todo.due_status!=='resolved'&&!schema.needs_confirmation.some(n=>n.field==='todo.due_at'))schema.needs_confirmation.push({field:'todo.due_at',reason:'relative_date',raw:schema.todo.due_hint})}
+  if(schema.todo){schema.todo.title=String(schema.todo.title||'').trim();if(schema.todo.assignee_id&&!db.prepare('SELECT 1 FROM user WHERE id=? AND organization_id=? AND active=1').get(Number(schema.todo.assignee_id),actor.organization_id))throw fail(400,'todo.assignee_id must be an active organization member');schema.todo.assignee_hint=String(schema.todo.assignee_hint||'');schema.todo.due_hint=String(schema.todo.due_hint||'');if(schema.todo.due_at&&!/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(schema.todo.due_at))throw fail(400,'todo.due_at must be an ISO date');if(schema.todo.assignee_hint&&!schema.todo.assignee_id&&schema.todo.assignee_status!=='resolved'&&!schema.needs_confirmation.some(n=>n.field==='todo.assignee'))schema.needs_confirmation.push({field:'todo.assignee',reason:'display_name_ambiguous',candidates:[]});if(schema.todo.due_hint&&!schema.todo.due_at&&schema.todo.due_status!=='resolved'&&!schema.needs_confirmation.some(n=>n.field==='todo.due_at'))schema.needs_confirmation.push({field:'todo.due_at',reason:'relative_date',raw:schema.todo.due_hint})}
   schema.needs_confirmation=schema.needs_confirmation.filter(n=>!(n.field==='customer.name'&&schema.customer.id)&&!(n.field==='todo.assignee'&&schema.todo?.assignee_id)&&!(n.field==='todo.due_at'&&schema.todo?.due_at))
   if(schema.customer.stage==='quoted'){schema.customer.stage='inquiry';if(!schema.needs_confirmation.some(n=>n.field==='customer.stage'))schema.needs_confirmation.push({field:'customer.stage',reason:'inquiry_not_quoted'})}
   if(!['lead','inquiry','qualified'].includes(schema.customer.stage||'inquiry'))throw fail(400,'unsupported customer stage')

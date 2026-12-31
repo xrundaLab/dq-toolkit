@@ -42,6 +42,16 @@ test('structured drafts, browser confirmation, isolated private notes, tasks, Ag
   const customer=await request(app.base,'/api/customers',{method:'POST',cookie:a,body:{name:'北岸样例社',contact_name:'林样例',contact_role:'采购',tags:['试点'],next_step:'安排需求访谈'}})
   assert.equal(customer.status,201);const cid=customer.data.id
   assert.equal((await request(app.base,`/api/customers/${cid}/collaborators`,{method:'POST',cookie:a,body:{login:'b',role:'editor'}})).status,200)
+  const home=await request(app.base,'/api/atlas/home',{cookie:a});assert.equal(home.status,200);assert.equal(home.data.metrics.partners,1)
+  const opp=await request(app.base,`/api/customers/${cid}/opportunities`,{method:'POST',cookie:a,body:{title:'第二条虚构商机',next_step:'确认需求'}});assert.equal(opp.status,201)
+  assert.equal((await request(app.base,`/api/opportunities/${opp.data.id}`,{cookie:a})).status,200)
+  const project=await request(app.base,'/api/projects',{method:'POST',cookie:a,body:{customer_id:cid,opportunity_id:opp.data.id,title:'虚构交付项目'}});assert.equal(project.status,201)
+  assert.equal((await request(app.base,`/api/projects/${project.data.id}`,{cookie:a})).data.opportunity.title,'第二条虚构商机')
+  assert.equal((await request(app.base,`/api/projects/${project.data.id}`,{method:'PATCH',cookie:a,body:{status:'delivered'}})).status,200)
+  assert.equal((await request(app.base,`/api/opportunities/${opp.data.id}`,{method:'PATCH',cookie:a,body:{invoice_status:'complete',payment_status:'unpaid'}})).status,200)
+  const win=await request(app.base,`/api/opportunities/${opp.data.id}/win`,{method:'POST',cookie:a,body:{request_key:'win-001',project_choice:'later'}});assert.equal(win.status,200)
+  assert.equal((await request(app.base,`/api/opportunities/${opp.data.id}/win`,{method:'POST',cookie:a,body:{request_key:'win-001',project_choice:'later'}})).data.idempotent_replay,true)
+  assert.equal((await request(app.base,`/api/opportunities/${opp.data.id}/win`,{method:'POST',cookie:a,body:{request_key:'win-001',project_choice:'create'}})).status,409)
 
   const schema=sample()
   const created=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:schema})
