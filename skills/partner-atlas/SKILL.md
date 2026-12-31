@@ -9,10 +9,10 @@ V0.1.0。目标宿主是 WorkBuddy；服务端使用本地伙伴星图 Mini。�
 
 ## 边界
 
-- Agent 可以申请 `atlas.read` 和 `atlas.draft.create` 两项 `own` scope。服务端每次请求重新检查 token、scope、客户 owner/有效 membership 和草稿 owner。
+- Agent 可以申请 `atlas.read` 和 `atlas.draft.create` 两项 `own` scope。服务端每次请求仅验证 Bearer 凭证、scope、客户 owner/有效 membership 和草稿 owner；不需要网页 Cookie。撤权后后续请求即时返回 401。
 - Agent 只能按授权查询本人可访问客户/任务，并创建**归登录用户所有的私有待确认草稿**。Agent 不得确认正式记录、创建客户/跟进/任务或更改成员权限。
 - 正式跟进和来源、独立私密备注及可选任务只在伙伴星图网页中由用户确认后写入。私密备注放在 `private_note`，不拼入团队跟进。
-- 对询价保持 `inquiry`；不推断“已报价”。客户重名、人员或日期歧义放进 `needs_confirmation`；不静默绑定。用户打开网页草稿，选择客户/协作者/明确日期后再确认。
+- 对询价保持 `inquiry`；不推断“已报价”。客户重名、人员或日期歧义放进 `needs_confirmation`；不静默绑定。用户打开网页草稿，阅读每个 needs_confirmation 原始内容，选择伙伴/有效协作者/明确日期或填写对应澄清后保存再确认；服务器拒绝无有效解析的标记清除。
 - 每次草稿提交使用 UUID `request_key`。超时后原 key、原 JSON 重试；相同 key 同参数读取原结果，改参数返回 409。新 key 是另一份草稿，网页确认前检查可能重复。
 - `disconnect` 仅删除本机凭据；撤权需运行 `revoke`，确认服务端返回后才算撤权。
 
@@ -41,6 +41,11 @@ python3 scripts/atlas.py revoke --harness WorkBuddy
 ```sh
 python3 scripts/atlas.py customers --q 示例
 python3 scripts/atlas.py customer 1
+python3 scripts/atlas.py opportunities --q 示例
+python3 scripts/atlas.py opportunity 1
+python3 scripts/atlas.py projects --q 示例
+python3 scripts/atlas.py project 1
+python3 scripts/atlas.py workspace
 python3 scripts/atlas.py tasks --view personal
 python3 scripts/atlas.py tasks --view team
 ```

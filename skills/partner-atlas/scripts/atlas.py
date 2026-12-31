@@ -125,7 +125,7 @@ def main():
     parser = argparse.ArgumentParser(description="伙伴星图 WorkBuddy Skill")
     parser.add_argument("--url", default=None, help="HTTPS or local service root")
     subs = parser.add_subparsers(dest="op", required=True)
-    for name in ("connect", "connection-check", "disconnect", "revoke", "customers", "customer", "tasks", "draft"):
+    for name in ("connect", "connection-check", "disconnect", "revoke", "workspace", "customers", "customer", "opportunities", "opportunity", "projects", "project", "tasks", "draft"):
         sub = subs.add_parser(name)
         sub.add_argument("--harness", default=os.environ.get("PARTNER_ATLAS_HARNESS", "WorkBuddy"))
     check = next(a for a in parser._subparsers._group_actions[0].choices.values() if a.prog.endswith("connection-check"))
@@ -134,6 +134,10 @@ def main():
     customers.add_argument("--q", default="")
     customer = next(a for a in parser._subparsers._group_actions[0].choices.values() if a.prog.endswith("customer"))
     customer.add_argument("id")
+    for resource in ("opportunity", "project"):
+        parser._subparsers._group_actions[0].choices[resource].add_argument("id")
+    for resource in ("opportunities", "projects"):
+        parser._subparsers._group_actions[0].choices[resource].add_argument("--q", default="")
     tasks = next(a for a in parser._subparsers._group_actions[0].choices.values() if a.prog.endswith("tasks"))
     tasks.add_argument("--view", choices=["personal", "team"], default="personal")
     draft = next(a for a in parser._subparsers._group_actions[0].choices.values() if a.prog.endswith("draft"))
@@ -155,17 +159,28 @@ def main():
             print("服务端已撤销此凭证，本机 Keychain 条目已删除。")
             return
         if args.op == "connection-check":
-            connection = require_connection(root, args.harness, args.need)
+            credential = require_connection(root, args.harness, args.need)
+            connection = send(root, "GET", API + "/connection", token=credential["access_token"])
             print(json.dumps({"connected": True, "harness": args.harness, "expires_at": connection["expires_at"],
                               "scopes": connection["scopes"], "user": connection["user"]["display_name"]}, ensure_ascii=False))
             return
-        if args.op == "customers":
+        if args.op == "workspace":
+            credential = require_connection(root, args.harness, ["atlas.read"])
+            output = send(root, "GET", API + "/workspace", token=credential["access_token"])
+        elif args.op == "customers":
             credential = require_connection(root, args.harness, ["atlas.read"])
             query = parse.urlencode({"q": args.q})
             output = send(root, "GET", API + "/customers?" + query, token=credential["access_token"])
         elif args.op == "customer":
             credential = require_connection(root, args.harness, ["atlas.read"])
             output = send(root, "GET", API + "/customers/" + parse.quote(args.id, safe=""), token=credential["access_token"])
+        elif args.op in ("opportunities", "projects"):
+            credential = require_connection(root, args.harness, ["atlas.read"])
+            query = parse.urlencode({"q": args.q})
+            output = send(root, "GET", API + "/" + args.op + "?" + query, token=credential["access_token"])
+        elif args.op in ("opportunity", "project"):
+            credential = require_connection(root, args.harness, ["atlas.read"])
+            output = send(root, "GET", API + "/" + args.op + "s/" + parse.quote(args.id, safe=""), token=credential["access_token"])
         elif args.op == "tasks":
             credential = require_connection(root, args.harness, ["atlas.read"])
             output = send(root, "GET", API + "/tasks?view=" + args.view, token=credential["access_token"])

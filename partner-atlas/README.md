@@ -22,7 +22,7 @@ npm start
 | b | Bailey，协作者 | `atlas-demo-2026` |
 | c | Casey，同组织无关成员 | `atlas-demo-2026` |
 
-首次启动时自动创建三账号。只用于本地演示，不能部署为真实服务。
+首次非 production 启动时自动创建三账号。production 不创建 Demo 用户；首次建号使用 `ATLAS_BOOTSTRAP_LOGIN` 和至少 12 位 `ATLAS_BOOTSTRAP_PASSWORD`，再从网页修改密码。只用于本地演示的密码不能部署到真实服务。
 
 ## 独立验收步骤
 
@@ -34,6 +34,10 @@ npm start
 6. A 撤销 B 的协作权限。用 B 原浏览器会话再次请求客户详情与任务写入，应分别得到 404。B 对无关工作区身份仍可保持登录。
 7. 停止服务后复制 SQLite 文件做本机备份；可通过设置 `ATLAS_DB` 指向备份副本进行恢复检查。自动化测试覆盖重启持久化和副本恢复。
 
+## V0.2 研发与验收交接
+
+最新实现范围、回归覆盖、运行保障及 WorkBuddy 复验边界见 [V0.2 MVP 收口交接](docs/v0.2-mvp-closeout.md)。Agent API 字段与错误语义见 [Agent API V1 contract](docs/agent-api-v1.md)。
+
 ## Agent 草稿接口
 
 - `GET /api/atlas/v1/permissions` 列出只有 `atlas.read`、`atlas.draft.create` 两个 `own` scope。`POST /api/atlas/v1/device/request` 发起授权；浏览器登录后打开返回的 `verification_uri` 并批准，WorkBuddy 用 `device/poll` 交换一次性凭证，再经 `device/activate` 激活。token 只以 hash 存 SQLite；客户端凭证放本机 Keychain。
@@ -44,8 +48,16 @@ npm start
 
 WorkBuddy Skill 源码和真实宿主验收步骤见 [skills/partner-atlas/README.md](../skills/partner-atlas/README.md)。宿主安装、真实浏览器批准和 Keychain 读取仍须独立验收。
 
+## 最小运行保障
+
+- Cookie 为 HttpOnly、SameSite=Strict；生产模式加 Secure。浏览器写请求校验同源 Origin。Agent Bearer 独立鉴权，不读取网页 Cookie。
+- 公网部署必须在 TLS 反向代理后运行，配置 `NODE_ENV=production`、`ATLAS_PUBLIC_URL=https://...` 和独立持久化 `ATLAS_DB=/secure/data/partner-atlas.sqlite`。服务进程只绑定 loopback。
+- 用户在网页可修改密码，至少 12 位；改密撤销同账号的其他会话。账号初始创建由环境变量完成。关键授权/撤权、密码及协作者更改写入 `security_audit`，业务事件保留 actor 和时间。
+- 备份使用 SQLite 在线快照并运行完整性检查：先停止服务，然后 `node backup.mjs /secure/backup/partner-atlas-YYYYMMDD.sqlite`。恢复时先停止服务，把备份复制到 `ATLAS_DB` 指向的位置，再启动并登录回读。备份盘加密与留存由部署运维配置。
+- Agent API 详见 [agent-api-v1.md](docs/agent-api-v1.md)。
+
 ## 测试范围和限制
 
 `npm test` 用虚构账号、临时 SQLite 文件和真实 HTTP 请求验证客户创建、角色权限、待确认草稿、原子幂等写入、询价不自动升级、两种工作台共用任务 ID、私有备注、组织摘要隔离、撤权后旧会话、重启和备份恢复。
 
-首轮是回环地址本地原型。没有 HTTPS、生产账号体系、外部宿主集成、CSRF token、审计界面或正式备份调度；演示密码固定，勿暴露到网络或放入真实客户资料。
+首轮是回环地址本地原型。当前实现为本地 MVP，未完成公网 TLS 反代配置或真实账号运营；WorkBuddy 原生 Host/Keychain 未在此环境实测。不要将本地 Demo 数据或固定演示密码暴露到网络。
