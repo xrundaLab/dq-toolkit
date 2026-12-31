@@ -1,0 +1,5 @@
+- insert:
+    - id: xruns-partner-atlas
+      name: '@xruns/harness-partner-atlas'
+      config:
+        baseUrl: 'http://127.0.0.1:3030'

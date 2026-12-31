@@ -1,0 +1,112 @@
+# V0.3 Harness 原生插件接入说明
+
+## 目标和真实扩展依据
+
+插件保留在 `partner-atlas/` 业务服务边界内，不改 `xruns-harness` 宿主源码。实现遵循当前 Harness 分支 `xruns-harness` 的插件契约：组合包 `package.json` 的 `dsh.bundle.patch`、`apply(ctx)`、Cordis 生命周期、`ctx.tools.register(defineTool(...))`、Client bundle 以及 `main` / `sidebar.panellist` slots。伙伴星图使用宿主左侧导航打开业务主面板。
+
+首先核对了真实业务插件仓库 [xruns-harness-plugins](https://github.com/xrundaLab/xruns-harness-plugins)：润思模板来自 `packages/creator`，侧栏入口通过 `sidebar.panellist` 注册并在 `main` slot 承载页面；企业会话助手来自 `packages/knowledge`，通过 `main` 和 `sidebar.panellist` 承载原生面板，并为交互授权单独使用 input dock。它们的包 README 也要求声明 DSH 兼容范围、依赖登录插件身份服务，并区分业务数据服务与 Harness 工作区/会话。伙伴星图照此使用 `main` + 侧栏导航，授权使用自己的 Client RPC 端点与星图设备流，不读取其 DOM、样式或组件。
+
+另对照这台机器正在运行且 Host operation log 已标记 `applied` 的 `xruns-workbench-native` V0.3 原生插件，复用的只有已验证的 Harness `connection.rpc` 与 owner Peer 校验边界；没有复制其虚构业务数据、Agent Loop 或模型适配器。DSH grant 存进 Host `ctx.credentials` 插件私有记录，按认证用户与租户隔离。
+
+上游扩展依据：
+
+- [第一个 Harness 插件](https://github.com/xrundaLab/xruns-harness/blob/xruns-harness/docs/user/develop/basic/index.zh.md)
+- [原生工具注册](https://github.com/xrundaLab/xruns-harness/blob/xruns-harness/docs/user/develop/basic/tool.zh.md)
+- [UI 插件实践](https://github.com/xrundaLab/xruns-harness/blob/xruns-harness/packages/preset/agent-preset/skills/dsh-doc/references/ui-plugin.md)
+- [插件包安装机制](https://github.com/xrundaLab/xruns-harness/blob/xruns-harness/docs/user/develop/basic/publish.zh.md)
+- [Host 凭据记录](https://github.com/xrundaLab/xruns-harness/blob/xruns-harness/packages/credentials/credentials/README.zh.md)
+- [Host 授权 flow 契约](https://github.com/xrundaLab/xruns-harness/blob/xruns-harness/packages/credentials/authorization/README.zh.md)
+- [润思模板插件包](https://github.com/xrundaLab/xruns-harness-plugins/tree/214706498a392dfe37925bb7d9fef408b3c9001e/packages/creator)
+- [企业会话助手插件包](https://github.com/xrundaLab/xruns-harness-plugins/tree/214706498a392dfe37925bb7d9fef408b3c9001e/packages/knowledge)
+
+## 安装、启用、打开和卸载
+
+插件包目录为 `partner-atlas/harness-plugin/`。先运行星图 Node 24 服务；未配置时地址是 `http://127.0.0.1:3030`。需要切换服务时，安装前编辑 `cordis.patch.yml` 中的 `baseUrl`：本地只接受回环 HTTP；非本机服务要求 HTTPS。
+
+真实 Host 安装步骤：
+
+1. 在 Harness 的「插件」页点「添加插件」，输入本目录的绝对路径，或输入包管理器生成的 `.tgz` 绝对 `file:` 路径。
+2. 核对 Host 读出的组合包标识及版本，再安装。
+3. 在插件详情启用组合包和 `xruns-partner-atlas` 插件行。
+4. 开普通原生会话，左侧侧栏出现「伙伴星图」。点击后，Harness 的 `main` slot 承载现有 `/app` 业务页面；导航、会话和模型仍由 Harness 管理。
+5. 首次使用时点击授权、在星图页面真人登录批准。授权完成后原生 Agent 工具可用。
+6. 验证查询、草稿写入以及网页真人确认后任务 ID 和状态回查。
+7. 先在星图入口撤权，再在 Harness 插件页停用或卸载。插件卸载不会替用户调用星图服务端撤权。
+
+`npm pack ./partner-atlas/harness-plugin --pack-destination ./partner-atlas/dist` 生成可交给插件管理器安装的 `.tgz`。包源和 Harness 插件管理器是正式安装路径；本地 Node 测试或独立网页只能验证业务 adapter，不能称作原生 Host 验收。
+
+## 授权和身份隔离
+
+Harness Client `connection.rpc` 的 peer 必须是 Host 认证 owner。插件从 `ctx.xrunsIdentity.resolveSession(undefined, peer)` 得到 Client 当前主体；模型工具调用通过 `ctx.xrunsIdentity.sessionForModel(agent.session.id)` 解析当前 Agent 的主体。两条路径都即时检查 `sessionIsActive`。请求中没有 browser-supplied `userId`、租户或 session 参数。没有这项宿主认证上下文时，授权和业务读取均拒绝。
+
+Client 面板发起星图设备授权，申请 harness `DSH`、`atlas.read` 和 `atlas.draft.create`，有效期一天。device code 和 proof 仅在 Host 进程内存与被授权的 Host Client 之间暂存；前端打开星图返回的完整审批 URL。访问 token 只在授权页本人批准并由 Host 换取后写入 `ctx.credentials`。存储 key 由插件名及 Harness 用户、租户的 SHA-256 片段组成，不同主体拿到不同记录。
+
+每次 Agent 业务操作都从 Host credential store 取 token，向星图服务发送 Bearer，并由星图服务按批准的星图账号、scope、实时 owner/协作者关系过滤。插件从不向请求加网页 Cookie。撤权调用 `/revoke` 并删除 Host 凭据。插件停用/卸载前请先撤权。
+
+## 原生业务工具
+
+| Harness 工具 | 星图业务接口 | 权限/结果 |
+|---|---|---|
+| `atlas_connection_status` | `GET /connection` | 只返回连接状态、授权账号、scope 和失效时间，不返回 token |
+| `atlas_search_partners` | `GET /customers?q=` | 伙伴搜索，服务端隐私过滤 |
+| `atlas_partner_detail` | `GET /customers/:id` | 可见伙伴、关联业务及 Timeline |
+| `atlas_search_opportunities` | `GET /opportunities?q=` | 商机列表 |
+| `atlas_opportunity_detail` | `GET /opportunities/:id` | 商机及商务状态 |
+| `atlas_search_projects` | `GET /projects?q=` | 项目列表 |
+| `atlas_project_detail` | `GET /projects/:id` | 项目、来源商机及 Timeline |
+| `atlas_my_tasks` | `GET /tasks?view=personal` | 本人待办；重复查询回读完成状态和结果 |
+| `atlas_team_tasks` | `GET /tasks?view=team` | 当前用户有权查看的团队任务 |
+| `atlas_create_followup_draft` | `POST /drafts` | 创建私有待确认草稿，返回 draft ID、确认 URL 和 `formal_written=false` |
+
+没有 `atlas_confirm_*` 工具。Agent 草稿中的人员歧义、相对日期、重名等 marker 与原始内容沿用 API 协议；网页登录者在结构化编辑页澄清、保存和确认。真人确认后，Agent 通过 `atlas_my_tasks` 或 `atlas_team_tasks` 读取实际任务 ID、状态和结果。
+
+## 星图 Agent API 契约
+
+基础地址由管理员设置，例如 `http://127.0.0.1:3030/api/atlas/v1`。数据接口均只使用 `Authorization: Bearer <access_token>`，不需 Cookie。
+
+授权生命周期：
+
+1. `POST /device/request`：body 为 `{"harness":"DSH","scopes":["atlas.read","atlas.draft.create"],"activate":true,"credential_ttl_ms":86400000}`。响应返回 device_code、client_proof 和 `verification_uri`；前两者只由 Host 保存在内存。
+2. 本人登录星图并批准 `verification_uri`。网页会显示授权账号和 scope。
+3. Host `POST /device/poll` 用 device_code/client_proof 兑换一次 Bearer。
+4. Host `POST /device/activate` 激活；随后 `GET /connection` 回读已授权用户、scope 和到期时间。
+5. `POST /revoke` 使旧 token 即时失效；Host 删除自身 credential record。
+
+| 错误 | 含义 | Host 处理 |
+|---|---|---|
+| 400 | 请求格式、schema 或参数错误 | 返回可读错误，修正参数后重试 |
+| 401 | token 缺失、过期或已撤销 | 停止读取，要求重新授权 |
+| 403 | 缺 scope 或 Agent 试图真人专属确认 | 显示权限边界，不重试绕过 |
+| 404 | 对象不存在或当前不可见 | 不推断受限对象存在 |
+| 409 | 草稿 request key 或 revision 冲突 | 回读状态后由真人处理 |
+
+### 脱敏草稿样例
+
+```json
+{
+  "schema": "partner-atlas.draft.v1",
+  "request_key": "dsh-demo-session-tool-01",
+  "customer": { "name": "虚构样例伙伴", "stage": "inquiry" },
+  "followup": { "body": "准备虚构产品演示", "visibility": "team", "source": { "kind": "conversation", "label": "Harness 会话" } },
+  "private_note": null,
+  "todo": { "title": "准备演示", "assignee_hint": "小林", "due_hint": "下周五", "due_at": null },
+  "needs_confirmation": [
+    { "field": "todo.assignee", "reason": "display_name_ambiguous", "raw": "小林" },
+    { "field": "todo.due_at", "reason": "relative_date", "raw": "下周五" }
+  ]
+}
+```
+
+该请求只创建 owner 私有 pending 草稿。客户端不传 `assignee_id`、宿主身份或 Cookie；可把搜索结果中的伙伴/商机 ID 放入草稿作为建议关联，星图网页确认时仍由真人校验并选择真实授权范围内的业务记录和协作者。
+
+## 回查和运行状态
+
+- 连接：面板刷新通过 `GET /connection` 检查；不会显示或返回 Bearer。
+- Agent 任务：`GET /tasks?view=personal|team`。完成后的状态以再次查询返回的 status/result 为准。
+- 草稿：`POST /drafts` 返回 `id`、`revision`、`status=pending_confirmation`、确认 URL。正式写入以网页确认结果为准；重复 request key 复用原 draft ID。
+- 服务端撤权：`POST /revoke` 后旧 token 的所有 Agent 请求应为 401；新的 Host 身份使用不同的 Host 凭据记录。
+- 嵌入网页中的登录 Cookie 仅服务网页交互；它不会进入 Harness Client RPC 或 Agent API 请求。
+
+## 当前验证边界
+
+适配层自动化只模拟 Harness context，不是 Harness 实机证据。必须单独记录真实 Host 包安装、Enable、侧栏 main panel、原生工具调用、授权、人工确认、状态回查、撤权及 uninstall。未测内容不能以 Web Demo 代替。

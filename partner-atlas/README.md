@@ -38,6 +38,10 @@ npm start
 
 最新实现范围、回归覆盖、运行保障及 WorkBuddy 复验边界见 [V0.2 MVP 收口交接](docs/v0.2-mvp-closeout.md)。Agent API 字段与错误语义见 [Agent API V1 contract](docs/agent-api-v1.md)。
 
+## V0.3 xRunS Harness 原生插件
+
+原生组合包源码、安装步骤、Host 身份授权、业务 API、Agent 工具定义、脱敏样例及验证边界见 [Harness 原生插件接入说明](docs/harness-plugin-v0.3.md)。可安装包目录为 `harness-plugin/`；Host 侧保留其原生导航和模型/Agent 会话，星图网页继续由本业务服务提供。
+
 ## Agent 草稿接口
 
 - `GET /api/atlas/v1/permissions` 列出只有 `atlas.read`、`atlas.draft.create` 两个 `own` scope。`POST /api/atlas/v1/device/request` 发起授权；浏览器登录后打开返回的 `verification_uri` 并批准，WorkBuddy 用 `device/poll` 交换一次性凭证，再经 `device/activate` 激活。token 只以 hash 存 SQLite；客户端凭证放本机 Keychain。
