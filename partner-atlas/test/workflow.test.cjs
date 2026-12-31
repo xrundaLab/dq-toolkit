@@ -42,6 +42,12 @@ test('structured drafts, browser confirmation, isolated private notes, tasks, Ag
   const customer=await request(app.base,'/api/customers',{method:'POST',cookie:a,body:{name:'北岸样例社',contact_name:'林样例',contact_role:'采购',tags:['试点'],next_step:'安排需求访谈'}})
   assert.equal(customer.status,201);const cid=customer.data.id
   assert.equal((await request(app.base,`/api/customers/${cid}/collaborators`,{method:'POST',cookie:a,body:{login:'b',role:'editor'}})).status,200)
+  const privateContact=await request(app.base,`/api/customers/${cid}/contacts`,{method:'POST',cookie:a,body:{name:'私密联系人',phone:'555-0100',wechat:'private-wechat',email:'private@example.test',notes:'私人备注',visibility:'private',maintainer_id:1}})
+  assert.equal(privateContact.status,201)
+  const bPrivate=await request(app.base,`/api/customers/${cid}`,{cookie:b});assert.equal(bPrivate.status,200);assert.equal(bPrivate.data.contacts.some(x=>x.name==='私密联系人'),false)
+  const orgContact=await request(app.base,`/api/customers/${cid}/contacts`,{method:'POST',cookie:a,body:{name:'团队联系人',phone:'555-0101',visibility:'team',maintainer_id:1}})
+  assert.equal(orgContact.status,201);assert.equal((await request(app.base,`/api/customers/${cid}`,{cookie:b})).data.contacts.find(x=>x.name==='团队联系人').phone,'555-0101')
+  assert.equal((await request(app.base,`/api/customers/${cid}/contacts`,{method:'POST',cookie:a,body:{name:'坏受派人',maintainer_id:999}})).status,400)
   const home=await request(app.base,'/api/atlas/home',{cookie:a});assert.equal(home.status,200);assert.equal(home.data.metrics.partners,1)
   const opp=await request(app.base,`/api/customers/${cid}/opportunities`,{method:'POST',cookie:a,body:{title:'第二条虚构商机',next_step:'确认需求'}});assert.equal(opp.status,201)
   assert.equal((await request(app.base,`/api/opportunities/${opp.data.id}`,{cookie:a})).status,200)
@@ -52,6 +58,7 @@ test('structured drafts, browser confirmation, isolated private notes, tasks, Ag
   const win=await request(app.base,`/api/opportunities/${opp.data.id}/win`,{method:'POST',cookie:a,body:{request_key:'win-001',project_choice:'later'}});assert.equal(win.status,200)
   assert.equal((await request(app.base,`/api/opportunities/${opp.data.id}/win`,{method:'POST',cookie:a,body:{request_key:'win-001',project_choice:'later'}})).data.idempotent_replay,true)
   assert.equal((await request(app.base,`/api/opportunities/${opp.data.id}/win`,{method:'POST',cookie:a,body:{request_key:'win-001',project_choice:'create'}})).status,409)
+  const secondWin=await request(app.base,`/api/opportunities/${opp.data.id}/win`,{method:'POST',cookie:a,body:{request_key:'win-002',project_choice:'create',project:{title:'重复成交不得建项目'}}});assert.equal(secondWin.status,200);assert.equal(secondWin.data.already_won,true);assert.equal(app.db.prepare("SELECT count(*) n FROM business_event WHERE opportunity_id=? AND kind='opportunity.won'").get(opp.data.id).n,1)
 
   const schema=sample()
   const created=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:schema})
