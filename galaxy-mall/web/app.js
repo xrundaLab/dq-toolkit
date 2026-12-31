@@ -22,7 +22,11 @@ const P=id=>db.projects.find(p=>p.id===+id),U=id=>db.people.find(u=>u.id===+id),
 const save=()=>{let {visiting,target,hideQuest,finishRead}=me;set('prefs'+me.id,{visiting,target,hideQuest,finishRead})}
 function chime(){if(!sound)return;try{let c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.type='square';g.gain.value=.025;o.connect(g);g.connect(c.destination);o.frequency.value=520;o.frequency.setValueAtTime(780,c.currentTime+.08);o.start();o.stop(c.currentTime+.16);o.onended=()=>c.close()}catch{}}
 let wait,failedForm
-function toast(t){let n=$('#note');n.textContent=t;n.className='show';clearTimeout(wait);wait=setTimeout(()=>n.className='',3300);chime()}
+function toast(t){
+ let n=$('#note')
+ if(box.open&&!box.contains(n))box.append(n)
+ else if(!box.open&&n.parentElement!==document.body)document.body.append(n)
+ n.textContent=t;n.className='show';clearTimeout(wait);wait=setTimeout(()=>n.className='',3300);chime()}
 function modal(t,s,wide=false){box.className=wide?'widebox':'';box.innerHTML='<div class="paper">'+btn('close',icon('X'),'close','关闭对话框')+'<h2 id="boxTitle">'+t+'</h2>'+s+'</div>';if(!box.open)box.showModal();box.scrollTop=0}
 function fail(t){const e=box.open?$$('#box .error').find(n=>n.closest('form')===failedForm)||$('#box .error'):$('#app .error');if(e){e.textContent=t;e.scrollIntoView({block:'nearest'})}else if(box.open){let x=document.createElement('div');x.className='error';x.setAttribute('role','alert');x.textContent=t;box.querySelector('.paper').append(x);box.scrollTop=box.scrollHeight}else toast(t)}
 let restoring=false

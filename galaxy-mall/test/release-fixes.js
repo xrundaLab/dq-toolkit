@@ -56,3 +56,14 @@ test('游客可通过 bio:<id> 打开公开居民身份证且不渲染账户操�
   assert.ok(profileFn.includes("links=(own?d.links:d.public?d.links.filter(v=>v.public):[])"), '游客只能看到整体公开且单条公开的链接')
   assert.ok(profileFn.includes("const account=(own?"), '账户操作仅本人视角渲染')
 })
+
+test('Toast enters the native dialog top layer while it is open and returns to the document after close', async () => {
+  const app = await web('app.js')
+  const source = app.slice(app.indexOf('function toast(t){'), app.indexOf('function modal('))
+  assert.match(source, /if\(box\.open&&!box\.contains\(n\)\)box\.append\(n\)/)
+  assert.match(source, /else if\(!box\.open&&n\.parentElement!==document\.body\)document\.body\.append\(n\)/)
+  assert.match(source, /n\.className='show'/)
+  assert.match(source, /setTimeout\(\(\)=>n\.className='',3300\)/)
+  assert.match(await web('index.html'), /<dialog id="box"[^>]*><\/dialog><div role="status" id="note"><\/div>/)
+  assert.match(await web('ui.css'), /#note\{position:fixed;z-index:30/)
+})
