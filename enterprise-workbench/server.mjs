@@ -21,8 +21,21 @@ export function createApp({dbPath=':memory:',password='xruns-local-demo',passwor
  if(dbPath!==':memory:')mkdirSync(dirname(dbPath),{recursive:true});
  if((atlas.enabled||model.enabled)&&(!passwords?.dq||!passwords?.colleague||passwords.dq===passwords.colleague||[passwords.dq,passwords.colleague].some(p=>p.length<12||p==='xruns-local-demo')))throw Error('External services require distinct non-default account passwords (minimum 12 chars)');
  const db=new DatabaseSync(dbPath);db.exec(`PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS workspace(uid TEXT PRIMARY KEY, data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS mock_tasks(uid TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(uid,id));`);
- // Do not carry local demo logins or records into an externally connected run.
-  if(atlas.enabled||model.enabled)db.exec('DELETE FROM sessions');
+  // Bind before serving requests or clearing sessions. Never bind to rotating secrets.
+  try{
+   const scope=JSON.stringify({mode:atlas.enabled?'atlas':'mock',model:!!model.enabled,
+    origin:atlas.enabled?new URL(atlas.home).origin:null,
+    users:atlas.enabled?Object.keys(users).sort().map(uid=>[uid,atlas.sourceUserFor(uid)]):[]});
+   db.exec('BEGIN IMMEDIATE; CREATE TABLE IF NOT EXISTS source_binding(id INTEGER PRIMARY KEY CHECK(id=1),scope TEXT NOT NULL)');
+   const prior=db.prepare('SELECT scope FROM source_binding WHERE id=1').get();
+   if(!prior){
+    const populated=db.prepare('SELECT 1 FROM workspace UNION ALL SELECT 1 FROM mock_tasks UNION ALL SELECT 1 FROM sessions LIMIT 1').get();
+    if(populated)throw Error('旧库缺少来源绑定，已拒绝复用。请保留原库并指定新的 WB_DB');
+    db.prepare('INSERT INTO source_binding VALUES(1,?)').run(scope);
+   }else if(prior.scope!==scope)throw Error('运行模式、星图实例或源账号映射已变化，请指定新的 WB_DB');
+   if(atlas.enabled||model.enabled)db.exec('DELETE FROM sessions');
+   db.exec('COMMIT');
+  }catch(e){if(db.isTransaction)db.exec('ROLLBACK');db.close();throw e}
   const get=user=>{const x=db.prepare('SELECT data FROM workspace WHERE uid=?').get(user);return x?JSON.parse(x.data):{tasks:[],self:selfSeed(user),prefs:{workbench:'team',fav:['brief','editor','creator']}}};
  const put=(user,x)=>db.prepare('INSERT INTO workspace VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data').run(user,JSON.stringify(x));
  const mockList=user=>sample.filter(x=>user==='dq'?x.id!=='c':x.id==='c');

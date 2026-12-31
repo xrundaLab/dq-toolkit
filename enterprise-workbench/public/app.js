@@ -296,11 +296,25 @@ about=function(){
 
 // V0.1 service integration. Legacy prototype keeps visual shell; this layer owns mutations.
 let account=null, connection={mode:'mock',status:'未登录',home:null,error:false},modelConfigured=false, inFlight=false;
+let generation=0,authBusy=false;
+function invalidateSession(){generation++;inFlight=false}
 async function http(path,data){
  const res=await fetch(path,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'content-type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),credentials:'same-origin',cache:'no-store'});
  const v=await res.json();
- if(!res.ok){if(res.status===401&&path!=='/api/login')loginScreen();throw Error(v.error||'请求失败')}
+ if(!res.ok)throw Object.assign(Error(v.error||'请求失败'),{status:res.status});
  return v;
+}
+// Check after body decoding, before any UI effect (including unauthorized errors).
+async function request(path,data,success,failure=e=>toast(e.message)){
+ const owner=generation;
+ try{
+  const value=await http(path,data);
+  if(owner===generation)success(value);
+ }catch(e){
+  if(owner!==generation)return;
+  if(e.status===401&&path!=='/api/login')loginScreen();
+  else failure(e);
+ }
 }
 function applySnapshot(v,selected){
  const currentId=selected||state.tasks[state.current]?.id;
@@ -310,16 +324,18 @@ function applySnapshot(v,selected){
  if(state.atlasTarget&&!findPartner(state.atlasTarget))state.atlasTarget=null;
 }
 function loginScreen(){
+ invalidateSession();
  $('#dialog').close();$('#loginError').textContent='';
  Object.assign(state,{draft:'',chatDraft:'',current:-1,returnConversation:null,atlasTarget:null,search:'',rsearch:'',plusOpen:false,personalTodoSource:'all',personalTodoStatus:'all',todoTab:'all'});
  account=null;state.tasks=[];state.todoItems=[];examples.splice(0);state.page='home';$('#loginPanel').hidden=false;$('#appShell').hidden=true;
 }
-async function boot(){try{const v=await http('/api/state');applySnapshot(v);$('#appShell').hidden=false;$('#loginPanel').hidden=true;render()}catch(e){loginScreen()}}
+function boot(){return request('/api/state',undefined,v=>{applySnapshot(v);$('#appShell').hidden=false;$('#loginPanel').hidden=true;render()},loginScreen)}
 async function runMutation(path,data,after){
+ if(!account||authBusy)return;
  if(inFlight){toast('正在处理，请稍候');return}inFlight=true;
- try{const v=await http(path,data);applySnapshot(v,v.selected);if(after)after(v);render();scrollChat()}
- catch(e){toast(e.message);if(account)render()}
- finally{inFlight=false}
+ const owner=generation;
+ try{await request(path,data,v=>{applySnapshot(v,v.selected);if(after)after(v);render();scrollChat()},e=>{toast(e.message);render()})}
+ finally{if(owner===generation)inFlight=false}
 }
 async function sendTurn(prompt,id,partner){
  await runMutation('/api/conversation',{prompt,id,partner},v=>{state.page='task';state.current=state.tasks.findIndex(t=>t.id===v.selected);state.draft='';state.chatDraft='';state.returnConversation=null;state.plusOpen=false});
@@ -374,7 +390,11 @@ home=function(){
 const uiHandle=handle;
 handle=function(act){
  const [k,v]=act.split(':');
- if(k==='logout'){http('/api/logout',{}).then(loginScreen).catch(e=>toast(e.message));return}
+ if(authBusy)return;
+ if(k==='logout'){
+  authBusy=true;invalidateSession();
+  return request('/api/logout',{},loginScreen).finally(()=>{authBusy=false});
+ }
  if(k==='refresh'){runMutation('/api/state',undefined,()=>toast(connection.error?connection.status:'已刷新来源状态'));return}
  if(k==='openSource'){if(connection.home)window.open(connection.home,'_blank','noopener,noreferrer');else toast('星图真实主页未配置');return}
  if(k==='fav'){const fav=state.fav.includes(v)?state.fav.filter(x=>x!==v):[...state.fav,v];runMutation('/api/prefs',{fav});return}
@@ -389,7 +409,7 @@ handle=function(act){
  if(k==='completeAtlas'){runMutation('/api/mock-complete',{id:v});return}
  if(k==='prompt'){const p=examples[0];if(v==='list')sendTurn('查询最近有哪些伙伴值得跟进',activeTask()?.id);else if(p)sendTurn(v==='detail'?'查看'+p.name+'的最新进展':'为'+p.name+'创建一条跟进待办',activeTask()?.id,p.id);return}
  if(k==='atlasInChat'||k==='atlasDraft'){const x=findPartner(v);if(!x)return;sendTurn(k==='atlasDraft'?'为'+x.name+'创建一条跟进待办':'查看'+x.name+'的最新进展',activeTask()?.id||state.returnConversation||undefined,x.id);return}
- if(k==='atlasDetail'){http('/api/partner/'+encodeURIComponent(v)).then(x=>{const i=examples.findIndex(y=>y.id===x.id);if(i<0)examples.push(x);else examples[i]=x;openAtlas(x.id)}).catch(e=>toast(e.message));return}
+ if(k==='atlasDetail')return request('/api/partner/'+encodeURIComponent(v),undefined,x=>{const i=examples.findIndex(y=>y.id===x.id);if(i<0)examples.push(x);else examples[i]=x;openAtlas(x.id)});
  // Legacy placeholder controls that would mutate prototype-only state are disabled.
  if(['confirmTodo','confirm','saveConfig','resetConfig'].includes(k)){toast('此项尚未接入服务端');return}
  uiHandle(act);
@@ -408,5 +428,11 @@ render=function(){
  const welcome=$('.welcome h1');if(welcome)welcome.textContent='你好，'+account.name;
 };
 about=function(){modal('独立 Web Demo V0.1','<p>已接入本地会话服务、SQLite、测试身份、个人待办与业务适配层。模型可在服务端配置；星图隔离模拟为默认，通过已授权凭证可调用实际接口。</p><p>团队日报及排行仍为示例；真实星图正式确认由其原应用执行。禁止生产使用。</p>',btn('关闭','close'))};
-$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{await http('/api/login',{user:$('#loginUser').value,password:$('#loginPassword').value});$('#loginPassword').value='';await boot()}catch(e){$('#loginError').textContent=e.message}});
+$('#loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(authBusy)return;
+ authBusy=true;invalidateSession();
+ try{await http('/api/login',{user:$('#loginUser').value,password:$('#loginPassword').value});$('#loginPassword').value='';await boot()}
+ catch(e){$('#loginError').textContent=e.message}
+ finally{authBusy=false}
+});
 boot();

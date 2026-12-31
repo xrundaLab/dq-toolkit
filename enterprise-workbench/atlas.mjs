@@ -3,6 +3,7 @@ export function createAtlas({base, accounts={}, fetcher=fetch}={}){
   const root=base?new URL(base):null;
   if(root&&(root.username||root.password||root.search||root.hash||root.pathname!=='/'||!(root.protocol==='https:'||(root.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(root.hostname)))))throw Error('ATLAS_URL must be HTTPS or loopback HTTP origin');
   if(root){
+    accounts=Object.fromEntries(Object.entries(accounts).map(([uid,a])=>[uid,{...a}]));
     const bindings=Object.values(accounts).filter(a=>a?.token&&a.sourceUser);
     for(const field of ['token','sourceUser'])if(new Set(bindings.map(a=>String(a[field]))).size!==bindings.length)throw Error('Atlas bindings must be unique per account');
   }
@@ -17,6 +18,7 @@ export function createAtlas({base, accounts={}, fetcher=fetch}={}){
   async function verify(user){const info=await request(user,'/connection');if(String(info.user?.id)!==String(accounts[user].sourceUser))throw err(403,'星图身份映射不匹配');return info}
   const normalize=c=>({id:id(c.id),name:String(c.name||''),type:'伙伴',project:'',stage:String(c.stage||'未登记'),next:String(c.next_step||'未安排'),timeline:[],asOf:c.updated_at||null});
   return {enabled:!!root,home:root?.href,
+    sourceUserFor(uid){const value=accounts[uid]?.sourceUser;return value?String(value):null},
     async list(user){await verify(user);const x=await request(user,'/customers');if(!Array.isArray(x.items))throw err(502,'星图伙伴列表格式异常');return x.items.slice(0,100).map(normalize)},
     async detail(user,ref){
       await verify(user);
