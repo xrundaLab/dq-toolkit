@@ -14,6 +14,7 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
    const [personal,set]=R.useState(false),[input,type]=R.useState(''),[error,warn]=R.useState('');
    const [busy,lock]=R.useState(false);
    const [rank,selectRank]=R.useState('active'),[filter,selectFilter]=R.useState('open');
+   const [source,selectSource]=R.useState('all'),[areaFilter,selectArea]=R.useState('all');
    const [todo,update]=R.useState(null),[draft,edit]=R.useState(''),[area,category]=R.useState('work'),[due,date]=R.useState('');
    const [saving,save]=R.useState(false),[notice,setNotice]=R.useState('');
    const life=R.useRef(),pending=R.useRef(null),scope=R.useRef(null);
@@ -29,7 +30,7 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
      if(!result.ok)throw Error();
      if(scope.current&&result.value.scope!==scope.current)reset();
      scope.current=result.value.scope;update(result.value.items);setNotice('');
-     if(op==='add'){edit('');date('');selectFilter('open')}
+     if(op==='add'){edit('');date('');selectFilter('open');if(source!=='self')selectSource('all');if(areaFilter!==body.area)selectArea('all')}
     }catch{if(!signal.aborted&&pending.current===token){reset();setNotice(t('待办不可用，请核对登录及输入。','Tasks unavailable. Check sign-in and input.'))}}
     finally{if(!signal.aborted&&pending.current===token){pending.current=null;save(false)}}
    }
@@ -52,18 +53,24 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
    }
    const action=(id,zh,en)=>h('button',{disabled:busy,onClick:()=>task(id)},t(zh,en));
    const tabs=(rows,current,change)=>h('div',{className:'xwb-tabs'},rows.map(([id,zh,en])=>h('button',{key:id,'aria-pressed':current===id,onClick:()=>change(id)},t(zh,en))));
-   const visible=todo?.filter(x=>filter==='all'||(filter==='learning'?x.area==='learning':filter==='done'?x.done:!x.done));
+   const unconnected=source==='task'||source==='app';
+   const visible=unconnected?[]:todo?.filter(x=>(filter==='all'||x.done===(filter==='done'))&&(areaFilter==='all'||x.area===areaFilter));
    const tasks=h('section',null,h('h2',null,t('我的待办','My tasks'),todo&&h('small',null,` · ${todo.filter(x=>!x.done).length} `,t('未完成','open'))),
-    tabs([['open','待完成','Open'],['done','已完成','Done'],['all','全部','All'],['learning','学习与成长','Learning']],filter,selectFilter),
+    tabs([['all','全部','All'],['task','任务','Tasks'],['app','应用','Apps'],['self','自建','Personal']],source,selectSource),
+    h('div',{className:'xwb-actions',style:{marginTop:8}},
+     h('select',{value:filter,'aria-label':t('待办状态','Status'),onChange:e=>selectFilter(e.target.value)},
+      h('option',{value:'open'},t('待完成','Open')),h('option',{value:'done'},t('已完成','Done')),h('option',{value:'all'},t('全部','All'))),
+     h('select',{value:areaFilter,'aria-label':t('筛选分类','Filter category'),onChange:e=>selectArea(e.target.value)},
+      h('option',{value:'all'},t('全部分类','All categories')),h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习与成长','Learning & growth')))),
     h('div',{className:'xwb-list'},visible?.map(x=>h('div',{key:x.id,className:'xwb-row'},h('label',null,
      h('input',{type:'checkbox',checked:x.done,disabled:saving,onChange:()=>request('set',{id:x.id,done:!x.done})}),
-     h(x.done?'s':'span',null,x.text),h('small',null,' · ',x.area==='learning'?t('学习','Learn'):t('工作','Work'),x.due?' · '+x.due:'')),
+      h(x.done?'s':'span',null,x.text),h('small',null,' · ',x.area==='learning'?t('学习与成长','Learning & growth'):t('工作','Work'),x.due?' · '+x.due:'')),
      h('button',{disabled:busy,onClick:()=>task('todo','',x)},t('拆解','Plan')),
      h('button',{disabled:saving,onClick:()=>request('remove',{id:x.id})},t('移除','Remove')))),
-     visible?.length===0&&h('p',null,t('当前筛选暂无待办','No matching tasks'))),
+     visible?.length===0&&h('p',null,source==='task'?t('任务待办暂未接入','Task source not connected'):source==='app'?t('应用待办暂未接入','App source not connected'):t('当前筛选暂无待办','No matching tasks'))),
     h('form',{className:'xwb-add',onSubmit:e=>{e.preventDefault();if(draft.trim())void request('add',{text:draft.trim(),area,due})}},
      h('input',{value:draft,disabled:saving||!todo,maxLength:500,'aria-label':t('新增个人待办','Add a personal task'),placeholder:t('新增个人待办','Add a personal task'),onChange:e=>edit(e.target.value)}),
-     h('select',{value:area,'aria-label':t('分类','Category'),onChange:e=>category(e.target.value)},h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习','Learn'))),
+     h('select',{value:area,'aria-label':t('分类','Category'),onChange:e=>category(e.target.value)},h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习与成长','Learning & growth'))),
      h('input',{type:'date',value:due,'aria-label':t('截止日期','Due date'),onChange:e=>date(e.target.value)}),
      h('button',{disabled:!todo||saving||!draft.trim()},t('添加','Add'))),
     h('small',{role:'status'},notice||t('仅当前登录期间保留，不同步外部业务。','Temporary for this login. No external sync.')));
