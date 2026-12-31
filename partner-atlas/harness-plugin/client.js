@@ -86,7 +86,7 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
             h('span', { style: { marginLeft: 8 } }, button(text('取消', 'Cancel'), () => setConfirmRevoke(false), busy))),
           h('iframe', {
             title: text('伙伴星图业务页面', 'Partner Atlas business page'),
-            src: `${baseUrl}/app`,
+            src: `${baseUrl}/`,
             referrerPolicy: 'no-referrer',
             style: { display: 'block', flex: '1 1 auto', minHeight: 0, width: '100%', border: 0, background: 'Canvas' },
           }))

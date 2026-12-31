@@ -85,11 +85,11 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
         if (!user || !verifyPassword(String(body.password || ''), user.password_hash)) throw fail(401, '账号或密码不正确')
         const token = randomBytes(32).toString('hex')
         db.prepare('INSERT INTO session(token_hash,user_id,expires_at) VALUES(?,?,?)').run(hash(token), user.id, Date.now() + 7 * 86400000)
-        return json(res, 200, { id: user.id, name: user.display_name, login: user.login }, { 'set-cookie': `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${process.env.NODE_ENV==='production'?'; Secure':''}` })
+        return json(res, 200, { id: user.id, name: user.display_name, login: user.login }, { 'set-cookie': `${cookieName}=${token}; HttpOnly; SameSite=None; Secure; Path=/; Max-Age=604800` })
       }
       if (req.method === 'POST' && path === '/api/logout') {
         const token = readCookie(req, cookieName); if (token) db.prepare('UPDATE session SET revoked_at=? WHERE token_hash=?').run(Date.now(), hash(token))
-        return json(res, 200, { ok: true }, { 'set-cookie': `${cookieName}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` })
+        return json(res, 200, { ok: true }, { 'set-cookie': `${cookieName}=; HttpOnly; SameSite=None; Secure; Path=/; Max-Age=0` })
       }
       const apiV1Aliases=new Set(['/api/permissions','/api/device/request','/api/device/poll','/api/device/approve','/api/device/inspect','/api/device/activate','/api/connection','/api/revoke'])
       const prefixedV1=path==='/api/atlas/v1'||path.startsWith('/api/atlas/v1/')
@@ -242,7 +242,7 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
         const editable={...body};delete editable.revision
         const draft=normalizeDraft(body.schema?editable:{...editable,body:body.body??current.body,source_label:body.source_label??current.source_label,visibility:body.visibility??current.visibility,customer_id:body.customer_id??current.customer_id,task_title:body.task_title??current.task_title,assignee_id:body.assignee_id??current.assignee_id,summary:body.summary??current.summary},actor,db)
         const previous=JSON.parse(current.schema_json||'{}'),nextFields=new Set((draft.schema.needs_confirmation||[]).map(n=>n.field))
-        for(const item of previous.needs_confirmation||[]){if(nextFields.has(item.field))continue;const f=item.field,valid=f==='customer.name'?!!draft.schema.customer.id&&canEdit(db,actor.id,Number(draft.schema.customer.id)):f==='todo.assignee'?!!draft.schema.todo?.assignee_id&&draft.schema.todo.assignee_status==='resolved'&&isMember(db,Number(draft.schema.customer.id),Number(draft.schema.todo.assignee_id)):f==='todo.due_at'?!!draft.schema.todo?.due_at&&draft.schema.todo.due_status==='resolved'&&/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(draft.schema.todo.due_at):f==='customer.stage'?['lead','inquiry','qualified'].includes(draft.schema.customer.stage)&&draft.schema.customer.stage_status==='resolved':String(draft.schema.resolutions?.[f]||'').trim().length>0;if(!valid)throw fail(400,`待确认项 ${f} 必须先填写有效的澄清结果`,'resolution_required')}
+        for(const item of previous.needs_confirmation||[]){if(nextFields.has(item.field))continue;const f=item.field,valid=f==='customer.name'?!!draft.schema.customer.id&&canEdit(db,actor.id,Number(draft.schema.customer.id)):f==='todo.assignee'?!!draft.schema.todo?.assignee_id&&draft.schema.todo.assignee_status==='resolved'&&(isMember(db,Number(draft.schema.customer.id),Number(draft.schema.todo.assignee_id))||isOwner(db,Number(draft.schema.customer.id),Number(draft.schema.todo.assignee_id))):f==='todo.due_at'?!!draft.schema.todo?.due_at&&draft.schema.todo.due_status==='resolved'&&/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(draft.schema.todo.due_at):f==='customer.stage'?['lead','inquiry','qualified'].includes(draft.schema.customer.stage)&&draft.schema.customer.stage_status==='resolved':String(draft.schema.resolutions?.[f]||'').trim().length>0;if(!valid)throw fail(400,`待确认项 ${f} 必须先填写有效的澄清结果`,'resolution_required')}
         db.prepare('UPDATE draft SET customer_id=?,body=?,source_label=?,task_title=?,assignee_id=?,visibility=?,summary=?,schema_json=?,revision=revision+1 WHERE id=? AND owner_id=? AND revision=?').run(draft.customer_id,draft.body,draft.source_label,draft.task_title,draft.assignee_id,draft.visibility,draft.summary,JSON.stringify(draft.schema),current.id,actor.id,current.revision)
         return json(res,200,getDraft(db,actor.id,current.id))
       }
@@ -587,7 +587,7 @@ function confirmDraft(db, actorId, draftId, key, confirmation = {}) {
       schema.todo = schema.todo || {}
       schema.todo.assignee_id = Number(confirmation.assignee_id)
       schema.todo.assignee_status = 'resolved'
-      if(!isMember(db,Number(schema.customer.id),Number(confirmation.assignee_id)))throw fail(400,'受派人必须是当前伙伴的有效协作者')
+      if(!isMember(db,Number(schema.customer.id),Number(confirmation.assignee_id))&&!isOwner(db,Number(schema.customer.id),Number(confirmation.assignee_id)))throw fail(400,'受派人必须是当前伙伴的有效协作者或负责人')
       schema.todo.assignee_hint='';schema.todo.assignee_status='resolved';schema.needs_confirmation = schema.needs_confirmation.filter(n => n.field !== 'todo.assignee')
     }
     if (confirmation.due_at) {

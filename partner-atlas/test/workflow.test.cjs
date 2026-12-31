@@ -15,7 +15,7 @@ async function runningApp(dbPath = ':memory:') {
 async function request(base, path, { method='GET', body, cookie, token } = {}) {
   const response = await fetch(base + path, { method, headers: { ...(body ? { 'content-type':'application/json' } : {}), ...(cookie ? { cookie } : {}), ...(['POST','PATCH','PUT','DELETE'].includes(method) ? {origin:new URL(base).origin} : {}), ...(token ? {authorization:`Bearer ${token}`} : {}) }, body: body ? JSON.stringify(body) : undefined })
   const data = await response.json()
-  return { status: response.status, data, cookie: response.headers.get('set-cookie')?.split(';')[0] }
+  return { status: response.status, data, setCookie: response.headers.get('set-cookie'), cookie: response.headers.get('set-cookie')?.split(';')[0] }
 }
 async function login(base, login) {
   const result = await request(base,'/api/login',{method:'POST',body:{login,password:'atlas-demo-2026'}})
@@ -38,6 +38,9 @@ const sample=(request_key='7f2c9f1e-3a44-4d0b-9a21-000000000001')=>({
 
 test('structured drafts, browser confirmation, isolated private notes, tasks, Agent scopes and revocation', async t => {
   const app=await runningApp();t.after(()=>app.stop())
+  const cookieContract=await request(app.base,'/api/login',{method:'POST',body:{login:'a',password:'atlas-demo-2026'}})
+  assert.match(cookieContract.setCookie,/SameSite=None; Secure/,'embedded business page uses a secure cross-site session cookie')
+  assert.equal((await fetch(app.base+'/api/customers',{method:'POST',headers:{cookie:cookieContract.cookie,'content-type':'application/json',origin:'https://evil.example'},body:JSON.stringify({name:'跨站请求'})})).status,403,'cross-site writes remain blocked by Origin validation')
   const a=await login(app.base,'a'),b=await login(app.base,'b'),c=await login(app.base,'c')
   const csrf=await fetch(app.base+'/api/customers',{method:'POST',headers:{cookie:a,'content-type':'application/json',origin:'https://evil.example'},body:JSON.stringify({name:'跨站请求'})});assert.equal(csrf.status,403)
   const noOrigin=await fetch(app.base+'/api/customers',{method:'POST',headers:{cookie:a,'content-type':'application/json'},body:JSON.stringify({name:'无来源头请求'})});assert.equal(noOrigin.status,403)

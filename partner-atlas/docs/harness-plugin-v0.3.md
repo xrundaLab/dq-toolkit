@@ -28,7 +28,7 @@
 1. 在 Harness 的「插件」页点「添加插件」，输入本目录的绝对路径，或输入包管理器生成的 `.tgz` 绝对 `file:` 路径。
 2. 核对 Host 读出的组合包标识及版本，再安装。
 3. 在插件详情启用组合包和 `xruns-partner-atlas` 插件行。
-4. 开普通原生会话，左侧侧栏出现「伙伴星图」。点击后，Harness 的 `main` slot 承载现有 `/app` 业务页面；导航、会话和模型仍由 Harness 管理。
+4. 开普通原生会话，左侧侧栏出现「伙伴星图」。点击后，Harness 的 `main` slot 承载星图业务页面根路由（登录后进入 `/app/home`）；导航、会话和模型仍由 Harness 管理。
 5. 首次使用时点击授权、在星图页面真人登录批准。授权完成后原生 Agent 工具可用。
 6. 验证查询、草稿写入以及网页真人确认后任务 ID 和状态回查。
 7. 先在星图入口撤权，再在 Harness 插件页停用或卸载。插件卸载不会替用户调用星图服务端撤权。
@@ -105,7 +105,7 @@ Client 面板发起星图设备授权，申请 harness `DSH`、`atlas.read` 和 
 - Agent 任务：`GET /tasks?view=personal|team`。完成后的状态以再次查询返回的 status/result 为准。
 - 草稿：`POST /drafts` 返回 `id`、`revision`、`status=pending_confirmation`、确认 URL。正式写入以网页确认结果为准；重复 request key 复用原 draft ID。
 - 服务端撤权：`POST /revoke` 后旧 token 的所有 Agent 请求应为 401；新的 Host 身份使用不同的 Host 凭据记录。
-- 嵌入网页中的登录 Cookie 仅服务网页交互；它不会进入 Harness Client RPC 或 Agent API 请求。
+- 为支持跨站 iframe 内的真人网页登录，业务 session cookie 使用 `HttpOnly; SameSite=None; Secure`。所有状态变更仍要求同源 `Origin`，跨来源及缺失 Origin 的写请求拒绝；Cookie 仅服务网页交互，不会进入 Harness Client RPC 或 Agent API 请求。
 
 ## 当前验证边界
 
