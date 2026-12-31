@@ -6,7 +6,7 @@ import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createAtlas} from './atlas.mjs';
 import {createModel} from './model.mjs';
-import {dispatch} from './tools.mjs';
+import {modelTurn} from './model-turn.mjs';
 import {calendarDate} from './date.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const sha=x=>createHash('sha256').update(String(x)).digest('hex');
@@ -75,9 +75,7 @@ export function createApp({dbPath=':memory:',password='xruns-local-demo',passwor
   const personal=/^(?:请)?(?:提醒我|帮我(?:创建|添加|记一个|记下)(?:一个)?待办|给我(?:创建|添加)(?:一个)?待办)/;
   if(model.toolMode&&!explicit&&!personal.test(prompt)){
    try{
-    const decision=await model.decide(prompt,t.turns);
-    if(decision.call)dispatch(decision.call,await provider(user),t,v);
-    else{v.text=decision.text;v.modelResponse=true}
+    await modelTurn(model,()=>provider(user),t,v);
    }catch{v.text='模型调用失败或工具请求无效，未执行操作。请重试。'}
    t.turns.push(v);return v;
   }
