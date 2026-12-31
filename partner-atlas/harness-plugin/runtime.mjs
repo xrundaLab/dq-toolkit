@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto'
 
 const PLUGIN_ID = 'xruns-partner-atlas'
 const TOKEN_PREFIX = 'dsh-'
-const SCOPES = ['atlas.read', 'atlas.draft.create']
+const SCOPES = [
+  { module: 'atlas', actions: ['read'], range: 'own' },
+  { module: 'atlas', actions: ['draft.create'], range: 'own' },
+]
 const MAX_RESPONSE_BYTES = 256_000
 
 function json(value) {

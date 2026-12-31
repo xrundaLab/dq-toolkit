@@ -48,6 +48,11 @@ test('native Client authorization is owner-bound, keeps token in host credential
   const f = fixture()
   const started = await f.rpc('start', {}, new AbortController().signal, f.peer)
   assert.equal(started.ok, true)
+  const authRequest = f.calls.find(call => call.url.endsWith('/device/request'))
+  assert.deepEqual(JSON.parse(authRequest.init.body).scopes, [
+    { module: 'atlas', actions: ['read'], range: 'own' },
+    { module: 'atlas', actions: ['draft.create'], range: 'own' },
+  ])
   assert.match(started.value.verification_uri, /authorize\?device_code=/)
   assert.equal(JSON.stringify(started).includes('client_proof'), false)
   const connected = await f.rpc('finish', {}, new AbortController().signal, f.peer)

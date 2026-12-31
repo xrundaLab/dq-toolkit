@@ -39,7 +39,7 @@
 
 Harness Client `connection.rpc` 的 peer 必须是 Host 认证 owner。插件从 `ctx.xrunsIdentity.resolveSession(undefined, peer)` 得到 Client 当前主体；模型工具调用通过 `ctx.xrunsIdentity.sessionForModel(agent.session.id)` 解析当前 Agent 的主体。两条路径都即时检查 `sessionIsActive`。请求中没有 browser-supplied `userId`、租户或 session 参数。没有这项宿主认证上下文时，授权和业务读取均拒绝。
 
-Client 面板发起星图设备授权，申请 harness `DSH`、`atlas.read` 和 `atlas.draft.create`，有效期一天。device code 和 proof 仅在 Host 进程内存与被授权的 Host Client 之间暂存；前端打开星图返回的完整审批 URL。访问 token 只在授权页本人批准并由 Host 换取后写入 `ctx.credentials`。存储 key 由插件名及 Harness 用户、租户的 SHA-256 片段组成，不同主体拿到不同记录。
+Client 面板发起星图设备授权，申请 harness `DSH`、`atlas.read` 和 `atlas.draft.create`，有效期一天。服务端契约使用结构化 scope：`{"module":"atlas","actions":["read"],"range":"own"}` 与 `{"module":"atlas","actions":["draft.create"],"range":"own"}`。device code 和 proof 仅在 Host 进程内存与被授权的 Host Client 之间暂存；前端打开星图返回的完整审批 URL。访问 token 只在授权页本人批准并由 Host 换取后写入 `ctx.credentials`。存储 key 由插件名及 Harness 用户、租户的 SHA-256 片段组成，不同主体拿到不同记录。
 
 每次 Agent 业务操作都从 Host credential store 取 token，向星图服务发送 Bearer，并由星图服务按批准的星图账号、scope、实时 owner/协作者关系过滤。插件从不向请求加网页 Cookie。撤权调用 `/revoke` 并删除 Host 凭据。插件停用/卸载前请先撤权。
 
@@ -66,7 +66,7 @@ Client 面板发起星图设备授权，申请 harness `DSH`、`atlas.read` 和 
 
 授权生命周期：
 
-1. `POST /device/request`：body 为 `{"harness":"DSH","scopes":["atlas.read","atlas.draft.create"],"activate":true,"credential_ttl_ms":86400000}`。响应返回 device_code、client_proof 和 `verification_uri`；前两者只由 Host 保存在内存。
+1. `POST /device/request`：body 为 `{"harness":"DSH","scopes":[{"module":"atlas","actions":["read"],"range":"own"},{"module":"atlas","actions":["draft.create"],"range":"own"}],"activate":true,"credential_ttl_ms":86400000}`。响应返回 device_code、client_proof 和 `verification_uri`；前两者只由 Host 保存在内存。
 2. 本人登录星图并批准 `verification_uri`。网页会显示授权账号和 scope。
 3. Host `POST /device/poll` 用 device_code/client_proof 兑换一次 Bearer。
 4. Host `POST /device/activate` 激活；随后 `GET /connection` 回读已授权用户、scope 和到期时间。
