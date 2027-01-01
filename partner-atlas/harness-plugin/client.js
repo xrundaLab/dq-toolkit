@@ -60,7 +60,11 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
       const rpc = async (endpoint, payload = {}, signal) => {
         const result = await ctx.connection.rpc.call(
           '/partner-atlas', endpoint, payload, signal || AbortSignal.timeout(15000))
-        if (!result.ok) throw new Error(result.error?.message || text('星图请求失败，请重试。', 'Partner Atlas request failed.'))
+        if (!result.ok) {
+          const error = new Error(result.error?.message || text('星图请求失败，请重试。', 'Partner Atlas request failed.'))
+          error.code = result.error?.code
+          throw error
+        }
         return result.value
       }
 
@@ -152,8 +156,10 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
             })
           }
           window.addEventListener('message', onMessage)
+          // The embedded page may have loaded before this listener was attached.
+          iframeRef.current?.contentWindow?.postMessage({ type: 'partner-atlas:request-identity' }, targetOrigin)
           return () => window.removeEventListener('message', onMessage)
-        }, [baseUrl])
+        }, [baseUrl, route.revision])
         const run = async (operation, expectedUserId) => {
           const signal = stop()
           setBusy(true)
@@ -247,9 +253,9 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
             .then(value => {
               if (life.signal.aborted) return
               const valid = tasks ? Array.isArray(value?.items) : value?.id === card.id
-              setResult(valid ? { epoch, value } : { epoch, error: true })
+              setResult(valid ? { epoch, value, time: new Date().toLocaleTimeString() } : { epoch, error: true })
             })
-            .catch(() => { if (!life.signal.aborted) setResult({ epoch, error: true }) })
+            .catch(error => { if (!life.signal.aborted) setResult({ epoch, error: true, code: error?.code }) })
           return () => { life.abort(); off(); window.removeEventListener('focus', reload) }
         }, [tasks, card.id, revision, epoch])
         const value = result?.value
@@ -258,9 +264,15 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
           color: 'inherit', background: 'transparent', border: '1px solid var(--dsw-alias-border-l1)',
           borderRadius: 7, padding: '5px 10px', cursor: 'pointer', font: 'inherit',
         } }, label)
+        const verify = result?.code === 'web_identity_unavailable'
+        const login = result?.code === 'web_login_required'
+        const mismatch = result?.code === 'web_identity_mismatch'
         let body
-        if (!result) body = text('正在核验星图状态…', 'Checking Atlas…')
-        else if (result.error) body = text('暂时无法读取。请打开星图核对登录身份后重试。', 'Open Atlas to check your account, then retry.')
+        if (!result) body = revision ? text('正在刷新…', 'Refreshing…') : text('正在核验星图状态…', 'Checking Atlas…')
+        else if (verify) body = text('尚未核验网页登录身份。请打开星图，看到「已连接」后返回会话，卡片会自动更新。', 'Open Atlas to verify your web account. Return to chat once connected to update this card.')
+        else if (login) body = text('星图网页尚未登录。请本人登录后返回会话。', 'Sign in to Atlas, then return to chat.')
+        else if (mismatch) body = text('网页账号与授权账号不一致。请在星图核对账号。', 'Your web and authorized accounts differ. Check your account in Atlas.')
+        else if (result.error) body = text('暂时无法读取。请重试或打开星图检查连接。', 'Retry or open Atlas to check your connection.')
         else if (tasks) {
           const items = value.items.filter(item => item.status === 'open')
           body = items.length ? h('div', null,
@@ -278,11 +290,12 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
           padding: 12, marginTop: 8, fontSize: 13, lineHeight: 1.6, overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-primary)' } },
           h('strong', null, tasks ? text('伙伴星图 · 我的待办', 'Partner Atlas · My tasks')
             : text(`伙伴星图 · 跟进草稿 #${card.id}`, `Partner Atlas · Draft #${card.id}`)),
-          h('div', { role: 'status', style: { margin: '6px 0' } }, body),
+          h('div', { role: 'status', style: { margin: '6px 0' } }, body,
+            result?.time && h('small', null, text(`已刷新 · ${result.time}`, `Updated · ${result.time}`))),
           h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
-            action(pending ? text('去星图查看并确认', 'Review in Atlas') : text('打开伙伴星图', 'Open Partner Atlas'),
+            action(verify ? text('打开星图核验身份', 'Verify in Atlas') : pending ? text('去星图查看并确认', 'Review in Atlas') : text('打开伙伴星图', 'Open Partner Atlas'),
               () => openAtlas(pending ? `/app/draft/${card.id}` : '/')),
-            result && action(result.error ? text('重试', 'Retry') : text('刷新', 'Refresh'), () => { setResult(null); refresh() })))
+            result && !verify && !login && !mismatch && action(result.error ? text('重试', 'Retry') : text('刷新', 'Refresh'), () => { setResult(null); refresh() })))
       }
 
       function Tail({ turn }) {

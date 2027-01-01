@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyPartnerAtlas } from '../runtime.mjs'
 
-function fixture() {
-  const records = new Map(), registered = new Map()
+function fixture(records = new Map()) {
+  const registered = new Map()
   const ownerA = { userId: 7, tenantId: 3 }
   const ownerB = { userId: 8, tenantId: 3 }
   const identity = {
@@ -178,6 +178,29 @@ test('draft tool and card read only an authorized summary, never confirm', async
   await call('revoke')
   assert.equal((await call('draft-status', { draft_id: 8 })).ok, false)
   assert.deepEqual(f.calls.filter(c => c.url.includes('/drafts')).map(c => c.init.method), ['GET', 'GET'])
+})
+
+test('re-enable retains the grant but both cards require a fresh matching web handshake', async () => {
+  const original = fixture()
+  const call = (f, op, args = {}) => f.rpc(op, args, f.exec.signal, f.peer)
+  await call(original, 'web-identity', { id: 9, name: '示例' })
+  await call(original, 'start', { expected_user_id: 9 })
+  await call(original, 'finish')
+  original.ctx.cleanup()()
+  const f = fixture(original.records)
+  const cards = () => Promise.all([call(f, 'my-tasks'), call(f, 'draft-status', { draft_id: 8 })])
+  assert.equal((await call(f, 'status')).value.connected, true)
+  for (const r of await cards()) assert.equal(r.error.code, 'web_identity_unavailable')
+  await call(f, 'web-identity', { id: null, name: null })
+  for (const r of await cards()) assert.equal(r.error.code, 'web_login_required')
+  await call(f, 'web-identity', { id: 10, name: '其他' })
+  for (const r of await cards()) assert.equal(r.error.code, 'web_identity_mismatch')
+  assert.equal(f.calls.some(c => /tasks\?|drafts\//.test(c.url)), false)
+  await call(f, 'web-identity', { id: 9, name: '示例' })
+  const [tasks, draft] = await cards()
+  assert.equal(tasks.value.user_id, 9)
+  assert.equal(draft.value.id, 8)
+  assert.ok(f.calls.every(c => c.init.method === 'GET'))
 })
 
 test('in-flight card reads cannot publish after web logout or grant revocation', async () => {
