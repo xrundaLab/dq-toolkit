@@ -159,7 +159,9 @@ export function applyPartnerAtlas(ctx, config, deps) {
       const connection = await status(owner)
       if (!connection.connected) {
         const code = connection.reason === 'authorization_expired_or_revoked' ? 'authorization_expired_or_revoked'
-          : connection.reason === 'service_unavailable' ? 'service_unavailable' : 'not_connected'
+          : connection.reason === 'service_unavailable' ? 'service_unavailable'
+          : connection.reason === 'wrong_host_identity' ? 'host_identity_unavailable'
+          : connection.reason === 'credential_invalid' ? 'authorization_expired_or_revoked' : 'not_connected'
         return { ok: false, error: { code, message: '无法读取星图待办，请检查连接状态。' } }
       }
       if (connection.identity_state === 'web_identity_mismatch' || connection.identity_state === 'web_login_required' || connection.identity_state === 'web_identity_unavailable') {
