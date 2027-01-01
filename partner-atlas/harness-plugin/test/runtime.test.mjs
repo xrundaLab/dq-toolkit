@@ -8,7 +8,7 @@ function fixture() {
   const ownerB = { userId: 8, tenantId: 3 }
   const identity = {
     current: ownerA,
-    sessionForModel: id => id === 'agent-session' ? identity.current : null,
+    sessionForModel: id => ['agent-session', 'agent-session-2'].includes(id) ? identity.current : null,
     resolveSession: (_unused, peer) => peer?.principal?.kind === 'owner' && !peer.signal.aborted ? peer.owner : null,
     sessionIsActive: owner => owner === identity.current || owner === ownerB,
   }
@@ -30,7 +30,7 @@ function fixture() {
     calls.push({ url: String(url), init })
     let value = { connected: true, user: { id: 9, display_name: '虚构星图用户' }, scopes: ['atlas.read', 'atlas.draft.create'], expires_at: 9999 }
     if (String(url).endsWith('/device/request')) value = { device_code: 'code-only-in-host-memory', client_proof: 'proof-only-in-host-memory', verification_uri: 'http://127.0.0.1:3030/authorize?device_code=code-only-in-host-memory', expires_in: 600 }
-    if (String(url).endsWith('/device/poll')) value = { access_token: 'synthetic-access-token-long-enough-for-validation', activation_required: true }
+    if (String(url).endsWith('/device/poll')) value = { access_token: 'synthetic-access-token-long-enough-for-validation', user: { id: 9, display_name: '虚构星图用户' }, activation_required: true }
     if (String(url).endsWith('/device/activate')) value = { connected: true }
     if (String(url).includes('/customers?q=')) value = { items: [{ id: 'C-007', name: '虚构伙伴' }] }
     if (String(url).endsWith('/drafts')) value = { id: 28, status: 'pending_confirmation', visibility: 'private', formal_written: false }
@@ -46,9 +46,11 @@ function fixture() {
 
 test('native Client authorization is owner-bound, keeps token in host credentials, and revokes it', async () => {
   const f = fixture()
-  const started = await f.rpc('start', {}, new AbortController().signal, f.peer)
+  await f.rpc('web-identity', { id: 9, name: '虚构星图用户' }, new AbortController().signal, f.peer)
+  const started = await f.rpc('start', { expected_user_id: 9 }, new AbortController().signal, f.peer)
   assert.equal(started.ok, true)
   const authRequest = f.calls.find(call => call.url.endsWith('/device/request'))
+  assert.equal(JSON.parse(authRequest.init.body).expected_user_id, 9)
   assert.deepEqual(JSON.parse(authRequest.init.body).scopes, [
     { module: 'atlas', actions: ['read'], range: 'own' },
     { module: 'atlas', actions: ['draft.create'], range: 'own' },
@@ -64,6 +66,9 @@ test('native Client authorization is owner-bound, keeps token in host credential
   assert.ok(stored.payload.token)
   const status = await f.rpc('status', {}, new AbortController().signal, f.peer)
   assert.equal(status.value.connected, true)
+  assert.equal(status.value.identity_matches, true)
+  const nextSession = { agent: { session: { id: 'agent-session-2' } }, rootCallId: 'root/new-session', signal: new AbortController().signal }
+  assert.equal((await f.registered.get('atlas_search_partners').execute({ query: '虚构' }, nextSession)).items[0].id, 'C-007', 'the same Host identity reuses its grant in a new session')
   assert.equal(JSON.stringify(status).includes(stored.payload.token), false)
   const deniedPeer = { principal: { kind: 'agent' }, signal: new AbortController().signal, owner: f.identity.current }
   assert.equal((await f.rpc('status', {}, new AbortController().signal, deniedPeer)).ok, false)
@@ -75,7 +80,8 @@ test('native Client authorization is owner-bound, keeps token in host credential
 
 test('tools use current Harness identity, server authorization, and never send browser cookies', async () => {
   const f = fixture()
-  await f.rpc('start', {}, new AbortController().signal, f.peer)
+  await f.rpc('web-identity', { id: 9, name: '虚构星图用户' }, new AbortController().signal, f.peer)
+  await f.rpc('start', { expected_user_id: 9 }, new AbortController().signal, f.peer)
   await f.rpc('finish', {}, new AbortController().signal, f.peer)
   const search = await f.registered.get('atlas_search_partners').execute({ query: '虚构' }, f.exec)
   assert.equal(search.items[0].id, 'C-007')
@@ -88,10 +94,11 @@ test('tools use current Harness identity, server authorization, and never send b
 
 test('draft tool creates only a private review draft and has no agent confirm operation', async () => {
   const f = fixture()
-  await f.rpc('start', {}, new AbortController().signal, f.peer)
+  await f.rpc('web-identity', { id: 9, name: '虚构星图用户' }, new AbortController().signal, f.peer)
+  await f.rpc('start', { expected_user_id: 9 }, new AbortController().signal, f.peer)
   await f.rpc('finish', {}, new AbortController().signal, f.peer)
   const draft = await f.registered.get('atlas_create_followup_draft').execute({
-    customer: { id: 'C-007', name: '虚构伙伴重名', stage: 'inquiry' }, body: '预约产品演示', task_title: '准备演示', opportunity_id: 'O-021',
+    customer: { id: 'C-007', name: '虚构伙伴重名', stage: 'inquiry' }, body: '预约产品演示', visibility: 'private', task_title: '准备演示', opportunity_id: 'O-021',
     assignee_hint: '小林', due_hint: '下周五',
   }, f.exec)
   assert.equal(draft.formal_written, false)
@@ -101,9 +108,25 @@ test('draft tool creates only a private review draft and has no agent confirm op
   assert.equal(payload.todo.assignee_hint, '小林')
   assert.equal(payload.todo.due_hint, '下周五')
   assert.equal(payload.customer.id, 'C-007')
+  assert.equal(payload.followup, null)
+  assert.equal(payload.private_note.body, '预约产品演示')
+  assert.equal(payload.private_note.visibility, 'private')
   assert.equal(payload.todo.opportunity_id, '021')
   assert.match(payload.request_key, /^dsh-agent-session-roottool-1$/)
   assert.equal([...f.registered.keys()].some(name => /confirm/i.test(name)), false)
+})
+
+test('a changed Atlas web login is shown as a mismatch and blocks Agent reads until reconnected', async () => {
+  const f = fixture()
+  await f.rpc('web-identity', { id: 9, name: 'Alex 负责人' }, new AbortController().signal, f.peer)
+  await f.rpc('start', { expected_user_id: 9 }, new AbortController().signal, f.peer)
+  await f.rpc('finish', {}, new AbortController().signal, f.peer)
+  const changed = await f.rpc('web-identity', { id: 10, name: 'Casey 成员' }, new AbortController().signal, f.peer)
+  assert.equal(changed.value.identity_matches, false)
+  assert.equal(changed.value.identity_state, 'web_identity_mismatch')
+  await assert.rejects(f.registered.get('atlas_search_partners').execute({ query: '虚构' }, f.exec), /web_identity_mismatch/)
+  await f.rpc('web-identity', { id: 9, name: 'Alex 负责人' }, new AbortController().signal, f.peer)
+  assert.equal((await f.registered.get('atlas_search_partners').execute({ query: '虚构' }, f.exec)).items[0].id, 'C-007')
 })
 
 test('rejects insecure public service addresses and limits the Agent-facing tool list', () => {

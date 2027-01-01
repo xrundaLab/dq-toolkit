@@ -29,7 +29,7 @@
 2. 核对 Host 读出的组合包标识及版本，再安装。
 3. 在插件详情启用组合包和 `xruns-partner-atlas` 插件行。
 4. 开普通原生会话，左侧侧栏出现「伙伴星图」。点击后，Harness 的 `main` slot 承载星图业务页面根路由（登录后进入 `/app/home`）；导航、会话和模型仍由 Harness 管理。
-5. 首次使用时点击授权、在星图页面真人登录批准。授权完成后原生 Agent 工具可用。
+5. 插件先读取嵌入星图页面的当前登录账号，并以该账号作为授权目标。授权页同时显示当前网页登录账号、授权对象和 scope；两者相同时由本人批准。身份不符时服务端拒绝审批。授权完成后原生 Agent 工具可用。
 6. 验证查询、草稿写入以及网页真人确认后任务 ID 和状态回查。
 7. 先在星图入口撤权，再在 Harness 插件页停用或卸载。插件卸载不会替用户调用星图服务端撤权。
 
@@ -38,6 +38,8 @@
 ## 授权和身份隔离
 
 Harness Client `connection.rpc` 的 peer 必须是 Host 认证 owner。插件从 `ctx.xrunsIdentity.resolveSession(undefined, peer)` 得到 Client 当前主体；模型工具调用通过 `ctx.xrunsIdentity.sessionForModel(agent.session.id)` 解析当前 Agent 的主体。两条路径都即时检查 `sessionIsActive`。请求中没有 browser-supplied `userId`、租户或 session 参数。没有这项宿主认证上下文时，授权和业务读取均拒绝。
+
+网页登录身份由星图 iframe 在认证成功、退出及同源其他标签页账号变更时同步给 Host；Host 校验消息来源为配置的星图源和实际 iframe。此身份只作为授权目标提示，服务端还会核对该 ID 是否为有效账号，并在审批时以 HttpOnly Cookie 对应的实际登录 actor 做精确匹配。不能靠前端传值批准另一个账号。连接后的每次 Agent 工具调用都会比较 Host 当前用户的 DSH 凭证与最近报告的星图网页登录身份；不一致或网页未登录时阻止业务读取和草稿创建，并在面板引导重新连接。
 
 Client 面板发起星图设备授权，申请 harness `DSH`、`atlas.read` 和 `atlas.draft.create`，有效期一天。服务端契约使用结构化 scope：`{"module":"atlas","actions":["read"],"range":"own"}` 与 `{"module":"atlas","actions":["draft.create"],"range":"own"}`。device code 和 proof 仅在 Host 进程内存与被授权的 Host Client 之间暂存；前端打开星图返回的完整审批 URL。访问 token 只在授权页本人批准并由 Host 换取后写入 `ctx.credentials`。存储 key 由插件名及 Harness 用户、租户的 SHA-256 片段组成，不同主体拿到不同记录。
 
@@ -67,7 +69,7 @@ Client 面板发起星图设备授权，申请 harness `DSH`、`atlas.read` 和 
 授权生命周期：
 
 1. `POST /device/request`：body 为 `{"harness":"DSH","scopes":[{"module":"atlas","actions":["read"],"range":"own"},{"module":"atlas","actions":["draft.create"],"range":"own"}],"activate":true,"credential_ttl_ms":86400000}`。响应返回 device_code、client_proof 和 `verification_uri`；前两者只由 Host 保存在内存。
-2. 本人登录星图并批准 `verification_uri`。网页会显示授权账号和 scope。
+2. Host 同时传入 `expected_user_id` 作为授权对象。本人登录星图并批准 `verification_uri`；页面显示当前账号、授权对象、Harness 与 scope。两账号不符时服务端拒绝，返回 `409 authorization_identity_mismatch`。
 3. Host `POST /device/poll` 用 device_code/client_proof 兑换一次 Bearer。
 4. Host `POST /device/activate` 激活；随后 `GET /connection` 回读已授权用户、scope 和到期时间。
 5. `POST /revoke` 使旧 token 即时失效；Host 删除自身 credential record。
@@ -78,7 +80,15 @@ Client 面板发起星图设备授权，申请 harness `DSH`、`atlas.read` 和 
 | 401 | token 缺失、过期或已撤销 | 停止读取，要求重新授权 |
 | 403 | 缺 scope 或 Agent 试图真人专属确认 | 显示权限边界，不重试绕过 |
 | 404 | 对象不存在或当前不可见 | 不推断受限对象存在 |
-| 409 | 草稿 request key 或 revision 冲突 | 回读状态后由真人处理 |
+| 409 | 草稿 request key/revision 冲突，或授权对象与实际网页登录账号不符 | 草稿冲突回读后由真人处理；授权不符时切到目标账号重新发起 |
+
+## 网页身份与草稿发现
+
+- DSH 凭证 key 由 Harness `userId` 和 `tenantId` 稳定派生。同一 Harness 身份的新会话读取同一 `ctx.credentials` 记录，不需要再次授权；换 Harness 身份则没有该凭证。
+- 星图 iframe 报告当前业务账号后，Host 面板显示 Agent 授权账号与网页账号；切换或退出账号时重核连接。Agent 工具在服务端 token 校验之外，还会在 Host 内拦截身份不一致。
+- `atlas_create_followup_draft` 返回服务端草稿 ID、pending 状态和可打开 URL。草稿 owner 是设备授权时由星图服务端批准的账号。
+- 工具参数支持 `visibility=private`；这种草稿会将正文写入 `private_note`，不会把个人内容误放进正式跟进字段。单独私密备注可通过 `private_note` 参数提交。Agent 仍不能执行确认。
+- 星图网页 `/api/drafts?status=pending_confirmation` 只返回当前网页登录者自己的草稿；经营概览显示待确认数量和草稿打开入口。主页面恢复焦点时重新读取列表。相同业务身份可打开并通过结构化编辑页修改、保存、真人确认或放弃。
 
 ### 脱敏草稿样例
 

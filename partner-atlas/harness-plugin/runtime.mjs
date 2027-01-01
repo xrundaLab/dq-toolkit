@@ -76,6 +76,7 @@ function makeTool(defineTool, { name, description, parameters, execute }) {
 export function applyPartnerAtlas(ctx, config, deps) {
   const baseUrl = allowedBaseUrl(config?.baseUrl || 'http://127.0.0.1:3030')
   const pending = new Map()
+  const webIdentities = new Map()
 
   function resolveOwnerForAgent(exec) {
     const sessionId = exec?.agent?.session?.id
@@ -112,9 +113,19 @@ export function applyPartnerAtlas(ctx, config, deps) {
     return safePayload(record)
   }
 
+  async function tokenForCurrentWebUser(owner) {
+    const token = await currentToken(owner)
+    const webUser = webIdentities.get(keyFor(owner))
+    if (!webUser) throw apiError(409, 'web_identity_unavailable')
+    if (webUser.id == null) throw apiError(409, 'web_login_required')
+    const connection = await request(baseUrl, '/connection', { token, signal: AbortSignal.timeout(8000) })
+    if (String(connection.user?.id) !== String(webUser.id)) throw apiError(409, 'web_identity_mismatch')
+    return token
+  }
+
   async function fetchWithCredential(path, exec, options = {}) {
     const owner = resolveOwnerForAgent(exec)
-    const token = await currentToken(owner)
+    const token = await tokenForCurrentWebUser(owner)
     return request(baseUrl, path, { ...options, token, signal: exec?.signal })
   }
 
@@ -128,7 +139,9 @@ export function applyPartnerAtlas(ctx, config, deps) {
     try { token = safePayload(record) } catch { return { connected: false, reason: 'credential_invalid' } }
     try {
       const connection = await request(baseUrl, '/connection', { token, signal: AbortSignal.timeout(8000) })
-      return { connected: true, harness: 'DSH', user: connection.user, scopes: connection.scopes, expires_at: connection.expires_at }
+      const webUser = webIdentities.get(key)
+      const identity_matches = webUser?.id == null ? null : String(webUser.id) === String(connection.user?.id)
+      return { connected: true, harness: 'DSH', user: connection.user, scopes: connection.scopes, expires_at: connection.expires_at, web_user: webUser || null, identity_matches, identity_state: !webUser ? 'web_identity_unavailable' : webUser.id == null ? 'web_login_required' : identity_matches ? 'matched' : 'web_identity_mismatch' }
     } catch (error) {
       return { connected: false, reason: error.status === 401 ? 'authorization_expired_or_revoked' : 'service_unavailable' }
     }
@@ -142,17 +155,24 @@ export function applyPartnerAtlas(ctx, config, deps) {
     try { owner = resolveOwnerForPeer(peer) } catch { return { ok: false, error: { code: 'host_identity_unavailable', message: '无法核验当前 Harness 登录身份。' } } }
     const key = keyFor(owner)
     if (endpoint === 'status' && exact(payload, [])) return { ok: true, value: { ...await status(owner), base_url: baseUrl } }
-    if (endpoint === 'start' && exact(payload, [])) {
+    if (endpoint === 'web-identity' && exact(payload, ['id', 'name'])) {
+      if (payload.id != null && (!Number.isInteger(Number(payload.id)) || Number(payload.id) <= 0)) return { ok: false, error: { code: 'invalid_web_identity', message: '无法核验星图网页登录身份。' } }
+      webIdentities.set(key, { id: payload.id == null ? null : Number(payload.id), name: typeof payload.name === 'string' ? payload.name : null })
+      return { ok: true, value: { ...await status(owner), base_url: baseUrl } }
+    }
+    if (endpoint === 'start' && exact(payload, ['expected_user_id'])) {
+      const webUser = webIdentities.get(key)
+      if (!webUser?.id || String(webUser.id) !== String(payload.expected_user_id)) return { ok: false, error: { code: 'web_login_required_or_changed', message: '请先在星图网页登录目标账号，再重新发起授权。' } }
       const oldAttempt = pending.get(peer)
       if (oldAttempt && oldAttempt.expiresAt > Date.now()) return { ok: false, error: { code: 'authorization_in_progress', message: '已有授权流程正在等待确认。' } }
       if (oldAttempt) pending.delete(peer)
       for (const [key, attempt] of pending) if (attempt.expiresAt <= Date.now()) pending.delete(key)
       if (pending.size >= 32) return { ok: false, error: { code: 'too_many_authorizations', message: '当前授权请求较多，请稍后重试。' } }
       const created = await request(baseUrl, '/device/request', {
-        method: 'POST', body: { harness: 'DSH', scopes: SCOPES, activate: true, credential_ttl_ms: 86_400_000 }, signal,
+        method: 'POST', body: { harness: 'DSH', scopes: SCOPES, activate: true, expected_user_id: webUser.id, credential_ttl_ms: 86_400_000 }, signal,
       })
-      pending.set(peer, { deviceCode: created.device_code, proof: created.client_proof, expiresAt: Date.now() + created.expires_in * 1000, owner })
-      return { ok: true, value: { verification_uri: created.verification_uri, expires_in: created.expires_in } }
+      pending.set(peer, { deviceCode: created.device_code, proof: created.client_proof, expiresAt: Date.now() + created.expires_in * 1000, owner, expectedUserId: webUser.id, expectedUserName: webUser.name })
+      return { ok: true, value: { verification_uri: created.verification_uri, expires_in: created.expires_in, expected_user: { id: webUser.id, display_name: webUser.name } } }
     }
     if (endpoint === 'finish' && exact(payload, [])) {
       const attempt = pending.get(peer)
@@ -171,6 +191,11 @@ export function applyPartnerAtlas(ctx, config, deps) {
       }
       if (exchanged.status === 'pending') return { ok: true, value: { status: 'pending' } }
       if (exchanged.status !== 'authorized' && !exchanged.access_token) return { ok: false, error: { code: 'authorization_not_approved', message: '星图服务尚未完成授权。' } }
+      if (String(exchanged.user?.id) !== String(attempt.expectedUserId)) {
+        try { await request(baseUrl, '/revoke', { method: 'POST', token: exchanged.access_token, signal }) } catch {}
+        pending.delete(peer)
+        return { ok: false, error: { code: 'authorization_identity_mismatch', message: '批准账号与当前网页登录账号不一致，已拒绝保存凭证。请重新连接。' } }
+      }
       const token = exchanged.access_token
       if (typeof token !== 'string' || token.length < 32) return { ok: false, error: { code: 'invalid_exchange', message: '星图授权响应无效。' } }
       const previous = await ctx.credentials.readRecord(key)
@@ -263,6 +288,7 @@ export function applyPartnerAtlas(ctx, config, deps) {
           stage: { type: 'string', description: 'inquiry、qualified、quoted、won、lost 之一' },
         } },
         body: { type: 'string', required: true, description: '跟进正文' },
+        private_note: { type: 'string', description: '单独的个人私密备注；需要仅本人可见时可将正文放在这里' },
         task_title: { type: 'string', description: '协作任务标题；默认取正文前 100 字' },
         visibility: { type: 'string', enum: ['team', 'private'], description: '团队或个人可见范围' },
         source_label: { type: 'string', description: '对话或业务来源名称' },
@@ -274,14 +300,16 @@ export function applyPartnerAtlas(ctx, config, deps) {
       },
       execute: async (args, exec) => {
         const owner = resolveOwnerForAgent(exec)
-        const token = await currentToken(owner)
+        const token = await tokenForCurrentWebUser(owner)
         const session = exec.agent?.session?.id || 'no-session'
         const call = String(exec.rootCallId || 'call').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)
         const draft = {
           schema: 'partner-atlas.draft.v1', request_key: `dsh-${session.slice(0, 50)}-${call}`,
           customer: { ...args.customer, ...(args.customer.id ? { id: args.customer.id } : {}) },
-          followup: { body: args.body, visibility: args.visibility || 'team', source: { kind: 'conversation', label: args.source_label || 'xRunS Harness 会话' } },
-          private_note: null,
+          followup: args.visibility === 'private' ? null : { body: args.body, visibility: args.visibility || 'team', source: { kind: 'conversation', label: args.source_label || 'xRunS Harness 会话' } },
+          private_note: args.private_note
+            ? { body: args.private_note, visibility: 'private' }
+            : (args.visibility === 'private' ? { body: args.body, visibility: 'private' } : null),
           todo: { title: (args.task_title || args.body).slice(0, 100), assignee_hint: args.assignee_hint || '', due_hint: args.due_hint || '', due_at: args.due_at || null, ...(args.opportunity_id ? { opportunity_id: String(args.opportunity_id).replace(/^O-/i, '') } : {}) },
           needs_confirmation: Array.isArray(args.needs_confirmation) ? args.needs_confirmation : [],
         }

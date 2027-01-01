@@ -55,6 +55,7 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
   ensureColumn(db, 'draft', 'revision', 'INTEGER NOT NULL DEFAULT 1')
   ensureColumn(db, 'draft', 'confirm_request_key', 'TEXT')
   ensureColumn(db, 'draft', 'confirm_response_json', 'TEXT')
+  ensureColumn(db, 'device_auth', 'expected_user_id', 'INTEGER REFERENCES user(id)')
   db.exec('CREATE INDEX IF NOT EXISTS idx_draft_owner ON draft(owner_id,status,created_at); CREATE INDEX IF NOT EXISTS idx_private_note_customer ON private_note(customer_id,created_at);')
   if (!db.prepare('SELECT 1 FROM user LIMIT 1').get() && process.env.ATLAS_BOOTSTRAP_LOGIN && process.env.ATLAS_BOOTSTRAP_PASSWORD) {
     if(process.env.ATLAS_BOOTSTRAP_PASSWORD.length<12)throw new Error('ATLAS_BOOTSTRAP_PASSWORD must be at least 12 characters')
@@ -100,9 +101,11 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
         const body=await readBody(req), scopes=normalizeScopes(body.scopes)
         if(body.activate!==true) throw fail(400,'activate must be true')
         if(!scopes) throw fail(400,'unsupported_scope')
+        const expectedUserId=body.expected_user_id==null?null:Number(body.expected_user_id)
+        if(expectedUserId!==null&&(!Number.isInteger(expectedUserId)||!db.prepare('SELECT 1 FROM user WHERE id=? AND active=1').get(expectedUserId)))throw fail(400,'invalid_expected_user')
         const ttl=Math.min(Math.max(Number(body.credential_ttl_ms)||1800000,60000),86400000)
         const device= randomBytes(24).toString('base64url'), proof=randomBytes(32).toString('base64url'), now=Date.now()
-        db.prepare('INSERT INTO device_auth(device_hash,proof_hash,harness,scopes_json,credential_ttl,expires_at,status,created_at) VALUES(?,?,?,?,?,?,?,?)').run(hash(device),hash(proof),String(body.harness||'WorkBuddy'),JSON.stringify(scopes),ttl,now+600000,'pending',now)
+        db.prepare('INSERT INTO device_auth(device_hash,proof_hash,harness,scopes_json,credential_ttl,expires_at,status,expected_user_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)').run(hash(device),hash(proof),String(body.harness||'WorkBuddy'),JSON.stringify(scopes),ttl,now+600000,'pending',expectedUserId,now)
         return json(res,201,{device_code:device,client_proof:proof,verification_uri:`${String(process.env.ATLAS_PUBLIC_URL||`http://127.0.0.1:${app.address?.()?.port || process.env.PORT || 3030}`).replace(/\/$/,'')}/authorize?device_code=${encodeURIComponent(device)}`,expires_in:600,interval:2})
       }
       if (v1 && req.method === 'POST' && route === '/device/poll') {
@@ -123,13 +126,15 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
       if (v1 && req.method === 'POST' && route === '/device/approve') {
         const actor=requireActor(req,db),body=await readBody(req),device=db.prepare('SELECT * FROM device_auth WHERE device_hash=?').get(hash(String(body.device_code||'')))
         if(!device||device.expires_at<Date.now()||device.status!=='pending') throw fail(404,'device request not found')
+        if(body.approved!==false&&device.expected_user_id!=null&&Number(device.expected_user_id)!==Number(actor.id))throw fail(409,'此授权申请指定了其他星图账号。请切换到指定账号后重新检查授权。','authorization_identity_mismatch')
         db.prepare('UPDATE device_auth SET user_id=?,status=? WHERE device_hash=?').run(actor.id,body.approved===false?'denied':'approved',device.device_hash);db.prepare('INSERT INTO security_audit(actor_id,action,target) VALUES(?,?,?)').run(actor.id,body.approved===false?'agent.authorization.denied':'agent.authorization.approved',device.harness)
         return json(res,200,{approved:body.approved!==false,user:{id:actor.id,name:actor.display_name},scopes:JSON.parse(device.scopes_json)})
       }
       if (v1 && req.method === 'GET' && route === '/device/inspect') {
-        const device=db.prepare('SELECT harness,scopes_json,expires_at,status FROM device_auth WHERE device_hash=?').get(hash(String(url.searchParams.get('device_code')||'')))
+        const device=db.prepare('SELECT harness,scopes_json,expires_at,status,expected_user_id FROM device_auth WHERE device_hash=?').get(hash(String(url.searchParams.get('device_code')||'')))
         if(!device||device.expires_at<Date.now()||device.status!=='pending')throw fail(404,'device request expired or unavailable')
-        return json(res,200,{harness:device.harness,scopes:JSON.parse(device.scopes_json),expires_at:device.expires_at})
+        const expected_user=device.expected_user_id==null?null:db.prepare('SELECT id,display_name FROM user WHERE id=?').get(device.expected_user_id)
+        return json(res,200,{harness:device.harness,scopes:JSON.parse(device.scopes_json),expires_at:device.expires_at,expected_user})
       }
       if (v1 && req.method === 'POST' && route === '/device/activate') {
         const token=readBearer(req),row=token&&db.prepare('SELECT * FROM agent_token WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?').get(hash(token),Date.now())
