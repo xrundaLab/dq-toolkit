@@ -56,6 +56,7 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
   ensureColumn(db, 'draft', 'confirm_request_key', 'TEXT')
   ensureColumn(db, 'draft', 'confirm_response_json', 'TEXT')
   ensureColumn(db, 'device_auth', 'expected_user_id', 'INTEGER REFERENCES user(id)')
+  ensureColumn(db, 'source', 'raw_text', 'TEXT')
   db.exec('CREATE INDEX IF NOT EXISTS idx_draft_owner ON draft(owner_id,status,created_at); CREATE INDEX IF NOT EXISTS idx_private_note_customer ON private_note(customer_id,created_at);')
   if (!db.prepare('SELECT 1 FROM user LIMIT 1').get() && process.env.ATLAS_BOOTSTRAP_LOGIN && process.env.ATLAS_BOOTSTRAP_PASSWORD) {
     if(process.env.ATLAS_BOOTSTRAP_PASSWORD.length<12)throw new Error('ATLAS_BOOTSTRAP_PASSWORD must be at least 12 characters')
@@ -247,7 +248,7 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
         const editable={...body};delete editable.revision
         const draft=normalizeDraft(body.schema?editable:{...editable,body:body.body??current.body,source_label:body.source_label??current.source_label,visibility:body.visibility??current.visibility,customer_id:body.customer_id??current.customer_id,task_title:body.task_title??current.task_title,assignee_id:body.assignee_id??current.assignee_id,summary:body.summary??current.summary},actor,db)
         const previous=JSON.parse(current.schema_json||'{}'),nextFields=new Set((draft.schema.needs_confirmation||[]).map(n=>n.field))
-        for(const item of previous.needs_confirmation||[]){if(nextFields.has(item.field))continue;const f=item.field,valid=f==='customer.name'?!!draft.schema.customer.id&&canEdit(db,actor.id,Number(draft.schema.customer.id)):f==='todo.assignee'?!!draft.schema.todo?.assignee_id&&draft.schema.todo.assignee_status==='resolved'&&(isMember(db,Number(draft.schema.customer.id),Number(draft.schema.todo.assignee_id))||isOwner(db,Number(draft.schema.customer.id),Number(draft.schema.todo.assignee_id))):f==='todo.due_at'?!!draft.schema.todo?.due_at&&draft.schema.todo.due_status==='resolved'&&/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(draft.schema.todo.due_at):f==='customer.stage'?['lead','inquiry','qualified'].includes(draft.schema.customer.stage)&&draft.schema.customer.stage_status==='resolved':String(draft.schema.resolutions?.[f]||'').trim().length>0;if(!valid)throw fail(400,`待确认项 ${f} 必须先填写有效的澄清结果`,'resolution_required')}
+        for(const item of previous.needs_confirmation||[]){const f=canonicalDraftConfirmationField(item.field);if(nextFields.has(f))continue;const valid=f==='customer.name'?!!draft.schema.customer.id&&canEdit(db,actor.id,Number(draft.schema.customer.id)):f==='todo.assignee'?!!draft.schema.todo?.assignee_id&&draft.schema.todo.assignee_status==='resolved'&&(isMember(db,Number(draft.schema.customer.id),Number(draft.schema.todo.assignee_id))||isOwner(db,Number(draft.schema.customer.id),Number(draft.schema.todo.assignee_id))):f==='todo.due_at'?!!draft.schema.todo?.due_at&&draft.schema.todo.due_status==='resolved'&&/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(draft.schema.todo.due_at):f==='customer.stage'?['lead','inquiry','qualified'].includes(draft.schema.customer.stage)&&draft.schema.customer.stage_status==='resolved':String(draft.schema.resolutions?.[f]||'').trim().length>0;if(!valid)throw fail(400,`待确认项 ${f} 必须先填写有效的澄清结果`,'resolution_required')}
         db.prepare('UPDATE draft SET customer_id=?,body=?,source_label=?,task_title=?,assignee_id=?,visibility=?,summary=?,schema_json=?,revision=revision+1 WHERE id=? AND owner_id=? AND revision=?').run(draft.customer_id,draft.body,draft.source_label,draft.task_title,draft.assignee_id,draft.visibility,draft.summary,JSON.stringify(draft.schema),current.id,actor.id,current.revision)
         return json(res,200,getDraft(db,actor.id,current.id))
       }
@@ -490,7 +491,7 @@ function customerView(db,uid,cid) {
   customer.relations=db.prepare(`SELECT r.id,r.kind,r.notes,CASE WHEN r.from_customer_id=? THEN r.to_customer_id ELSE r.from_customer_id END partner_id,p.name partner_name FROM partner_relation r JOIN customer p ON p.id=CASE WHEN r.from_customer_id=? THEN r.to_customer_id ELSE r.from_customer_id END WHERE (r.from_customer_id=? OR r.to_customer_id=?) AND (p.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=p.id AND m.user_id=?)) ORDER BY r.created_at,r.id`).all(cid,cid,cid,cid,uid,uid)
   customer.members=db.prepare('SELECT u.id,u.login,u.display_name,m.role FROM membership m JOIN user u ON u.id=m.user_id WHERE m.customer_id=? ORDER BY u.id').all(cid)
   customer.opportunities=db.prepare('SELECT * FROM opportunity WHERE customer_id=? ORDER BY id').all(cid)
-  customer.followups=db.prepare("SELECT f.id,f.author_id,f.body,f.visibility,f.summary,f.source_id,f.created_at,u.display_name author_name,s.kind source_kind,s.label source_label FROM followup f JOIN user u ON u.id=f.author_id LEFT JOIN source s ON s.id=f.source_id WHERE f.customer_id=? AND (f.visibility='team' OR f.visibility='org_summary' OR f.author_id=?) ORDER BY f.id").all(cid,uid)
+  customer.followups=db.prepare("SELECT f.id,f.author_id,f.body,f.visibility,f.summary,f.source_id,f.created_at,u.display_name author_name,s.kind source_kind,s.label source_label,CASE WHEN f.author_id=? THEN s.raw_text ELSE NULL END source_raw_text FROM followup f JOIN user u ON u.id=f.author_id LEFT JOIN source s ON s.id=f.source_id WHERE f.customer_id=? AND (f.visibility='team' OR f.visibility='org_summary' OR f.author_id=?) ORDER BY f.id").all(uid,cid,uid)
   customer.private_notes=db.prepare('SELECT n.id,n.author_id,n.body,n.created_at,u.display_name author_name FROM private_note n JOIN user u ON u.id=n.author_id WHERE n.customer_id=? AND n.author_id=? ORDER BY n.id').all(cid,uid).map(n=>({...n,id:`N-${n.id}`}))
   customer.tasks=db.prepare('SELECT t.*,u.display_name assignee_name FROM task t JOIN user u ON u.id=t.assignee_id WHERE t.customer_id=? AND (?=? OR t.assignee_id=? OR t.created_by=?) ORDER BY t.id').all(cid,uid,customer.owner_id,uid,uid)
   customer.events=db.prepare("SELECT id,kind,summary,event_at,created_at FROM business_event WHERE customer_id=? AND visibility='team' AND (?=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=business_event.customer_id AND m.user_id=?)) ORDER BY event_at,id").all(cid,uid,customer.owner_id,uid)
@@ -499,12 +500,13 @@ function customerView(db,uid,cid) {
 function audit(db,actorId,action,target){db.prepare('INSERT INTO security_audit(actor_id,action,target) VALUES(?,?,?)').run(actorId,action,target)}
 function ensureColumn(db,table,column,definition){const columns=db.prepare(`PRAGMA table_info(${table})`).all();if(!columns.some(c=>c.name===column))db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)}
 const stable=value=>Array.isArray(value)?`[${value.map(stable).join(',')}]`:value&&typeof value==='object'?`{${Object.keys(value).sort().map(k=>`${JSON.stringify(k)}:${stable(value[k])}`).join(',')}}`:JSON.stringify(value)
+function canonicalDraftConfirmationField(field){return({due_at:'todo.due_at',due_date:'todo.due_at',todo_due_at:'todo.due_at',assignee:'todo.assignee',task_title:'todo.title'})[String(field||'')]||String(field||'')}
 function normalizeDraft(input,actor,db,{forcePrivate=false}={}){
   let schema
   if(input?.schema==='partner-atlas.draft.v1')schema=structuredClone(input)
   else{const privateMode=input.visibility==='private';schema={schema:'partner-atlas.draft.v1',request_key:input.request_key,customer:{...(input.customer||{}),id:input.customer_id||input.customer?.id||null,name:input.customer_name||input.customer?.name||'',stage:input.stage||input.customer?.stage||'inquiry',stage_source:input.stage_source||input.customer?.stage_source||'manual'},followup:input.followup||(!privateMode&&input.body?{body:input.body,visibility:input.visibility||'team',source:{kind:'manual',label:input.source_label||'手动录入'}}:null),private_note:input.private_note||(privateMode&&input.body?{body:input.body,visibility:'private'}:null),todo:input.todo||(input.task_title?{title:input.task_title,assignee_id:input.assignee_id||null,due_at:input.due_at||null,due_hint:input.due_hint||null}:null),needs_confirmation:input.needs_confirmation||[]}}
   if(schema.schema!=='partner-atlas.draft.v1')throw fail(400,'unsupported_draft_schema')
-  schema.request_key=required(String(input.request_key||schema.request_key||''),'缺少 request_key');schema.customer=schema.customer&&typeof schema.customer==='object'&&!Array.isArray(schema.customer)?schema.customer:{};schema.followup=schema.followup&&typeof schema.followup==='object'&&!Array.isArray(schema.followup)?schema.followup:null;schema.private_note=schema.private_note&&typeof schema.private_note==='object'&&!Array.isArray(schema.private_note)?schema.private_note:null;schema.todo=schema.todo&&typeof schema.todo==='object'&&!Array.isArray(schema.todo)?schema.todo:null;schema.needs_confirmation=Array.isArray(schema.needs_confirmation)?schema.needs_confirmation.filter(n=>n&&typeof n==='object'):[]
+  schema.request_key=required(String(input.request_key||schema.request_key||''),'缺少 request_key');schema.customer=schema.customer&&typeof schema.customer==='object'&&!Array.isArray(schema.customer)?schema.customer:{};schema.followup=schema.followup&&typeof schema.followup==='object'&&!Array.isArray(schema.followup)?schema.followup:null;schema.private_note=schema.private_note&&typeof schema.private_note==='object'&&!Array.isArray(schema.private_note)?schema.private_note:null;schema.todo=schema.todo&&typeof schema.todo==='object'&&!Array.isArray(schema.todo)?schema.todo:null;schema.needs_confirmation=Array.isArray(schema.needs_confirmation)?schema.needs_confirmation.filter(n=>n&&typeof n==='object').map(n=>({...n,field:canonicalDraftConfirmationField(n.field)})):[]
   if(schema.customer.id){const idMatch=String(schema.customer.id).match(/^C-(\d+)$/i),parsed=idMatch?Number(idMatch[1]):Number(schema.customer.id);if(!Number.isSafeInteger(parsed)||parsed<1)throw fail(400,'customer.id must be a numeric ID or C- ID');schema.customer.id=parsed}
   schema.customer.name=String(schema.customer.name||'').trim();if(!schema.customer.name&&!schema.customer.id)throw fail(400,'customer.name is required')
   if(schema.followup){if(schema.followup.visibility==='org_summary'&&!String(schema.followup.summary||'').trim())throw fail(400,'org_summary visibility requires a summary');schema.followup.body=required(String(schema.followup.body||''),'followup.body is required');schema.followup.visibility=schema.followup.visibility||'team';if(!['team','org_summary'].includes(schema.followup.visibility))throw fail(400,'private text belongs in private_note');schema.followup.source={kind:String(schema.followup.source?.kind||'manual'),label:String(schema.followup.source?.label||'WorkBuddy 对话')}}
@@ -567,6 +569,22 @@ function serializeCustomer(customer) {
   }
 }
 
+function finalFollowupBody(schema) {
+  const original = String(schema.followup?.body || '')
+  const resolution = schema.resolutions?.todo_due_at || schema.resolutions?.['todo.due_at']
+  const finalDate = String(schema.todo?.due_at || resolution?.confirmed || '')
+  if (!finalDate || !resolution || finalDate === resolution.original_due_at) return original
+  const candidates = [resolution.raw, resolution.original_due_at].filter(Boolean).map(String)
+  let body = original
+  for (const sourceText of candidates) body = body.split(sourceText).join(finalDate)
+  if (body === original) {
+    const title = String(schema.todo?.title || '跟进任务')
+    const assignee = schema.todo?.assignee_name || schema.todo?.assignee_hint || '待指派'
+    return `已确认任务「${title}」，受派人：${assignee}，截止日期：${finalDate}。原始跟进内容保存在来源记录中。`
+  }
+  return body
+}
+
 function confirmDraft(db, actorId, draftId, key, confirmation = {}) {
   key = required(String(key || ''), '缺少 request_key')
   if (key.length > 128) throw fail(400, 'request_key too long')
@@ -583,6 +601,9 @@ function confirmDraft(db, actorId, draftId, key, confirmation = {}) {
     if (!row) throw fail(404, '草稿不存在')
     if (row.status !== 'pending_confirmation') throw fail(409, '草稿已处理')
     const schema = JSON.parse(row.schema_json || '{}')
+    const originalFollowupBody = String(schema.followup?.body || '')
+    const originalDateMarker = (schema.needs_confirmation || []).find(n => ['due_at','due_date','todo_due_at','todo.due_at'].includes(String(n?.field || '')))
+    schema.needs_confirmation = (schema.needs_confirmation || []).map(n => ({...n,field:canonicalDraftConfirmationField(n.field)}))
     if (confirmation.customer_id) {
       const chosen=db.prepare('SELECT id FROM customer WHERE id=?').get(Number(confirmation.customer_id));if(!chosen||!canEdit(db,actorId,chosen.id))throw fail(400,'所选伙伴不存在或无编辑权限')
       schema.customer.id = Number(confirmation.customer_id)
@@ -595,11 +616,15 @@ function confirmDraft(db, actorId, draftId, key, confirmation = {}) {
       if(!isMember(db,Number(schema.customer.id),Number(confirmation.assignee_id))&&!isOwner(db,Number(schema.customer.id),Number(confirmation.assignee_id)))throw fail(400,'受派人必须是当前伙伴的有效协作者或负责人')
       schema.todo.assignee_hint='';schema.todo.assignee_status='resolved';schema.needs_confirmation = schema.needs_confirmation.filter(n => n.field !== 'todo.assignee')
     }
-    if (confirmation.due_at) {
+    const confirmedDueAt = confirmation.due_at || schema.resolutions?.todo_due_at?.confirmed || schema.resolutions?.['todo.due_at']?.confirmed || schema.resolutions?.due_at
+    if (confirmedDueAt) {
       schema.todo = schema.todo || {}
-      schema.todo.due_at = String(confirmation.due_at)
+      const priorDueAt = String(schema.todo.due_at || '')
+      schema.todo.due_at = String(confirmedDueAt)
       schema.todo.due_status = 'resolved'
       if(!/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(schema.todo.due_at))throw fail(400,'截止日期格式不正确')
+      schema.resolutions = schema.resolutions || {}
+      schema.resolutions.todo_due_at = { ...(schema.resolutions.todo_due_at || {}), original_due_at: schema.resolutions.todo_due_at?.original_due_at || priorDueAt, raw: schema.resolutions.todo_due_at?.raw || originalDateMarker?.raw || schema.todo.due_hint, confirmed: schema.todo.due_at }
       schema.todo.due_hint='';schema.todo.due_status='resolved';schema.needs_confirmation = schema.needs_confirmation.filter(n => n.field !== 'todo.due_at')
     }
     const unresolved = schema.needs_confirmation
@@ -618,11 +643,13 @@ function confirmDraft(db, actorId, draftId, key, confirmation = {}) {
     if(schema.todo?.opportunity_id){const linked=db.prepare('SELECT customer_id FROM opportunity WHERE id=? AND archived_at IS NULL').get(Number(schema.todo.opportunity_id));if(!linked||linked.customer_id!==customerId)throw fail(400,'任务商机关联与伙伴不一致')}
     let sourceId = null, followupId = null, privateNoteId = null, taskId = null
     if (schema.followup) {
-      const source = db.prepare('INSERT INTO source(kind,label,created_by) VALUES(?,?,?)')
-        .run(schema.followup.source?.kind || 'conversation', schema.followup.source?.label || 'WorkBuddy 对话', actorId)
+      const finalBody = finalFollowupBody(schema)
+      schema.followup.source = { ...(schema.followup.source || {}), raw_text: originalFollowupBody }
+      const source = db.prepare('INSERT INTO source(kind,label,raw_text,created_by) VALUES(?,?,?,?)')
+        .run(schema.followup.source?.kind || 'conversation', schema.followup.source?.label || 'WorkBuddy 对话', originalFollowupBody, actorId)
       sourceId = Number(source.lastInsertRowid)
       const followup = db.prepare('INSERT INTO followup(customer_id,author_id,body,visibility,summary,source_id) VALUES(?,?,?,?,?,?)')
-        .run(customerId, actorId, schema.followup.body, schema.followup.visibility || 'team',
+        .run(customerId, actorId, finalBody, schema.followup.visibility || 'team',
           schema.followup.visibility === 'org_summary' ? schema.followup.summary || '' : null, sourceId)
       followupId = `F-${followup.lastInsertRowid}`
     }
@@ -639,8 +666,8 @@ function confirmDraft(db, actorId, draftId, key, confirmation = {}) {
     }
     const response = { draft_id: draftId, customer_id: customerId, followup_id: followupId, private_note_id: privateNoteId,
       source_id: sourceId, task_id: taskId, idempotent_replay: false }
-    db.prepare("UPDATE draft SET customer_id=?,status='confirmed',confirmed_at=CURRENT_TIMESTAMP,task_id=?,confirm_request_key=?,confirm_response_json=? WHERE id=?")
-      .run(customerId, taskId, key, JSON.stringify(response), draftId)
+    db.prepare("UPDATE draft SET customer_id=?,body=?,task_title=?,assignee_id=?,schema_json=?,status='confirmed',confirmed_at=CURRENT_TIMESTAMP,task_id=?,confirm_request_key=?,confirm_response_json=? WHERE id=?")
+      .run(customerId, schema.followup?.body || schema.private_note?.body || row.body, schema.todo?.title || null, Number(schema.todo?.assignee_id) || null, JSON.stringify(schema), taskId, key, JSON.stringify(response), draftId)
     db.prepare("INSERT INTO idempotency_receipt(actor_id,operation,request_key,payload_hash,response_json) VALUES(?,'draft.confirm',?,?,?)")
       .run(actorId, key, payloadHash, JSON.stringify(response))
     db.exec('COMMIT')

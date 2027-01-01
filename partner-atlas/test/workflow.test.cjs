@@ -82,7 +82,7 @@ test('structured drafts, browser confirmation, isolated private notes, tasks, Ag
   assert.equal((await request(app.base,`/api/projects/${deal.data.project_id}`,{method:'PATCH',cookie:a,body:{status:'delivered',planned_delivery_at:'2027-02-22'}})).status,200)
   assert.equal((await request(app.base,`/api/opportunities/${secondOpp.data.id}`,{method:'PATCH',cookie:a,body:{invoice_status:'complete',payment_status:'partial',payment_next:'催收第二期'}})).status,200)
 
-  const schema=sample();schema.customer.id=cid;schema.customer.name='北岸样例社';schema.todo.opportunity_id=opp.data.id
+  const schema=sample();schema.customer.id=cid;schema.customer.name='北岸样例社';schema.todo.opportunity_id=opp.data.id;schema.todo.due_at='2027-01-08';schema.followup.body='跟进：请在2027-01-08前评估首页动效两种方案。';schema.needs_confirmation.find(n=>n.field==='todo.due_at').field='due_at'
   const created=await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:schema})
   assert.equal(created.status,201,JSON.stringify(created.data));assert.equal(created.data.formal_written,false)
   assert.equal((await request(app.base,`/api/drafts/${created.data.id}`,{cookie:a})).data.visibility,'private')
@@ -90,6 +90,7 @@ test('structured drafts, browser confirmation, isolated private notes, tasks, Ag
   assert.equal(repeatCreate.status,200);assert.equal(repeatCreate.data.id,created.data.id);assert.equal(repeatCreate.data.idempotent_replay,true)
   const changed=structuredClone(schema);changed.followup.body+=' 已改写'
   assert.equal((await request(app.base,'/api/drafts',{method:'POST',cookie:a,body:changed})).status,409)
+  const legacySchema=JSON.parse(app.db.prepare('SELECT schema_json FROM draft WHERE id=?').get(created.data.id).schema_json);legacySchema.needs_confirmation.find(n=>n.field==='todo.due_at').field='due_at';app.db.prepare('UPDATE draft SET schema_json=? WHERE id=?').run(JSON.stringify(legacySchema),created.data.id)
   const readDraft=await request(app.base,`/api/drafts/${created.data.id}`,{cookie:a})
   assert.equal(readDraft.status,200);assert.equal(readDraft.data.schema.private_note.body,'内部备注只给我看')
   assert.equal(readDraft.data.schema.followup.body.includes('内部备注只给我看'),false)
@@ -99,22 +100,22 @@ test('structured drafts, browser confirmation, isolated private notes, tasks, Ag
   const illegallyCleared=structuredClone(readDraft.data.schema);illegallyCleared.needs_confirmation=[];const bypass=await request(app.base,`/api/drafts/${created.data.id}`,{method:'PATCH',cookie:a,body:{...illegallyCleared,revision:readDraft.data.revision}});assert.equal(bypass.status,400,'unresolved markers cannot be cleared without valid field resolution')
   const edited=structuredClone(readDraft.data.schema)
   edited.customer.id=`C-${String(cid).padStart(3,'0')}`
-  edited.needs_confirmation=edited.needs_confirmation.filter(x=>!['customer.name','todo.assignee','todo.due_at','customer.stage'].includes(x.field))
+  edited.needs_confirmation=edited.needs_confirmation.filter(x=>!['customer.name','todo.assignee','todo.due_at','due_at','customer.stage'].includes(x.field))
   edited.customer.stage='inquiry';edited.customer.stage_status='resolved'
-  edited.todo.assignee_id=2;edited.todo.assignee_status='resolved';edited.todo.due_at='2027-01-08';edited.todo.due_status='resolved'
+  edited.todo.title='核对首页动效两种方案（确认版）';edited.todo.assignee_id=2;edited.todo.assignee_status='resolved';edited.resolutions={...(edited.resolutions||{}),todo_due_at:{raw:'周五前',original_due_at:'2027-01-08',confirmed:'2027-01-09'}};edited.todo.due_at='2027-01-09';edited.todo.due_hint='';edited.todo.due_status='resolved'
   const saved=await request(app.base,`/api/drafts/${created.data.id}`,{method:'PATCH',cookie:a,body:{...edited,revision:readDraft.data.revision}})
-  assert.equal(saved.status,200);assert.equal(saved.data.revision,2);assert.equal(saved.data.schema.todo.assignee_id,2);assert.equal(saved.data.schema.todo.due_at,'2027-01-08');assert.equal(saved.data.schema.followup.source.label,'WorkBuddy 对话')
+  assert.equal(saved.status,200);assert.equal(saved.data.revision,2);assert.equal(saved.data.schema.todo.assignee_id,2);assert.equal(saved.data.schema.todo.title,'核对首页动效两种方案（确认版）');assert.equal(saved.data.schema.todo.due_at,'2027-01-09');assert.equal(saved.data.schema.followup.source.label,'WorkBuddy 对话')
   assert.equal((await request(app.base,`/api/drafts/${created.data.id}`,{method:'PATCH',cookie:a,body:{...edited,revision:1}})).status,409,'stale draft revision must be rejected')
   assert.equal((await request(app.base,'/api/drafts?status=pending_confirmation',{cookie:a})).data.total,1)
   const confirmed=await request(app.base,`/api/drafts/${created.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-structured-1'}})
-  assert.equal(confirmed.status,200,JSON.stringify(confirmed.data));assert.match(confirmed.data.private_note_id,/^N-/);assert.match(confirmed.data.followup_id,/^F-/);assert.ok(confirmed.data.task_id);assert.equal(app.db.prepare('SELECT due_at FROM task WHERE id=?').get(confirmed.data.task_id).due_at,'2027-01-08');assert.equal(app.db.prepare('SELECT opportunity_id FROM task WHERE id=?').get(confirmed.data.task_id).opportunity_id,opp.data.id)
+  assert.equal(confirmed.status,200,JSON.stringify(confirmed.data));assert.match(confirmed.data.private_note_id,/^N-/);assert.match(confirmed.data.followup_id,/^F-/);assert.ok(confirmed.data.task_id);const finalizedTask=app.db.prepare('SELECT due_at,title,assignee_id FROM task WHERE id=?').get(confirmed.data.task_id);assert.equal(finalizedTask.due_at,'2027-01-09');assert.equal(finalizedTask.title,'核对首页动效两种方案（确认版）');assert.equal(finalizedTask.assignee_id,2);assert.equal(app.db.prepare('SELECT opportunity_id FROM task WHERE id=?').get(confirmed.data.task_id).opportunity_id,opp.data.id)
   const replay=await request(app.base,`/api/drafts/${created.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-structured-1'}})
   assert.equal(replay.data.idempotent_replay,true);assert.equal(replay.data.task_id,confirmed.data.task_id)
   assert.equal((await request(app.base,`/api/drafts/${created.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-structured-2'}})).status,409)
 
   const aDetails=await request(app.base,`/api/customers/${cid}`,{cookie:a}),bDetails=await request(app.base,`/api/customers/${cid}`,{cookie:b})
-  assert.equal(aDetails.data.private_notes.length,1);assert.match(aDetails.data.private_notes[0].id,/^N-/)
-  assert.equal(bDetails.data.private_notes.length,0)
+  assert.equal(aDetails.data.private_notes.length,1);assert.match(aDetails.data.private_notes[0].id,/^N-/);assert.equal(aDetails.data.tasks.find(t=>t.id===confirmed.data.task_id).due_at,'2027-01-09','web task detail returns the final confirmed date');const finalFollowup=aDetails.data.followups.find(f=>f.id===Number(String(confirmed.data.followup_id).slice(2)));assert.ok(finalFollowup,JSON.stringify({confirmed:confirmed.data.followup_id,followups:aDetails.data.followups}));assert.ok(finalFollowup.body.includes('2027-01-09'));assert.equal(finalFollowup.body.includes('2027-01-08'),false);assert.equal(finalFollowup.source_raw_text,'跟进：请在2027-01-08前评估首页动效两种方案。')
+  assert.equal(bDetails.data.private_notes.length,0);const collaboratorFollowup=bDetails.data.followups.find(f=>f.id===Number(String(confirmed.data.followup_id).slice(2)));assert.ok(collaboratorFollowup.body.includes('2027-01-09'));assert.equal(collaboratorFollowup.source_raw_text,null,'raw source text stays with its author')
   assert.equal(aDetails.data.followups[0].body.includes('内部备注只给我看'),false)
   const aTeam=await request(app.base,'/api/tasks?view=team',{cookie:a}),bPersonal=await request(app.base,'/api/tasks?view=personal',{cookie:b})
   assert.equal(aTeam.data.items[0].id,bPersonal.data.items[0].id)
@@ -167,7 +168,7 @@ test('structured drafts, browser confirmation, isolated private notes, tasks, Ag
   const agentWorkspace=await request(app.base,'/api/agent/workspace',{token});assert.equal(agentWorkspace.status,200,JSON.stringify(agentWorkspace.data));assert.ok(Array.isArray(agentWorkspace.data.tasks))
   const v1Workspace=await request(app.base,'/api/atlas/v1/workspace',{token});assert.equal(v1Workspace.status,200)
   assert.equal((await request(app.base,'/api/atlas/v1/opportunities',{token})).status,200)
-  const agentTaskView=await request(app.base,'/api/atlas/v1/tasks?view=team',{token});assert.equal(agentTaskView.status,200)
+  const agentTaskView=await request(app.base,'/api/atlas/v1/tasks?view=team',{token});assert.equal(agentTaskView.status,200);const agentFinalTask=(await request(app.base,'/api/atlas/v1/tasks?view=team',{token})).data.items.find(t=>t.id===confirmed.data.task_id);assert.equal(agentFinalTask.due_at,'2027-01-09','Agent API readback returns final confirmed date');assert.equal(agentFinalTask.title,'核对首页动效两种方案（确认版）')
   assert.equal((await request(app.base,`/api/atlas/v1/opportunities/${opp.data.id}`,{token})).data.assets[0].title,'虚构商机方案')
   assert.equal((await request(app.base,`/api/atlas/v1/projects/${deal.data.project_id}`,{token})).data.opportunity.id,secondOpp.data.id)
   assert.equal((await request(app.base,`/api/atlas/v1/customers/${cid}`,{token})).data.private_notes.length,1)
