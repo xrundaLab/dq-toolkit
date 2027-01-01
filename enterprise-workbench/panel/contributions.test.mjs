@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {atlasProvider,filterTodos,createContributions,observeProvider} from './contributions.mjs';
+const grant={connected:true,user:{id:9},identity_matches:true,scopes:[{module:'atlas',actions:['read']}]};
+const tasks={user_id:9,items:[{id:1,title:'A',status:'open',due_at:'2027-02-04',private_note:'omit'},{id:2,title:'B',status:'done'}]};
+const ok=value=>({ok:true,value});
+function provider(status=grant,result=ok(tasks)){
+ const calls=[];
+ const p=atlasProvider({connection:{rpc:{call:async(path,op,body,signal)=>{
+  assert.equal(path,'/partner-atlas');assert.deepEqual(body,{});assert(!signal.aborted);calls.push(op);
+  return op==='status'?ok(status):result;
+ }}}});
+ return {calls,p,read:()=>p.read(new AbortController().signal)};
+}
+test('only own items and source fields; independent source, status and category filters',async()=>{
+ const x=provider(),snapshot=await x.read();assert.deepEqual(x.calls,['status','my-tasks']);
+ assert.equal(snapshot.state,'ready');assert(!JSON.stringify(snapshot).includes('omit'));
+ const sources=[{...snapshot,panelId:x.p.panelId,label:'Source'}];
+ const filter=(s,f='all',a='all')=>filterTodos([{id:'1',area:'learning',done:false}],sources,s,f,a);
+ assert.equal(filter('all').length,3);assert.equal(filter('app','open','work')[0].due,'2027-02-04');
+ assert.equal(filter('app','done')[0].text,'B');assert.equal(filter('all','open','learning').length,1);
+ assert.equal(filter('task').length,0);assert.equal(filter('self').length,1);
+});
+test('missing grant, expired, service failure, identity mismatch and scope denial do not query',async()=>{
+ for(const [s,state] of [[{reason:'not_connected'},'connect'],[{reason:'authorization_expired_or_revoked'},'connect'],[{reason:'service_unavailable'},'error'],[{...grant,identity_matches:false},'identity'],[{...grant,scopes:[]},'denied']]){
+  const x=provider(s);assert.deepEqual(await x.read(),{state,items:[]});assert.deepEqual(x.calls,['status']);
+ }
+});
+test('old interface, changed account, unknown status and legitimate empty are distinct',async()=>{
+ for(const [r,state] of [[{ok:false,error:{code:'unsupported_operation'}},'upgrade'],[ok({...tasks,user_id:2}),'identity'],[ok({user_id:9,items:[{id:2,title:'B',status:'???'}]}),'error'],[ok({user_id:9,items:[]}),'ready']])assert.deepEqual(await provider(grant,r).read(),{state,items:[]});
+});
+test('provider lifecycle: duplicate IDs rejected, revoke and unmount discard late responses',async()=>{
+ const hub=createContributions(),doc=new EventTarget(),out=[],calls=[];let notify;
+ const p={panelId:'test',subscribe:f=>{notify=f;return ()=>{notify=null}},read:signal=>new Promise(resolve=>calls.push({resolve,signal}))};
+ const off=hub.register(p);assert.throws(()=>hub.register(p));const stop=observeProvider(p,s=>out.push(s),doc);
+ await Promise.resolve();notify();await Promise.resolve();assert(calls[0].signal.aborted);
+ stop();off();off();assert.equal(notify,null);assert.equal(hub.getSnapshot().length,0);
+ for(const c of calls)c.resolve({state:'ready',items:[{}]});await new Promise(r=>setImmediate(r));assert.deepEqual(out,[{state:'loading',items:[]}]);
+});

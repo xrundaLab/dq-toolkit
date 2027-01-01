@@ -6,7 +6,7 @@ export const inject=['storageDomain','connection','xrunsIdentity','webServer'];
 const denied=()=>({ok:false,error:{code:'workbench/unavailable',message:'当前待办不可用',details:{}}});
 export function apply(ctx){
  const identity=ctx.xrunsIdentity;
- const domain=ctx.storageDomain.open({name:'xruns-workbench',version:1,
+ const domain=ctx.storageDomain.open({name:'xruns_workbench',version:1,
   tables:{shortcuts:{valueSchema:{parse:parseGroups}}}}).catch(()=>null);
  ctx.effect(()=>async()=>{await (await domain)?.close()});
  // No browser identity keys. Each live login owns its own temporary task list.

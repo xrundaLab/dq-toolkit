@@ -4,6 +4,9 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
  const data=/* data */null,css=/* theme */'';
  return {inject:['slots','locale','layout','uiWorkspace','connection'],apply(ctx){
   const key='xruns-workbench',t=(zh,en)=>ctx.locale.resolveText({zh,en});
+  const hub=createContributions();
+  ctx.effect(()=>ctx.reflect.provide('xrunsWorkbenchTodos',hub));
+  ctx.effect(()=>hub.register(atlasProvider(ctx)));
   function Panel({useTheme,renderFactorySlot}){
    const scheme=useTheme(s=>s.active.colorScheme);
    const source=ctx.connection.generation;
@@ -52,27 +55,39 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
    }
    const action=(id,zh,en)=>h('button',{disabled:busy,onClick:()=>task(id)},t(zh,en));
    const tabs=(rows,current,change)=>h('div',{className:'xwb-tabs'},rows.map(([id,zh,en])=>h('button',{key:id,'aria-pressed':current===id,onClick:()=>change(id)},t(zh,en))));
-   const unconnected=source==='task'||source==='app';
-   const visible=unconnected?[]:todo?.filter(x=>(filter==='all'||x.done===(filter==='done'))&&(areaFilter==='all'||x.area===areaFilter));
-   const tasks=h('section',null,h('h2',null,t('我的待办','My tasks'),todo&&h('small',null,` · ${todo.filter(x=>!x.done).length} `,t('未完成','open'))),
+   const [revision,refresh]=R.useReducer(n=>n+1,0);
+   const sources=useTasks(hub,apps,scope.current,revision);
+   const visible=filterTodos(todo,sources,source,filter,areaFilter);
+   const count=filterTodos(todo,sources,'all','open','all').length;
+   const states={loading:t('正在检查授权…','Checking connection…'),upgrade:t('已授权，当前插件版本尚未提供待办接口','Connected; tasks require a plugin update'),
+    ready:t('已连接','Connected'),identity:t('请打开应用核对登录账号','Check your account in the app'),connect:t('请打开应用授权或重新连接','Connect in the app'),
+    denied:t('无读取权限','No read access'),error:t('服务异常，请稍后重试','Service unavailable. Retry later.')};
+   const tasks=h('section',null,h('h2',null,t('我的待办','My tasks'),todo&&h('small',null,` · ${count} `,t('未完成','open'))),
     tabs([['all','全部','All'],['task','任务','Tasks'],['app','应用','Apps'],['self','自建','Personal']],source,selectSource),
     h('div',{className:'xwb-actions',style:{marginTop:8}},
      h('select',{value:filter,'aria-label':t('待办状态','Status'),onChange:e=>selectFilter(e.target.value)},
       h('option',{value:'open'},t('待完成','Open')),h('option',{value:'done'},t('已完成','Done')),h('option',{value:'all'},t('全部','All'))),
      h('select',{value:areaFilter,'aria-label':t('筛选分类','Filter category'),onChange:e=>selectArea(e.target.value)},
       h('option',{value:'all'},t('全部分类','All categories')),h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习与成长','Learning & growth')))),
-    h('div',{className:'xwb-list'},visible?.map(x=>h('div',{key:x.id,className:'xwb-row'},h('label',null,
+    (source==='app'||source==='all')&&sources.map(s=>h('div',{className:'xwb-row',key:s.panelId},
+     h('span',null,h('small',{role:'status'},s.label,' · ',s.state==='ready'&&!s.items.length?t('已连接，暂无待办','Connected, no tasks'):states[s.state])),
+     h('button',{onClick:()=>open(s.panelId)},t('打开','Open')),h('button',{onClick:refresh,disabled:s.state==='loading'},t('刷新','Refresh')))),
+    h('div',{className:'xwb-list'},visible.map(x=>x.source==='app'?h('div',{key:x.id,className:'xwb-row'},
+     h('span',null,h(x.done?'s':'b',null,x.text),h('br'),h('small',null,x.label,' · ',x.done?t('已完成','Done'):t('待完成','Open'),' · ',x.due||t('无截止日期','No deadline'))),
+     h('button',{onClick:()=>open(x.panelId)},t('去应用处理','Open source'))):h('div',{key:x.id,className:'xwb-row'},h('label',null,
      h('input',{type:'checkbox',checked:x.done,disabled:saving,onChange:()=>request('set',{id:x.id,done:!x.done})}),
       h(x.done?'s':'span',null,x.text),h('small',null,' · ',x.area==='learning'?t('学习与成长','Learning & growth'):t('工作','Work'),x.due?' · '+x.due:'')),
      h('button',{disabled:busy,onClick:()=>task('todo','',x)},t('拆解','Plan')),
      h('button',{disabled:saving,onClick:()=>request('remove',{id:x.id})},t('移除','Remove')))),
-     visible?.length===0&&h('p',null,source==='task'?t('任务待办暂未接入','Task source not connected'):source==='app'?t('应用待办暂未接入','App source not connected'):t('当前筛选暂无待办','No matching tasks'))),
+     !visible.length&&todo&&(source==='task'?h('p',null,t('任务待办暂未接入','Task source not connected')):
+      source==='app'&&!sources.length?h('p',null,t('暂无应用待办来源','No app sources')):
+      (source==='self'||!sources.length||sources.some(s=>s.state==='ready'&&s.items.length))&&h('p',null,t('当前筛选暂无待办','No matching tasks')))),
     h('form',{className:'xwb-add',onSubmit:e=>{e.preventDefault();if(draft.trim())void request('add',{text:draft.trim(),area,due})}},
      h('input',{value:draft,disabled:saving||!todo,maxLength:500,'aria-label':t('新增个人待办','Add a personal task'),placeholder:t('新增个人待办','Add a personal task'),onChange:e=>edit(e.target.value)}),
      h('select',{value:area,'aria-label':t('分类','Category'),onChange:e=>category(e.target.value)},h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习与成长','Learning & growth'))),
      h('input',{type:'date',value:due,'aria-label':t('截止日期','Due date'),onChange:e=>date(e.target.value)}),
      h('button',{disabled:!todo||saving||!draft.trim()},t('添加','Add'))),
-    h('small',{role:'status'},notice||t('仅当前登录期间保留，不同步外部业务。','Temporary for this login. No external sync.')));
+    h('small',{role:'status'},notice||t('自建待办限本次登录；应用待办请到来源处理。','Personal entries last for this login. Manage app tasks at source.')));
    const metrics=h('div',{className:'xwb-metrics'},data.metrics.map(([title,value])=>h('section',{key:title},h('small',null,title),h('strong',null,value))));
    const daily=h('section',null,h('h2',null,t('团队日报 · 示例','Team brief · Sample')),
     data.report.map(([name,id,body])=>h('article',{key:id},h('b',null,name),h('p',null,body))),

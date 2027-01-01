@@ -16,7 +16,10 @@ function host(t){
  const peer={principal:{kind:'owner'},signal:new AbortController().signal};
  const x={login:{tenantId:1,userId:1},tools,peer};
   const records=new Map();
-  apply({storageDomain:{open:async()=>({table:()=>({get:k=>records.get(k),put:(k,v)=>records.set(k,v)}),close(){}})},tools:{register:tool=>tools.set(tool.name,tool)},effect:start=>effects.push(start()),
+  apply({storageDomain:{open:async spec=>{
+   assert.match(spec.name,/^[a-z][a-z0-9_]*$/);
+   return {table:()=>({get:k=>records.get(k),put:(k,v)=>records.set(k,v)}),close(){}};
+  }},tools:{register:tool=>tools.set(tool.name,tool)},effect:start=>effects.push(start()),
   connection:{rpc:{handle:(path,fn)=>{assert.equal(path,'/xwb-todos');rpc=fn}}},
   xrunsIdentity:{resolveSession:()=>x.login,sessionForModel:id=>id==='owned'?x.login:null,
    sessionIsActive:s=>!!s&&s===x.login,onSessionsChanged:f=>{notify=f;return ()=>{}}}});
