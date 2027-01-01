@@ -131,8 +131,12 @@ export function applyPartnerAtlas(ctx, config, deps) {
 
   async function readDraft(owner, id, signal) {
     if (!Number.isSafeInteger(id) || id < 1) throw apiError(400, 'invalid_draft_id')
+    const identity = webIdentities.get(keyFor(owner))
     const token = await tokenForCurrentWebUser(owner)
     const draft = await request(baseUrl, `/drafts/${id}`, { token, signal })
+    if (token !== await currentToken(owner) || identity?.id !== webIdentities.get(keyFor(owner))?.id) {
+      throw apiError(409, 'web_identity_mismatch')
+    }
     if (draft?.id !== id || typeof draft.status !== 'string') throw apiError(502, 'invalid_draft')
     return { id, status: draft.status, customer_name: String(draft.schema?.customer?.name || ''),
       task_title: String(draft.schema?.todo?.title || '') }
@@ -165,6 +169,7 @@ export function applyPartnerAtlas(ctx, config, deps) {
     const key = keyFor(owner)
     if (endpoint === 'status' && exact(payload, [])) return { ok: true, value: { ...await status(owner), base_url: baseUrl } }
     if (endpoint === 'my-tasks' && exact(payload, [])) {
+      const identity = webIdentities.get(key)
       const connection = await status(owner)
       if (!connection.connected) {
         const code = connection.reason === 'authorization_expired_or_revoked' ? 'authorization_expired_or_revoked'
@@ -179,6 +184,9 @@ export function applyPartnerAtlas(ctx, config, deps) {
       try {
         const token = await tokenForCurrentWebUser(owner)
         const result = await request(baseUrl, '/tasks?view=personal', { token, signal })
+        if (token !== await currentToken(owner) || identity?.id !== webIdentities.get(key)?.id) {
+          return { ok: false, error: { code: 'web_identity_mismatch', message: '星图身份已变更，请重新查询。' } }
+        }
         if (!Array.isArray(result.items)) throw apiError(502, 'invalid_tasks_response')
         const items = result.items.map(task => {
           if (!Number.isInteger(Number(task.id)) || !['open', 'done'].includes(task.status)) throw apiError(502, 'invalid_task_record')

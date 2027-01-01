@@ -180,6 +180,35 @@ test('draft tool and card read only an authorized summary, never confirm', async
   assert.deepEqual(f.calls.filter(c => c.url.includes('/drafts')).map(c => c.init.method), ['GET', 'GET'])
 })
 
+test('in-flight card reads cannot publish after web logout or grant revocation', async () => {
+  for (const operation of ['web-identity', 'revoke']) {
+    const f = fixture()
+    const call = (name, args = {}) => f.rpc(name, args, f.exec.signal, f.peer)
+    await call('web-identity', { id: 9, name: '示例' })
+    await call('start', { expected_user_id: 9 })
+    await call('finish')
+    const fetch = globalThis.fetch
+    const gate = Promise.withResolvers(), ready = Promise.withResolvers()
+    let count = 0
+    globalThis.fetch = async (url, options) => {
+      if (/tasks\?view=personal|drafts\/8$/.test(url)) {
+        if (++count === 2) ready.resolve()
+        await gate.promise
+      }
+      return fetch(url, options)
+    }
+    const reads = Promise.all([call('my-tasks'), call('draft-status', { draft_id: 8 })])
+    try {
+      await ready.promise
+      await call(operation, operation === 'revoke' ? {} : { id: null, name: null })
+    } finally { gate.resolve(); globalThis.fetch = fetch }
+    for (const result of await reads) {
+      assert.equal(result.ok, false)
+      assert.equal(result.value, undefined)
+    }
+  }
+})
+
 test('rejects insecure public service addresses and limits the Agent-facing tool list', () => {
   assert.throws(() => applyPartnerAtlas({ connection: {}, credentials: {}, tools: {} }, { baseUrl: 'http://atlas.example' }, {}), /HTTPS/)
   const f = fixture()

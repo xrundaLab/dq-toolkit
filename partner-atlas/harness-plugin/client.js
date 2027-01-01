@@ -64,6 +64,24 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
         return result.value
       }
 
+      // A web login or grant change need not change the DSH connection generation.
+      // Invalidate all mounted cards before the RPC, not after its response.
+      const accessListeners = new Set()
+      let access = { pending: 0 }
+      const subscribeAccess = listener => {
+        accessListeners.add(listener)
+        return () => accessListeners.delete(listener)
+      }
+      function changeAccess(delta) {
+        access = { pending: access.pending + delta }
+        for (const listener of accessListeners) listener()
+      }
+      async function identityRpc(operation, payload, signal) {
+        changeAccess(1)
+        try { return await rpc(operation, payload, AbortSignal.any([signal, AbortSignal.timeout(15000)])) }
+        finally { changeAccess(-1) }
+      }
+
       let destination = { path: '/' }
       const navigation = new Set()
       function openAtlas(path, panel = PANEL) {
@@ -85,27 +103,37 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
         const [confirmRevoke, setConfirmRevoke] = React.useState(false)
         const iframeRef = React.useRef(null)
         const life = React.useRef(new AbortController())
+        const request = React.useRef(0)
         const stop = () => life.current.signal
         const refresh = async () => {
+          const current = ++request.current
           try {
             const result = await rpc('status', {}, stop())
+            if (current !== request.current) return
             if (result.base_url) setBaseUrl(result.base_url)
             setStatus({ state: result.connected ? 'connected' : 'disconnected', result })
-          } catch (error) { setStatus({ state: 'error', message: error.message }) }
+          } catch (error) { if (current === request.current) setStatus({ state: 'error', message: error.message }) }
         }
         React.useEffect(() => {
-          const initial = ctx.connection.generation.getSnapshot()
+          if (stop().aborted) life.current = new AbortController()
+          let generation = ctx.connection.generation.getSnapshot()
           const off = ctx.connection.generation.subscribe(() => {
-            if (initial !== ctx.connection.generation.getSnapshot()) {
+            const next = ctx.connection.generation.getSnapshot()
+            if (generation !== next) {
+              generation = next
               life.current.abort()
               life.current = new AbortController()
+              setWebIdentity(null)
+              setBaseUrl('')
+              setConfirmRevoke(false)
+              setBusy(false)
               setUrl('')
               setStatus({ state: 'loading', message: text('登录身份或连接已变化，正在重新核验…', 'Identity or connection changed; checking again…') })
               void refresh()
             }
           })
           void refresh()
-          return () => { life.current.abort(); off() }
+          return () => { ++request.current; life.current.abort(); off() }
         }, [])
         React.useEffect(() => {
           if (!baseUrl) return
@@ -116,17 +144,23 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
               ? { id: Number(event.data.user.id), name: String(event.data.user.name || '') } : { id: null, name: null }
             setWebIdentity(user)
             setStatus({ state: 'loading', message: text('正在核验星图网页登录身份与 Agent 授权身份…', 'Checking web and Agent identities…') })
-            void rpc('web-identity', user, stop()).then(result => setStatus({ state: result.connected ? 'connected' : 'disconnected', result }))
-              .catch(error => setStatus({ state: 'error', message: error.message }))
+            const current = ++request.current
+            void identityRpc('web-identity', user, stop()).then(result => {
+              if (current === request.current) setStatus({ state: result.connected ? 'connected' : 'disconnected', result })
+            }).catch(error => {
+              if (current === request.current) setStatus({ state: 'error', message: error.message })
+            })
           }
           window.addEventListener('message', onMessage)
           return () => window.removeEventListener('message', onMessage)
         }, [baseUrl])
         const run = async (operation, expectedUserId) => {
+          const signal = stop()
           setBusy(true)
           try {
             const payload = operation === 'start' ? { expected_user_id: expectedUserId } : {}
-            const result = await rpc(operation, payload, stop())
+            const result = await identityRpc(operation, payload, signal)
+            if (signal.aborted) return
             if (operation === 'start') {
               setUrl(result.verification_uri)
               setBaseUrl(result.base_url || baseUrl)
@@ -138,8 +172,8 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
               setConfirmRevoke(false)
               if (operation === 'revoke') setUrl('')
             }
-          } catch (error) { setStatus({ state: 'error', message: error.message }) }
-          finally { setBusy(false) }
+          } catch (error) { if (!signal.aborted) setStatus({ state: 'error', message: error.message }) }
+          finally { if (!signal.aborted) setBusy(false) }
         }
         const button = (label, action, disabled = false, primary = false) => h('button', {
           type: 'button', disabled: disabled || busy, onClick: action,
@@ -198,9 +232,12 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
 
       function Card({ card }) {
         const tasks = card.kind === 'tasks'
-        const [result, setResult] = React.useState(null)
+        const epoch = React.useSyncExternalStore(subscribeAccess, () => access)
+        const [snapshot, setResult] = React.useState(null)
+        const result = snapshot?.epoch === epoch ? snapshot : null
         const [revision, refresh] = React.useReducer(n => n + 1, 0)
         React.useEffect(() => {
+          if (epoch.pending) return
           const life = new AbortController()
           const reload = () => { life.abort(); setResult(null); refresh() }
           const off = ctx.connection.generation.subscribe(reload)
@@ -210,11 +247,11 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
             .then(value => {
               if (life.signal.aborted) return
               const valid = tasks ? Array.isArray(value?.items) : value?.id === card.id
-              setResult(valid ? { value } : { error: true })
+              setResult(valid ? { epoch, value } : { epoch, error: true })
             })
-            .catch(() => { if (!life.signal.aborted) setResult({ error: true }) })
+            .catch(() => { if (!life.signal.aborted) setResult({ epoch, error: true }) })
           return () => { life.abort(); off(); window.removeEventListener('focus', reload) }
-        }, [tasks, card.id, revision])
+        }, [tasks, card.id, revision, epoch])
         const value = result?.value
         const pending = !tasks && value?.status === 'pending_confirmation'
         const action = (label, onClick) => h('button', { type: 'button', onClick, style: {
