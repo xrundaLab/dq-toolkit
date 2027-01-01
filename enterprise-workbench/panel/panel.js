@@ -2,7 +2,7 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
  const R=require('react'),h=R.createElement;
  /* actions */
  const data=/* data */null,css=/* theme */'';
- return {inject:['slots','locale','layout','uiWorkspace','connection'],apply(ctx){
+ return {inject:['slots','locale','layout','uiWorkspace','connection','uiSession','sessions','workspaces'],apply(ctx){
   const key='xruns-workbench',t=(zh,en)=>ctx.locale.resolveText({zh,en});
   const hub=createContributions();
   ctx.effect(()=>ctx.reflect.provide('xrunsWorkbenchTodos',hub));
@@ -58,13 +58,36 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
    const [revision,refresh]=R.useReducer(n=>n+1,0);
    const panel=R.useRef(null);
    const sources=useTasks(hub,apps,scope.current,revision,panel);
-   const visible=filterTodos(todo,sources,source,filter,areaFilter);
-   const count=filterTodos(todo,sources,'all','open','all').length;
+   // /xwb-todos only supplies a scope for an active owner login. Never carry a
+   // previous login's listeners into another account or connection generation.
+   const loginScope=scope.current;
+   const native=R.useMemo(()=>loginScope?nativeSource(ctx):idleNative,[loginScope]);
+   const snapshot=R.useSyncExternalStore(native.subscribe,native.getSnapshot);
+   const nativeState=snapshot?.state??(notice?'error':'loading');
+   const rows=snapshot?.rows??[];
+   const visible=filterTodos(todo,sources,source,filter,areaFilter,rows);
+   const count=filterTodos(todo,sources,'all','open','all',rows).length;
+   const hasNative=source==='all'||source==='task';
+   const nativeMessage=filter==='done'?t('原生任务不保留已完成历史','No native task history'):
+    areaFilter!=='all'?t('原生任务没有业务分类，请切换到全部分类','Select all categories for unclassified native tasks'):
+    nativeState==='loading'?t('正在读取会话事项…','Loading session requests…'):
+    nativeState==='error'?t('会话事项读取失败，请检查连接后重新打开工作台','Session requests unavailable. Check the connection and reopen Workbench.') : '';
+   const nativeLabels={question:[t('等待回答','Question'),t('去回答','Answer')],approval:[t('等待审批','Approval'),t('去审批','Review')],
+    'plan-review':[t('等待审核计划','Plan review'),t('去审核','Review plan')]};
+   function nativeRow(x){
+    const [label,verb]=nativeLabels[x.kind];
+    return h('div',{key:x.id,className:'xwb-row'},h('span',null,h('b',null,label),' · ',x.title,h('br'),
+     h('small',null,t('原生会话 · ','Session · '),x.workspace||t('未分组','Ungrouped'))),
+     h('button',{onClick:()=>{
+      try{if(scope.current===loginScope&&x.open())return}catch{}
+      warn(t('事项已失效或会话不可访问','Request expired or session unavailable'));
+     }},verb));
+   }
    const states={loading:t('正在检查授权…','Checking connection…'),upgrade:t('已授权，当前插件版本尚未提供待办接口','Connected; tasks require a plugin update'),
     paused:t('读取已暂停，请刷新','Paused. Refresh to retry.'),timeout:t('查询超时，请刷新','Request timed out. Retry.'),
     ready:t('已连接','Connected'),identity:t('请打开应用核对登录账号','Check your account in the app'),connect:t('请打开应用授权或重新连接','Connect in the app'),
     denied:t('无读取权限','No read access'),error:t('服务异常，请稍后重试','Service unavailable. Retry later.')};
-   const tasks=h('section',null,h('h2',null,t('我的待办','My tasks'),todo&&h('small',null,` · ${count} `,t('未完成','open'))),
+   const tasks=h('section',null,h('h2',null,t('我的待办','My tasks'),todo&&nativeState==='ready'&&h('small',null,` · ${count} `,t('未完成','open'))),
     tabs([['all','全部','All'],['task','任务','Tasks'],['app','应用','Apps'],['self','自建','Personal']],source,selectSource),
     h('div',{className:'xwb-actions',style:{marginTop:8}},
      h('select',{value:filter,'aria-label':t('待办状态','Status'),onChange:e=>selectFilter(e.target.value)},
@@ -76,14 +99,16 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
      s.scene&&s.state==='ready'&&h('button',{onClick:()=>task(s.scene,input),disabled:busy},t('会话拟跟进','Draft in chat')),
      h('button',{onClick:()=>open(s.panelId)},t('打开','Open')),h('button',{onClick:refresh},t('刷新','Refresh')),
      source==='app'&&s.guidance&&s.state==='ready'&&s.items.length>0&&h('small',{style:{flexBasis:'100%'}},t(...s.guidance)))),
-    h('div',{className:'xwb-list'},visible.map(x=>x.source==='app'?h('div',{key:x.id,className:'xwb-row'},
+    (source==='task'||(hasNative&&filter!=='done'&&areaFilter==='all'))&&nativeMessage&&h('small',{role:'status'},nativeMessage),
+    h('div',{className:'xwb-list'},visible.map(x=>x.source==='task'?nativeRow(x):x.source==='app'?h('div',{key:x.id,className:'xwb-row'},
      h('span',null,h(x.done?'s':'b',null,x.text),h('br'),h('small',null,x.label,t(' · 任务 #',' · Task #'),x.sourceId,' · ',x.done?t('已完成','Done'):t('待完成','Open'),' · ',x.due||t('无截止日期','No deadline'))),
      h('button',{onClick:()=>open(x.panelId)},t('去应用处理','Open source'))):h('div',{key:x.id,className:'xwb-row'},h('label',null,
      h('input',{type:'checkbox',checked:x.done,disabled:saving,onChange:()=>request('set',{id:x.id,done:!x.done})}),
       h(x.done?'s':'span',null,x.text),h('small',null,' · ',x.area==='learning'?t('学习与成长','Learning & growth'):t('工作','Work'),x.due?' · '+x.due:'')),
      h('button',{disabled:busy,onClick:()=>task('todo','',x)},t('拆解','Plan')),
      h('button',{disabled:saving,onClick:()=>request('remove',{id:x.id})},t('移除','Remove')))),
-     !visible.length&&todo&&(source==='task'?h('p',null,t('任务待办暂未接入','Task source not connected')):
+     !visible.length&&todo&&(source==='task'?!nativeMessage&&h('p',null,t('当前没有需要你处理的会话事项','No pending session requests')):
+      source==='all'&&areaFilter==='all'&&filter!=='done'&&nativeMessage?null:
       source==='app'&&!sources.length?h('p',null,t('暂无应用待办来源','No app sources')):
       (source==='self'||!sources.length||sources.some(s=>s.state==='ready'&&s.items.length))&&h('p',null,t('当前筛选暂无待办','No matching tasks')))),
     h('form',{className:'xwb-add',onSubmit:e=>{e.preventDefault();if(draft.trim())void request('add',{text:draft.trim(),area,due})}},
