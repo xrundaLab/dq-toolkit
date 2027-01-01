@@ -4,13 +4,14 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
  const data=/* data */null,css=/* theme */'';
  return {inject:['slots','locale','layout','uiWorkspace','connection'],apply(ctx){
   const key='xruns-workbench',t=(zh,en)=>ctx.locale.resolveText({zh,en});
-  function Panel({useTheme}){
+  function Panel({useTheme,renderFactorySlot}){
    const scheme=useTheme(s=>s.active.colorScheme);
    const source=ctx.connection.generation;
    const current=R.useSyncExternalStore(source.subscribe,source.getSnapshot);
-   return current?h(Dashboard,{key:current.id,scheme}):h('p',{role:'status'},t('等待宿主连接…','Waiting for Harness…'));
+   return current?h(Dashboard,{key:current.id,scheme,renderFactorySlot}):h('p',{role:'status'},t('等待宿主连接…','Waiting for Harness…'));
   }
-  function Dashboard({scheme}){
+  function Dashboard({scheme,renderFactorySlot}){
+   const apps=useApps(ctx),[prefs,setPrefs]=R.useState({});
    const [personal,set]=R.useState(false),[input,type]=R.useState(''),[error,warn]=R.useState('');
    const [busy,lock]=R.useState(false);
    const [rank,selectRank]=R.useState('active'),[filter,selectFilter]=R.useState('open');
@@ -18,7 +19,7 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
    const [todo,update]=R.useState(null),[draft,edit]=R.useState(''),[area,category]=R.useState('work'),[due,date]=R.useState('');
    const [saving,save]=R.useState(false),[notice,setNotice]=R.useState('');
    const life=R.useRef(),pending=R.useRef(null),scope=R.useRef(null);
-   function reset(){scope.current=null;update(null);edit('');date('');type('');set(false);warn('')}
+   function reset(){scope.current=null;setPrefs({});update(null);edit('');date('');type('');set(false);warn('')}
    async function request(op='read',body={}){
     if(pending.current&&(op==='read'||pending.current.op!=='read'))return;
     const token={op};pending.current=token;
@@ -29,8 +30,10 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
      if(signal.aborted||pending.current!==token)return;
      if(!result.ok)throw Error();
      if(scope.current&&result.value.scope!==scope.current)reset();
-     scope.current=result.value.scope;update(result.value.items);setNotice('');
-     if(op==='add'){edit('');date('');selectFilter('open');if(source!=='self')selectSource('all');if(areaFilter!==body.area)selectArea('all')}
+      scope.current=result.value.scope;update(result.value.items);setNotice('');
+      setPrefs({groups:result.value.groups,canSave:result.value.canSave});
+      if(op==='add'){edit('');date('');selectFilter('open');if(source!=='self')selectSource('all');if(areaFilter!==body.area)selectArea('all')}
+      return true;
     }catch{if(!signal.aborted&&pending.current===token){reset();setNotice(t('待办不可用，请核对登录及输入。','Tasks unavailable. Check sign-in and input.'))}}
     finally{if(!signal.aborted&&pending.current===token){pending.current=null;save(false)}}
    }
@@ -39,17 +42,13 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
     const id=setInterval(()=>void request(),5000);
     return ()=>{life.current.abort();clearInterval(id)};
    },[]);
-   R.useSyncExternalStore(fn=>ctx.slots.subscribe('main',fn),()=>ctx.slots.entries('main'));
     R.useEffect(()=>{if(busy){const id=setTimeout(()=>{lock(false);warn(t('若未进入会话，请检查当前工作区后重试。','If still here, check the current workspace and retry.'))},5000);return ()=>clearTimeout(id)}},[busy]);
    function task(scene,text='',item){
     if(busy)return;
     try{warn('');lock(true);launch(ctx,scene,personal,text,item)}catch{lock(false);warn(t('无法打开会话，请检查工作区与应用。','Check your workspace and app.'))}
    }
-   function app(id,zh,en){
-    const ready=available(ctx,id);
-    return h('button',{disabled:!ready,onClick:()=>{
-     try{if(!openBusiness(ctx,id))throw Error()}catch{warn(t('应用已不可用','App unavailable'))}
-    }},t(zh,en)+(ready?' ↗':t(' · 未接入',' · Unavailable')));
+   function open(id){
+    try{if(!openBusiness(ctx,id))throw Error()}catch{warn(t('应用已不可用','App unavailable'))}
    }
    const action=(id,zh,en)=>h('button',{disabled:busy,onClick:()=>task(id)},t(zh,en));
    const tabs=(rows,current,change)=>h('div',{className:'xwb-tabs'},rows.map(([id,zh,en])=>h('button',{key:id,'aria-pressed':current===id,onClick:()=>change(id)},t(zh,en))));
@@ -81,10 +80,7 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
    const ranks=h('section',null,h('h2',null,t('使用排行 · 昨日示例','Usage · Sample')),
     tabs([['active','应用日活','Active'],['model','模型成本','Model'],['app','应用成本','App'],['github','GitHub 项目','GitHub']],rank,selectRank),
     h('div',{className:'xwb-list'},data.ranks[rank].map(([name,value],i)=>h('div',{key:name,className:'xwb-row'},h('small',null,i+1),h('span',null,name),h('b',null,rank==='github'?value+' PR':rank==='active'?value+t(' 人',' users'):'¥'+value.toFixed(2))))));
-   const quick=h('section',null,h('h2',null,t('快捷应用与任务','Apps and tasks')),
-    h('div',{className:'xwb-actions'},app('knowledge','企业会话助手','Enterprise assistant'),app('templates','润思模板','RunSi templates'),
-     available(ctx,'knowledge')&&action('meeting','整理会议纪要','Meeting notes'),action('review','需求与方案设计','Plan a feature'),
-     action('partner','示例伙伴 A · 拟跟进','Partner A · Draft'),h('button',{disabled:true},t('伙伴星图 · 未接入','Atlas · Unavailable'))));
+   const quick=h(Shortcuts,{key:scope.current,ctx,t,apps,renderFactorySlot,task,busy,prefs,saving,open,save:groups=>request('prefs',{groups})});
    return h('div',{className:'xwb-root',style:{colorScheme:scheme}},h('style',null,css),
     h('div',{className:'xwb-scroll'},h('div',{className:'xwb-page'},
      h('header',null,h('h1',null,personal?t('个人工作台','Personal workbench'):t('团队工作台','Team workbench')),

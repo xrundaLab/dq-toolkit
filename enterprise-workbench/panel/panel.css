@@ -1,5 +1,8 @@
 .xwb-root{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;height:100%;width:100%;container-type:inline-size}
 .xwb-scroll{overflow:auto;min-height:0;flex:1}.xwb-page{max-width:1280px;margin:auto;padding:24px;display:grid;gap:16px}
+.xwb-group{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1)}.xwb-group .xwb-actions{margin-top:5px;gap:6px}
+.xwb-root .xwb-link{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;text-decoration:none;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;color:inherit;background:var(--dsw-alias-bg-base);font-size:14px}.xwb-link:hover{color:var(--dsw-alias-brand-primary)}
+.xwb-edit{padding:0;margin:0;border:none}.xwb-edit .xwb-row{flex-wrap:wrap}.xwb-edit .xwb-row span{flex:1 1 115px}.xwb-root .xwb-edit :is(input,select,button){max-width:100%;font-size:13px;padding:5px 7px}.xwb-edit .xwb-group>select{margin:8px 0}.xwb-edit .xwb-group>div>select{max-width:30%}
 .xwb-root header,.xwb-root form,.xwb-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.xwb-root header{justify-content:space-between}
 .xwb-root h1{font-size:22px}.xwb-root h2{font-size:16px;margin:0 0 12px}.xwb-root section{padding:16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
 .xwb-root :is(button,input,textarea,select){border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:7px 12px;font:inherit;color:inherit;background:var(--dsw-alias-bg-base)}
