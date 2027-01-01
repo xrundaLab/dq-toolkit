@@ -4,7 +4,7 @@
 
 ## 1. 应用入口与承载方式
 
-- 正式 Harness 应用入口：左侧应用导航「伙伴星图」，插件包 `@xruns/harness-partner-atlas`，版本 `0.3.0`。
+- 正式 Harness 应用入口：左侧应用导航「伙伴星图」，插件包 `@xruns/harness-partner-atlas`，本轮插件版本 `0.3.1`。
 - Harness 打开插件后由 `main` slot 承载星图网页；默认入口为星图服务的 `/app/home`。Harness 继续提供导航、会话、模型和 Agent 调度。工作台不需要嵌套或另建这些宿主界面。
 - 本机联调默认业务地址：`http://127.0.0.1:3030`。远端部署地址必须使用 HTTPS。不要在 iframe 地址或工具参数中加入星图网页登录 Cookie。
 
@@ -57,6 +57,36 @@ Harness 插件注册的工具为：
 - `atlas_my_tasks`：本人待办及状态/结果回查。
 - `atlas_team_tasks`：当前账号有权查看的团队任务回查。
 - `atlas_create_followup_draft`：创建待确认草稿；没有真人确认工具。
+
+## 5.1 工作台 V0.5 原生业务待办 RPC
+
+工作台个人待办 Provider 通过 Harness 原生 RPC 调用，不读取 Agent 会话上下文，也不要求工作台持有星图内部凭证：
+
+```text
+path: /partner-atlas
+operation: my-tasks
+payload: {}
+```
+
+参数必须是空对象。`user_id`、`view`、`team`、路径等任何附加参数均不接受。插件由 Host peer 解析当前 Harness owner/tenant，再按当前 iframe 星图身份和已有授权凭证检查连接；星图服务端仍执行 `atlas.read` scope、撤权/过期和实时业务可见范围校验。RPC 固定请求 `GET /tasks?view=personal`，不会请求团队范围。
+
+成功响应只含工作台待办展示所需字段：
+
+```json
+{
+  "ok": true,
+  "value": {
+    "user_id": 9,
+    "items": [
+      { "id": 3, "title": "核对虚构需求", "status": "open", "due_at": "2027-01-09" }
+    ]
+  }
+}
+```
+
+`user_id` 取自经服务端 Bearer `/connection` 核验的授权账号，并与本次 `status.user.id` 相同。任务状态限定 `open | done`；`due_at` 可为 null。错误响应使用 `{ok:false,error:{code,message}}`，至少区分 `not_authorized` / `host_identity_unavailable`、`not_connected`、`authorization_expired_or_revoked`、`web_identity_mismatch`（也包括网页未登录/身份未同步）、`permission_denied` 和 `service_unavailable`。凭证、客户私密字段及工作台传入用户 ID 均不会进入成功返回。
+
+本轮只增加只读 RPC，没有更改原生 Agent 工具或授权 scope。自动化覆盖成功结果字段、只查询 personal、Bearer 请求不带 Cookie、额外参数拒绝、身份不一致及撤权后拒绝。
 
 建议工作台将搜索结果 ID 和名称并列呈现。草稿工具的成功响应仅代表 draft 已保存，不代表 followup 或 task 已正式写入。
 

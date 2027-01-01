@@ -18,7 +18,7 @@
 npm pack ./partner-atlas/harness-plugin --pack-destination ./partner-atlas/dist
 ```
 
-用 Harness 安装生成的 `.tgz` 时，选择 `file:/absolute/path/xruns-harness-partner-atlas-0.3.0.tgz`。开发者可以从包目录路径安装，以便本地验证；分发时使用 `.tgz`。
+用 Harness 安装生成的 `.tgz` 时，选择 `file:/absolute/path/xruns-harness-partner-atlas-<version>.tgz`。开发者可以从包目录路径安装，以便本地验证；分发时使用 `.tgz`。
 
 ## 安全边界
 

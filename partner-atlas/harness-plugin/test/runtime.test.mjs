@@ -33,6 +33,7 @@ function fixture() {
     if (String(url).endsWith('/device/poll')) value = { access_token: 'synthetic-access-token-long-enough-for-validation', user: { id: 9, display_name: '虚构星图用户' }, activation_required: true }
     if (String(url).endsWith('/device/activate')) value = { connected: true }
     if (String(url).includes('/customers?q=')) value = { items: [{ id: 'C-007', name: '虚构伙伴' }] }
+    if (String(url).endsWith('/tasks?view=personal')) value = { items: [{ id: 3, title: '核对客户需求', status: 'open', due_at: '2027-01-08', customer_id: 1, assignee_id: 9 }] }
     if (String(url).endsWith('/drafts')) value = { id: 28, status: 'pending_confirmation', visibility: 'private', formal_written: false }
     return new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
   }
@@ -127,6 +128,33 @@ test('a changed Atlas web login is shown as a mismatch and blocks Agent reads un
   await assert.rejects(f.registered.get('atlas_search_partners').execute({ query: '虚构' }, f.exec), /web_identity_mismatch/)
   await f.rpc('web-identity', { id: 9, name: 'Alex 负责人' }, new AbortController().signal, f.peer)
   assert.equal((await f.registered.get('atlas_search_partners').execute({ query: '虚构' }, f.exec)).items[0].id, 'C-007')
+})
+
+test('my-tasks RPC returns only the current authorized user personal task fields', async () => {
+  const f = fixture()
+  await f.rpc('web-identity', { id: 9, name: 'Alex 负责人' }, new AbortController().signal, f.peer)
+  await f.rpc('start', { expected_user_id: 9 }, new AbortController().signal, f.peer)
+  await f.rpc('finish', {}, new AbortController().signal, f.peer)
+  const result = await f.rpc('my-tasks', {}, new AbortController().signal, f.peer)
+  assert.deepEqual(result, { ok: true, value: { user_id: 9, items: [{ id: 3, title: '核对客户需求', status: 'open', due_at: '2027-01-08' }] } })
+  const request = f.calls.find(call => call.url.endsWith('/tasks?view=personal'))
+  assert.equal(request.init.method, 'GET')
+  assert.match(request.init.headers.authorization, /^Bearer /)
+  assert.equal('cookie' in request.init.headers, false)
+  assert.equal((await f.rpc('my-tasks', { user_id: 8 }, new AbortController().signal, f.peer)).error.code, 'unsupported_operation')
+  assert.equal((await f.rpc('my-tasks', { view: 'team' }, new AbortController().signal, f.peer)).error.code, 'unsupported_operation')
+})
+
+test('my-tasks RPC blocks mismatched web identity and revoked grants', async () => {
+  const f = fixture()
+  await f.rpc('web-identity', { id: 9, name: 'Alex 负责人' }, new AbortController().signal, f.peer)
+  await f.rpc('start', { expected_user_id: 9 }, new AbortController().signal, f.peer)
+  await f.rpc('finish', {}, new AbortController().signal, f.peer)
+  await f.rpc('web-identity', { id: 10, name: 'Casey 成员' }, new AbortController().signal, f.peer)
+  assert.equal((await f.rpc('my-tasks', {}, new AbortController().signal, f.peer)).error.code, 'web_identity_mismatch')
+  await f.rpc('web-identity', { id: 9, name: 'Alex 负责人' }, new AbortController().signal, f.peer)
+  await f.rpc('revoke', {}, new AbortController().signal, f.peer)
+  assert.equal((await f.rpc('my-tasks', {}, new AbortController().signal, f.peer)).error.code, 'not_connected')
 })
 
 test('rejects insecure public service addresses and limits the Agent-facing tool list', () => {

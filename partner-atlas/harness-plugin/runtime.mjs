@@ -155,6 +155,34 @@ export function applyPartnerAtlas(ctx, config, deps) {
     try { owner = resolveOwnerForPeer(peer) } catch { return { ok: false, error: { code: 'host_identity_unavailable', message: '无法核验当前 Harness 登录身份。' } } }
     const key = keyFor(owner)
     if (endpoint === 'status' && exact(payload, [])) return { ok: true, value: { ...await status(owner), base_url: baseUrl } }
+    if (endpoint === 'my-tasks' && exact(payload, [])) {
+      const connection = await status(owner)
+      if (!connection.connected) {
+        const code = connection.reason === 'authorization_expired_or_revoked' ? 'authorization_expired_or_revoked'
+          : connection.reason === 'service_unavailable' ? 'service_unavailable' : 'not_connected'
+        return { ok: false, error: { code, message: '无法读取星图待办，请检查连接状态。' } }
+      }
+      if (connection.identity_state === 'web_identity_mismatch' || connection.identity_state === 'web_login_required' || connection.identity_state === 'web_identity_unavailable') {
+        return { ok: false, error: { code: connection.identity_state, message: '星图网页登录身份与授权状态不一致，请重新核验连接。' } }
+      }
+      try {
+        const token = await tokenForCurrentWebUser(owner)
+        const result = await request(baseUrl, '/tasks?view=personal', { token, signal })
+        if (!Array.isArray(result.items)) throw apiError(502, 'invalid_tasks_response')
+        const items = result.items.map(task => {
+          if (!Number.isInteger(Number(task.id)) || !['open', 'done'].includes(task.status)) throw apiError(502, 'invalid_task_record')
+          return { id: Number(task.id), title: String(task.title || ''), status: task.status, due_at: task.due_at || null }
+        })
+        return { ok: true, value: { user_id: Number(connection.user.id), items } }
+      } catch (error) {
+        const code = error.status === 401 ? 'authorization_expired_or_revoked'
+          : error.status === 403 ? 'permission_denied'
+          : error.status === 404 ? 'service_unavailable'
+          : error.status === 502 ? error.code
+          : 'service_unavailable'
+        return { ok: false, error: { code, message: '星图个人待办查询失败。' } }
+      }
+    }
     if (endpoint === 'web-identity' && exact(payload, ['id', 'name'])) {
       if (payload.id != null && (!Number.isInteger(Number(payload.id)) || Number(payload.id) <= 0)) return { ok: false, error: { code: 'invalid_web_identity', message: '无法核验星图网页登录身份。' } }
       webIdentities.set(key, { id: payload.id == null ? null : Number(payload.id), name: typeof payload.name === 'string' ? payload.name : null })
