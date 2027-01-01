@@ -4,7 +4,7 @@
 
 ## 1. 应用入口与承载方式
 
-- 正式 Harness 应用入口：左侧应用导航「伙伴星图」，插件包 `@xruns/harness-partner-atlas`，本轮插件版本 `0.3.1`。
+- 正式 Harness 应用入口：左侧应用导航「伙伴星图」，插件包 `@xruns/harness-partner-atlas`，本轮插件版本 `0.3.2`。
 - Harness 打开插件后由 `main` slot 承载星图网页；默认入口为星图服务的 `/app/home`。Harness 继续提供导航、会话、模型和 Agent 调度。工作台不需要嵌套或另建这些宿主界面。
 - 本机联调默认业务地址：`http://127.0.0.1:3030`。远端部署地址必须使用 HTTPS。不要在 iframe 地址或工具参数中加入星图网页登录 Cookie。
 
