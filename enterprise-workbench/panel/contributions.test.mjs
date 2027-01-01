@@ -29,7 +29,7 @@ test('missing grant, expired, service failure, identity mismatch and scope denia
  }
 });
 test('old interface, changed account, unknown status and legitimate empty are distinct',async()=>{
- for(const [r,state] of [[{ok:false,error:{code:'unsupported_operation'}},'upgrade'],[ok({...tasks,user_id:2}),'identity'],[ok({user_id:9,items:[{id:2,title:'B',status:'???'}]}),'error'],[ok({user_id:9,items:[]}),'ready']])assert.deepEqual(await provider(grant,r).read(),{state,items:[]});
+ for(const [r,state] of [[{ok:false,error:{code:'unsupported_operation'}},'upgrade'],[ok({...tasks,user_id:2}),'identity'],[ok({user_id:9,items:[{id:2,title:'B',status:'???'}]}),'error'],[ok({user_id:9,items:[]}),'ready']])assert.deepEqual(await provider(grant,r).read(),{state,items:[],...(state==='ready'?{owner:'9'}:{})});
 });
 test('grant, read scope and owner must still match after a pending query completes',async()=>{
  for(const [after,state] of [[{...grant,user:{id:10}},'identity'],[{...grant,scopes:[]},'denied'],[{connected:false,reason:'authorization_expired_or_revoked'},'connect']]){

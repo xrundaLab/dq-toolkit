@@ -2,7 +2,7 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
  const R=require('react'),h=R.createElement;
  /* actions */
  const data=/* data */null,css=/* theme */'';
- return {inject:['slots','locale','layout','uiWorkspace','connection','uiSession','sessions','workspaces'],apply(ctx){
+ return {inject:['slots','locale','layout','uiWorkspace','connection','uiSession','sessions','workspaces','remote','remote:session'],apply(ctx){
   const key='xruns-workbench',t=(zh,en)=>ctx.locale.resolveText({zh,en});
   const hub=createContributions();
   ctx.effect(()=>ctx.reflect.provide('xrunsWorkbenchTodos',hub));
@@ -107,10 +107,11 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
       h(x.done?'s':'span',null,x.text),h('small',null,' · ',x.area==='learning'?t('学习与成长','Learning & growth'):t('工作','Work'),x.due?' · '+x.due:'')),
      h('button',{disabled:busy,onClick:()=>task('todo','',x)},t('拆解','Plan')),
      h('button',{disabled:saving,onClick:()=>request('remove',{id:x.id})},t('移除','Remove')))),
-     !visible.length&&todo&&(source==='task'?!nativeMessage&&h('p',null,t('当前没有需要你处理的会话事项','No pending session requests')):
+     !visible.length&&todo&&(source==='task'?!nativeMessage&&h('p',null,t('当前没有原生待处理请求','No native requests')):
       source==='all'&&areaFilter==='all'&&filter!=='done'&&nativeMessage?null:
       source==='app'&&!sources.length?h('p',null,t('暂无应用待办来源','No app sources')):
       (source==='self'||!sources.length||sources.some(s=>s.state==='ready'&&s.items.length))&&h('p',null,t('当前筛选暂无待办','No matching tasks')))),
+    loginScope&&h(Suggestions,{key:loginScope,ctx,t,scope:loginScope,open,atlas:sources.find(s=>s.panelId==='xruns-partner-atlas-main'),show:source==='task'&&areaFilter==='all'&&filter!=='done'}),
     h('form',{className:'xwb-add',onSubmit:e=>{e.preventDefault();if(draft.trim())void request('add',{text:draft.trim(),area,due})}},
      h('input',{value:draft,disabled:saving||!todo,maxLength:500,'aria-label':t('新增个人待办','Add a personal task'),placeholder:t('新增个人待办','Add a personal task'),onChange:e=>edit(e.target.value)}),
      h('select',{value:area,'aria-label':t('分类','Category'),onChange:e=>category(e.target.value)},h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习与成长','Learning & growth'))),

@@ -55,7 +55,7 @@ export function atlasProvider(ctx){
    if(!row||row.id==null||typeof row.title!=='string'||!['open','done'].includes(row.status))return empty('error');
    items.push({id:String(row.id),text:row.title,area:'work',done:row.status==='done',due:typeof row.due_at==='string'?row.due_at:''});
   }
-  return {state:'ready',items};
+  return {state:'ready',items,owner:after.owner};
  }};
 }
 export function filterTodos(local,sources,source,filter,category,native=[]){

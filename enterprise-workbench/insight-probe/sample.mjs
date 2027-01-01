@@ -17,14 +17,19 @@ export function candidates(sessions,spaces,target){
   return [{id,workspaceId:w.workspaceId,workspace:excerpt(w.title||'未命名工作区',50),title:excerpt(s.title||'未命名会话',90),updatedAt:s.updatedAt,running:s.running}];
  }).sort((a,b)=>b.updatedAt-a.updatedAt);
 }
-export function extract(records,review=false){
+export function extract(records,review=false,work=false){
  const lines=[];
  for(const {event:e} of records){
   if(!e||e.surfaceOp!=='append'||e.data?.interrupted)continue;
   const user=e.type==='user/message';
   const m=user?e.data:e.type==='assistant/message'?e.data?.message:null;
   if(!m||m.source?.kind!==(user?'user':'model')||!Array.isArray(m.content))continue;
-  const body=excerpt(m.content.filter(x=>x.type==='text'&&typeof x.text==='string').map(x=>x.text).join('\n'),review?2300:user?420:560);
+  const raw=m.content.filter(x=>x.type==='text'&&typeof x.text==='string').map(x=>x.text).join('\n');
+  let body=excerpt(raw,review?2300:user?420:560);
+  if(work&&!user&&raw.length>560){
+   const relevant=raw.split(/[。；\n]/).find(line=>/另谈|单独报价|增值服务|独立报价|另行收费/.test(line));
+   if(relevant)body=excerpt(raw,390)+' … '+excerpt(relevant,160);
+  }
   if(!body)continue;
   const item={seq:e.seq,role:user?'user':'assistant',text:body};
   if(!user&&lines.at(-1)?.role==='assistant')lines.pop();
@@ -32,7 +37,7 @@ export function extract(records,review=false){
  }
  return review?lines.filter(x=>review.some(word=>x.text.toLowerCase().includes(word))).slice(-5):lines.slice(-6);
 }
-export async function sample(ctx,row,target,signal,review=false){
+export async function sample(ctx,row,target,signal,review=false,work=false){
  const gate=new AbortController(),off=[];
  const allowed=(svc,id,op)=>{
   let active=false;
@@ -53,7 +58,7 @@ export async function sample(ctx,row,target,signal,review=false){
    if(!more||!beforeSeq||(!review&&extract(items).filter(x=>x.role==='user').length>=3))break;
   }
   if(stop.aborted||!valid())return {error:'scope-changed'};
-  const messages=extract(items,review);
+  const messages=extract(items,review,work);
   return {...row,throughSeq,more,messages};
  }catch{return {error:gate.signal.aborted?'access-ended':'read-failed'}}finally{off.forEach(f=>f())}
 }
