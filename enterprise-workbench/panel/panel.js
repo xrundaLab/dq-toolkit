@@ -115,7 +115,7 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
      h('small',{role:'status'},busy?t('正在打开原生会话…','Opening chat…'):error||t('如已有草稿，将追加任务。请核对内容与附件后发送。','Appends to existing drafts. Review text and attachments before sending.'))));
   }
   ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key},Panel));
-  ctx.slots.inject('sidebar.panellist',()=>ctx.slots.register({name:'sidebar.panellist',id:key,order:3,label:()=>t('工作台','Workbench')},
+  ctx.slots.inject('sidebar.panellist',()=>ctx.slots.register({name:'sidebar.panellist',id:key,order:-10,label:()=>t('工作台','Workbench')},
    ({size})=>h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,'aria-hidden':true},
     h('rect',{x:3,y:4,width:18,height:16,rx:3}),h('path',{d:'M3 10h18M10 10v10'}))));
  }};
