@@ -56,10 +56,12 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
    const action=(id,zh,en)=>h('button',{disabled:busy,onClick:()=>task(id)},t(zh,en));
    const tabs=(rows,current,change)=>h('div',{className:'xwb-tabs'},rows.map(([id,zh,en])=>h('button',{key:id,'aria-pressed':current===id,onClick:()=>change(id)},t(zh,en))));
    const [revision,refresh]=R.useReducer(n=>n+1,0);
-   const sources=useTasks(hub,apps,scope.current,revision);
+   const panel=R.useRef(null);
+   const sources=useTasks(hub,apps,scope.current,revision,panel);
    const visible=filterTodos(todo,sources,source,filter,areaFilter);
    const count=filterTodos(todo,sources,'all','open','all').length;
    const states={loading:t('正在检查授权…','Checking connection…'),upgrade:t('已授权，当前插件版本尚未提供待办接口','Connected; tasks require a plugin update'),
+    paused:t('读取已暂停，请刷新','Paused. Refresh to retry.'),timeout:t('查询超时，请刷新','Request timed out. Retry.'),
     ready:t('已连接','Connected'),identity:t('请打开应用核对登录账号','Check your account in the app'),connect:t('请打开应用授权或重新连接','Connect in the app'),
     denied:t('无读取权限','No read access'),error:t('服务异常，请稍后重试','Service unavailable. Retry later.')};
    const tasks=h('section',null,h('h2',null,t('我的待办','My tasks'),todo&&h('small',null,` · ${count} `,t('未完成','open'))),
@@ -69,11 +71,13 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
       h('option',{value:'open'},t('待完成','Open')),h('option',{value:'done'},t('已完成','Done')),h('option',{value:'all'},t('全部','All'))),
      h('select',{value:areaFilter,'aria-label':t('筛选分类','Filter category'),onChange:e=>selectArea(e.target.value)},
       h('option',{value:'all'},t('全部分类','All categories')),h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习与成长','Learning & growth')))),
-    (source==='app'||source==='all')&&sources.map(s=>h('div',{className:'xwb-row',key:s.panelId},
+    (source==='app'||source==='all')&&sources.map(s=>h('div',{className:'xwb-row',style:{flexWrap:'wrap'},key:s.panelId},
      h('span',null,h('small',{role:'status'},s.label,' · ',s.state==='ready'&&!s.items.length?t('已连接，暂无待办','Connected, no tasks'):states[s.state])),
-     h('button',{onClick:()=>open(s.panelId)},t('打开','Open')),h('button',{onClick:refresh,disabled:s.state==='loading'},t('刷新','Refresh')))),
+     s.scene&&s.state==='ready'&&h('button',{onClick:()=>task(s.scene,input),disabled:busy},t('会话拟跟进','Draft in chat')),
+     h('button',{onClick:()=>open(s.panelId)},t('打开','Open')),h('button',{onClick:refresh},t('刷新','Refresh')),
+     source==='app'&&s.guidance&&s.state==='ready'&&s.items.length>0&&h('small',{style:{flexBasis:'100%'}},t(...s.guidance)))),
     h('div',{className:'xwb-list'},visible.map(x=>x.source==='app'?h('div',{key:x.id,className:'xwb-row'},
-     h('span',null,h(x.done?'s':'b',null,x.text),h('br'),h('small',null,x.label,' · ',x.done?t('已完成','Done'):t('待完成','Open'),' · ',x.due||t('无截止日期','No deadline'))),
+     h('span',null,h(x.done?'s':'b',null,x.text),h('br'),h('small',null,x.label,t(' · 任务 #',' · Task #'),x.sourceId,' · ',x.done?t('已完成','Done'):t('待完成','Open'),' · ',x.due||t('无截止日期','No deadline'))),
      h('button',{onClick:()=>open(x.panelId)},t('去应用处理','Open source'))):h('div',{key:x.id,className:'xwb-row'},h('label',null,
      h('input',{type:'checkbox',checked:x.done,disabled:saving,onChange:()=>request('set',{id:x.id,done:!x.done})}),
       h(x.done?'s':'span',null,x.text),h('small',null,' · ',x.area==='learning'?t('学习与成长','Learning & growth'):t('工作','Work'),x.due?' · '+x.due:'')),
@@ -96,7 +100,7 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
     tabs([['active','应用日活','Active'],['model','模型成本','Model'],['app','应用成本','App'],['github','GitHub 项目','GitHub']],rank,selectRank),
     h('div',{className:'xwb-list'},data.ranks[rank].map(([name,value],i)=>h('div',{key:name,className:'xwb-row'},h('small',null,i+1),h('span',null,name),h('b',null,rank==='github'?value+' PR':rank==='active'?value+t(' 人',' users'):'¥'+value.toFixed(2))))));
    const quick=h(Shortcuts,{key:scope.current,ctx,t,apps,renderFactorySlot,task,busy,prefs,saving,open,save:groups=>request('prefs',{groups})});
-   return h('div',{className:'xwb-root',style:{colorScheme:scheme}},h('style',null,css),
+   return h('div',{ref:panel,className:'xwb-root',style:{colorScheme:scheme}},h('style',null,css),
     h('div',{className:'xwb-scroll'},h('div',{className:'xwb-page'},
      h('header',null,h('h1',null,personal?t('个人工作台','Personal workbench'):t('团队工作台','Team workbench')),
       h('select',{'aria-label':t('切换工作台','Switch view'),value:personal?'personal':'team',onChange:e=>set(e.target.value==='personal')},

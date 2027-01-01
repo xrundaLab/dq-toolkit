@@ -1,6 +1,6 @@
 # xRunS 企业工作台业务插件接入规范 V0.1
 
-适用：工作台 V0.5 / Harness 0.4.0-alpha.1。只有入口是通用要求，待办贡献可选。本版星图的任务 RPC 是待双方联调的约定，不是已发布接口。
+适用：工作台 V0.5 / Harness 0.4.0-alpha.1。只有入口是通用要求，待办贡献可选。已与伙伴星图 0.3.2 的个人待办 RPC 对接。
 
 ## 1. 可打开入口
 
@@ -29,8 +29,10 @@ const provider = {
 
 ## 3. 星图过渡适配
 
-当前星图 0.3.0 只有 `/partner-atlas` 的 `status` 可用于页面核验，原生 Tool `atlas_my_tasks` 已能查询本人。工作台内置一个过渡 Provider，只关联已发现的面板，不登记名称、地址或图标。待星图直接贡献时移除该适配，避免同键双注册。
+星图 0.3.2 使用 `/partner-atlas` 的 `status` 核验网页身份与授权，工作台内置一个过渡 Provider，只关联已发现的面板，不登记名称、地址或图标。待星图直接贡献时移除该适配，避免同键双注册。
 
-拟定：同一 RPC 路径，`my-tasks` 参数严格 `{}`，成功 `{ok:true,value:{user_id,items:[{id,title,status,due_at}]}}`，状态 `open | done`；`user_id` 必须与 `status.user.id` 一致。星图 Host 自行核验 owner、租户、网页身份及授权；只能查询 personal，不接受用户 ID 或任意路径。未提供时显示缺接口，禁止借用 Agent 上下文、复制凭证或以样例补位。点击待办返回来源主面板，无详情深链假设。
+同一 RPC 路径，`my-tasks` 参数严格 `{}`，成功 `{ok:true,value:{user_id,items:[{id,title,status,due_at}]}}`，状态 `open | done`；`user_id` 必须与查询前后 `status.user.id` 一致。星图 Host 自行核验 owner、租户、网页身份及授权；只能查询 personal，不接受用户 ID 或任意路径。未提供时显示缺接口，禁止借用 Agent 上下文、复制凭证或以样例补位。点击待办返回来源主面板，无详情深链假设。
+
+「会话拟跟进」仅预填原生会话。用户发送后，Agent 通过星图工具创建待确认草稿，正式写入由真人在星图完成。草稿编号和任务编号不对应；用标题、日期和受派人交叉核对，不按标题合并记录。
 
 [星图研发交接 #65](https://github.com/xrundaLab/dq-toolkit/pull/65#issuecomment-8272098045)
