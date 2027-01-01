@@ -45,6 +45,14 @@ Client 面板发起星图设备授权，申请 harness `DSH`、`atlas.read` 和 
 
 每次 Agent 业务操作都从 Host credential store 取 token，向星图服务发送 Bearer，并由星图服务按批准的星图账号、scope、实时 owner/协作者关系过滤。插件从不向请求加网页 Cookie。撤权调用 `/revoke` 并删除 Host 凭据。插件停用/卸载前请先撤权。
 
+## 原生会话业务卡片（V0.4）
+
+客户端注册 `ctx.uiConversation.events.register` 事件定义，从成功的 `atlas_my_tasks` 和 `atlas_create_followup_draft` 工具回执中提取结构化业务对象，并由 `conversation.chat.turnTail` slot 在该轮回答下方承载卡片。卡片不解析或复述模型自然语言。任务列表来自 Agent 工具真实结果；草稿卡片使用服务端创建返回的真实 draft ID、pending 状态和星图入口。
+
+历史会话卡片在挂载、Host 窗口恢复焦点、连接身份 generation 改变及每 30 秒重新核验：个人待办卡片走 `/partner-atlas` `my-tasks`；草稿卡片走 `/partner-atlas` `draft-status`，后者仅接受 `{draft_id}`，通过现有 `atlas.read` token 读取当前授权人自己的 `GET /drafts/:id`，回传实际状态及最小摘要。授权撤销、账号切换、对象不可见或服务不可用时，卡片清除缓存业务值并提示重新打开星图检查连接。待确认草稿跳转到星图真人确认页；卡片自身不提供确认写入能力。
+
+本轮只新增 `draft-status` Host RPC 作为历史草稿卡片的实时校验入口，不新增权限 scope 或 Agent 写入工具。`my-tasks` 沿用 V0.5 既有实现。
+
 ## 原生业务工具
 
 | Harness 工具 | 星图业务接口 | 权限/结果 |

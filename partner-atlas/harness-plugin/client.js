@@ -4,9 +4,10 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
   const PANEL = 'xruns-partner-atlas-main'
 
   return {
-    inject: ['slots', 'locale', 'connection', 'layout'],
+    inject: ['slots', 'locale', 'connection', 'layout', 'uiConversation'],
     apply(ctx) {
       const text = (zh, en) => ctx.locale.resolveText({ zh, en })
+      let requestedPath = '/'
       const rpc = async (endpoint, payload = {}, signal) => {
         const result = await ctx.connection.rpc.call(
           '/partner-atlas', endpoint, payload, signal || AbortSignal.timeout(15000))
@@ -21,6 +22,7 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
         const [webIdentity, setWebIdentity] = React.useState(null)
         const [busy, setBusy] = React.useState(false)
         const [confirmRevoke, setConfirmRevoke] = React.useState(false)
+        const [pagePath, setPagePath] = React.useState(requestedPath)
         const iframeRef = React.useRef(null)
         const life = React.useRef(new AbortController())
         const stop = () => life.current.signal
@@ -59,6 +61,14 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
           window.addEventListener('message', onMessage)
           return () => window.removeEventListener('message', onMessage)
         }, [baseUrl])
+        React.useEffect(() => {
+          const onOpen = event => {
+            const path = String(event.detail?.path || '/')
+            if (path === '/' || path === '/app' || /^\/app\/draft\/\d+$/.test(path)) setPagePath(path)
+          }
+          window.addEventListener('partner-atlas:open', onOpen)
+          return () => window.removeEventListener('partner-atlas:open', onOpen)
+        }, [])
         const run = async (operation, expectedUserId) => {
           setBusy(true)
           try {
@@ -110,7 +120,7 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
             h('span', { style: { marginLeft: 8 } }, button(text('取消', 'Cancel'), () => setConfirmRevoke(false), busy))),
           h('iframe', {
             title: text('伙伴星图业务页面', 'Partner Atlas business page'),
-            src: `${baseUrl}/`,
+            src: `${baseUrl}${pagePath}`,
             ref: iframeRef,
             onLoad: () => iframeRef.current?.contentWindow?.postMessage({ type: 'partner-atlas:request-identity' }, new URL(baseUrl).origin),
             referrerPolicy: 'no-referrer',
@@ -126,7 +136,114 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
           h('path', { d: 'm6.5 8.1 3.4 2.6m4.2-.2 3.4-3.4M8.1 17l2.2-2.8m3.5.2 3.1 1.8' }))
       }
 
+      const eventKind = 'partner-atlas-business-card'
+      const eventKey = 'partner-atlas-cards'
+      ctx.uiConversation.events.register({
+        kind: eventKind,
+        match(event) {
+          if (event.type === 'turn/start') return { id: String(event.data.turn), role: 'start' }
+          if (event.type === 'tool/call' && ['atlas_my_tasks', 'atlas_create_followup_draft'].includes(event.data.name))
+            return { id: String(event.data.turn), role: 'update' }
+          if (event.type === 'tool/result' && event.surfaceOp === 'append') return { id: String(event.data.turn), role: 'update' }
+          return null
+        },
+        start(_context, match) { return { turn: match.event.data.turn, calls: new Map(), cards: [] } },
+        update(context, match) {
+          const event = match.event
+          if (event.type === 'tool/call') {
+            const calls = new Map(context.state.calls)
+            calls.set(String(event.data.callId), event.data.name)
+            return { ...context.state, calls }
+          }
+          if (event.type !== 'tool/result' || event.data.message.isError) return context.state
+          const callId = String(event.data.message.source?.callId || '')
+          const name = context.state.calls.get(callId)
+          if (!name) return context.state
+          const block = event.data.message.content?.find(item => item.type === 'text')
+          if (!block) return context.state
+          let value
+          try { value = JSON.parse(block.text) } catch { return context.state }
+          if (name === 'atlas_my_tasks' && Array.isArray(value?.items)) {
+            return { ...context.state, cards: [...context.state.cards, { kind: 'tasks', user_id: Number(value.user_id), items: value.items.map(item => ({
+              id: Number(item.id), title: String(item.title || ''), status: String(item.status || ''), due_at: item.due_at || null,
+            })) }] }
+          }
+          const card = value?.conversation_card
+          if (name === 'atlas_create_followup_draft' && card?.kind === 'draft' && Number.isSafeInteger(Number(card.id))) {
+            return { ...context.state, cards: [...context.state.cards, { kind: 'draft', id: Number(card.id),
+              status: String(card.status || value.status || ''), customer_name: String(card.customer_name || ''),
+              task_title: String(card.task_title || ''), confirmation_url: String(card.confirmation_url || value.confirmation_url || '') }] }
+          }
+          return context.state
+        },
+        buildLocationData(context, scope, previous) {
+          if (scope !== 'turn' || context.state === undefined) return null
+          if (previous?.kind === 'turn' && previous.key === eventKey && previous.value === context.state.cards) return previous
+          return { kind: 'turn', turn: context.state.turn, key: eventKey, value: context.state.cards }
+        },
+      })
+
+      function BusinessCards({ turn }) {
+        const cards = turn.data.get(eventKey) || []
+        return h('div', { style: { display: 'grid', gap: 8, marginTop: 10 } }, cards.map((card, index) => h(BusinessCard, { key: `${card.kind}:${card.id || card.user_id}:${index}`, card })))
+      }
+
+      function BusinessCard({ card }) {
+        const [state, setState] = React.useState({ loading: true, value: null, error: '' })
+        React.useEffect(() => {
+          let active = true
+          let requestNo = 0
+          const endpoint = card.kind === 'tasks' ? 'my-tasks' : 'draft-status'
+          const payload = card.kind === 'tasks' ? {} : { draft_id: card.id }
+          const refresh = () => {
+            const current = ++requestNo
+            ctx.connection.rpc.call('/partner-atlas', endpoint, payload, AbortSignal.timeout(15000))
+              .then(result => { if (active && current === requestNo) setState(result.ok ? { loading: false, value: result.value, error: '' } : { loading: false, value: null, error: result.error?.message || text('当前无法核验星图数据。', 'Unable to verify current Atlas data.') }) })
+              .catch(error => { if (active && current === requestNo) setState({ loading: false, value: null, error: error.message || text('当前无法核验星图数据。', 'Unable to verify current Atlas data.') }) })
+          }
+          refresh()
+          const timer = setInterval(refresh, 30000)
+          const onFocus = () => refresh()
+          window.addEventListener('focus', onFocus)
+          const initialGeneration = ctx.connection.generation.getSnapshot()
+          const off = ctx.connection.generation.subscribe(() => {
+            if (initialGeneration !== ctx.connection.generation.getSnapshot()) {
+              setState({ loading: true, value: null, error: '' })
+              refresh()
+            }
+          })
+          return () => { active = false; clearInterval(timer); window.removeEventListener('focus', onFocus); off() }
+        }, [card.kind, card.id])
+        const openAtlas = (path = '/') => {
+          requestedPath = path
+          window.dispatchEvent(new CustomEvent('partner-atlas:open', { detail: { path } }))
+          ctx.layout.selectPanel(PANEL)
+        }
+        const box = { border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 10, padding: '10px 12px', background: 'var(--dsw-alias-surface-raised)', color: 'var(--dsw-alias-label-primary)', fontSize: 13 }
+        if (state.loading) return h('section', { style: box, role: 'status' }, text('正在核验星图业务状态…', 'Checking current Atlas status…'))
+        if (state.error) return h('section', { style: box, role: 'status' }, h('div', null, text('星图业务卡片暂不可用：', 'Atlas card unavailable: '), state.error), h('button', { type: 'button', onClick: () => openAtlas('/') }, text('打开伙伴星图', 'Open Partner Atlas')))
+        if (card.kind === 'tasks') {
+          const items = state.value?.items || []
+          return h('section', { style: box, 'aria-label': text('我的星图待办', 'My Atlas tasks') },
+            h('strong', null, text('伙伴星图 · 我的待办', 'Partner Atlas · My tasks')),
+            items.length ? h('ul', { style: { margin: '8px 0', paddingLeft: 20 } }, items.slice(0, 5).map(item => h('li', { key: item.id, style: { margin: '4px 0' } },
+              h('span', null, item.title), h('span', { style: { opacity: .7, marginLeft: 8 } }, item.status === 'done' ? text('已完成', 'Done') : text('待处理', 'Open')),
+              item.due_at && h('span', { style: { opacity: .7, marginLeft: 8 } }, item.due_at)))) : h('p', { style: { margin: '8px 0' } }, text('当前没有个人待办。', 'No personal tasks right now.')),
+            h('button', { type: 'button', onClick: () => openAtlas('/') }, text('进入伙伴星图', 'Open Partner Atlas')))
+        }
+        const value = state.value || {}
+        const pending = value.status === 'pending_confirmation'
+        return h('section', { style: box, 'aria-label': text('星图跟进草稿', 'Atlas follow-up draft') },
+          h('strong', null, text(`伙伴星图 · 草稿 #${value.id}`, `Partner Atlas · Draft #${value.id}`)),
+          h('div', { style: { marginTop: 5 } }, [value.customer_name, value.task_title].filter(Boolean).join(' · ') || text('待确认跟进草稿', 'Follow-up draft')),
+          h('div', { style: { marginTop: 4, opacity: .75 } }, pending ? text('待本人确认 · 尚未写入正式业务记录', 'Needs your confirmation · not written to business records') : value.status === 'confirmed' ? text('已由本人确认', 'Confirmed by user') : text(`当前状态：${value.status}`, `Current status: ${value.status}`)),
+          h('button', { type: 'button', style: { marginTop: 8 }, onClick: () => openAtlas(pending ? `/app/draft/${value.id}` : '/') }, pending ? text('打开星图并确认', 'Open Atlas to review') : text('查看伙伴星图', 'Open Partner Atlas')))
+      }
+
       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL }, Panel))
+      ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
+        name: 'conversation.chat.turnTail', id: PANEL,
+      }, BusinessCards))
       ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
         name: 'sidebar.panellist', id: PANEL, order: 18,
         label: () => text('伙伴星图', 'Partner Atlas'),

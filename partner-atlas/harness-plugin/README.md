@@ -1,6 +1,6 @@
 # 伙伴星图 Mini · xRunS Harness 原生插件
 
-这是 Harness 组合包，供运行中的 xRunS Harness 安装。它贡献一个原生会话输入区入口，以及十个原生 Agent 业务工具。宿主继续管理导航、Agent 会话、模型、工具调度和取消；插件只调用星图业务 API。
+这是 Harness 组合包，供运行中的 xRunS Harness 安装。它贡献一个原生会话入口、十个原生 Agent 业务工具和两种会话尾部业务卡片。宿主继续管理导航、Agent 会话、模型、工具调度和取消；插件只调用星图业务 API。
 
 ## 安装
 
@@ -31,3 +31,10 @@ npm pack ./partner-atlas/harness-plugin --pack-destination ./partner-atlas/dist
 - 草稿只返回 pending ID 和真人确认链接，确认 API 不注册成 Agent 工具。
 
 Harness 原生工具采用 `ctx.tools.register(defineTool(...))`；应用入口采用 `sidebar.panellist`，页面由 `main` slot 承载。主体业务页面仍由 `partner-atlas/server.mjs` 提供。
+
+## 原生会话业务卡片
+
+- `atlas_my_tasks` 成功回执会在该轮回答下方生成个人待办卡片。卡片刷新时通过 `/partner-atlas` 的 `my-tasks` RPC 重新读取当前账号真实任务，并提供打开星图入口。
+- `atlas_create_followup_draft` 成功回执会生成草稿卡片。卡片通过 `draft-status` RPC 重新读取当前授权用户的草稿状态；待确认时提供打开 `/app/draft/{id}` 的入口，确认或放弃后显示实时状态。
+- 卡片只从插件事件解析成功工具结果与真实业务 ID，不读取模型自然语言内容。历史会话卡片在挂载、窗口恢复焦点、Host 身份代际变化和每 30 秒复核连接与业务状态；授权失效或撤销时不显示缓存业务明细。
+- Agent 仍只有读取和创建私有待确认草稿的权限。正式写入只能由真人在星图页面确认。

@@ -185,6 +185,33 @@ export function applyPartnerAtlas(ctx, config, deps) {
         return { ok: false, error: { code, message: '星图个人待办查询失败。' } }
       }
     }
+    if (endpoint === 'draft-status' && exact(payload, ['draft_id'])) {
+      const draftId = Number(payload.draft_id)
+      if (!Number.isSafeInteger(draftId) || draftId < 1) return { ok: false, error: { code: 'invalid_draft_id', message: '草稿编号无效。' } }
+      const connection = await status(owner)
+      if (!connection.connected) {
+        const code = connection.reason === 'authorization_expired_or_revoked' ? 'authorization_expired_or_revoked'
+          : connection.reason === 'service_unavailable' ? 'service_unavailable'
+          : connection.reason === 'wrong_host_identity' ? 'host_identity_unavailable' : 'not_connected'
+        return { ok: false, error: { code, message: '无法读取星图草稿，请检查连接状态。' } }
+      }
+      if (connection.identity_state === 'web_identity_mismatch' || connection.identity_state === 'web_login_required' || connection.identity_state === 'web_identity_unavailable') {
+        return { ok: false, error: { code: connection.identity_state, message: '星图网页登录身份与授权状态不一致，请重新核验连接。' } }
+      }
+      try {
+        const token = await tokenForCurrentWebUser(owner)
+        const draft = await request(baseUrl, `/drafts/${draftId}`, { token, signal })
+        const schema = draft.schema && typeof draft.schema === 'object' ? draft.schema : {}
+        return { ok: true, value: { id: Number(draft.id), status: String(draft.status), revision: Number(draft.revision),
+          formal_written: Boolean(draft.formal_written), confirmation_url: `${baseUrl}/app/draft/${Number(draft.id)}`,
+          customer_name: String(schema.customer?.name || ''), task_title: String(schema.todo?.title || '') } }
+      } catch (error) {
+        const code = error.status === 401 ? 'authorization_expired_or_revoked'
+          : error.status === 403 ? 'permission_denied'
+          : error.status === 404 ? 'draft_unavailable' : 'service_unavailable'
+        return { ok: false, error: { code, message: '星图草稿当前不可读取。' } }
+      }
+    }
     if (endpoint === 'web-identity' && exact(payload, ['id', 'name'])) {
       if (payload.id != null && (!Number.isInteger(Number(payload.id)) || Number(payload.id) <= 0)) return { ok: false, error: { code: 'invalid_web_identity', message: '无法核验星图网页登录身份。' } }
       webIdentities.set(key, { id: payload.id == null ? null : Number(payload.id), name: typeof payload.name === 'string' ? payload.name : null })
@@ -344,7 +371,10 @@ export function applyPartnerAtlas(ctx, config, deps) {
           needs_confirmation: Array.isArray(args.needs_confirmation) ? args.needs_confirmation : [],
         }
         const created = await request(baseUrl, '/drafts', { method: 'POST', token, body: draft, signal: exec.signal })
-        return { ...created, confirmation_url: `${baseUrl}/app/draft/${encodeURIComponent(created.id)}`, human_confirmation_required: true }
+        return { ...created, confirmation_url: `${baseUrl}/app/draft/${encodeURIComponent(created.id)}`, human_confirmation_required: true,
+          conversation_card: { kind: 'draft', id: Number(created.id), status: created.status,
+            customer_name: String(draft.customer.name || ''), task_title: String(draft.todo.title || ''),
+            confirmation_url: `${baseUrl}/app/draft/${encodeURIComponent(created.id)}` } }
       },
     }),
   ]

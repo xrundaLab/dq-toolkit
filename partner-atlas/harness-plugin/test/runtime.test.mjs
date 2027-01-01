@@ -35,6 +35,7 @@ function fixture() {
     if (String(url).includes('/customers?q=')) value = { items: [{ id: 'C-007', name: '虚构伙伴' }] }
     if (String(url).endsWith('/tasks?view=personal')) value = { items: [{ id: 3, title: '核对客户需求', status: 'open', due_at: '2027-01-08', customer_id: 1, assignee_id: 9 }] }
     if (String(url).endsWith('/drafts')) value = { id: 28, status: 'pending_confirmation', visibility: 'private', formal_written: false }
+    if (String(url).endsWith('/drafts/28')) value = { id: 28, status: 'pending_confirmation', revision: 2, formal_written: false, schema: { customer: { name: '虚构伙伴' }, todo: { title: '准备演示' }, followup: { body: '预约产品演示' } } }
     return new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
   }
   applyPartnerAtlas(ctx, { baseUrl: 'http://127.0.0.1:3030' }, {
@@ -155,6 +156,23 @@ test('my-tasks RPC blocks mismatched web identity and revoked grants', async () 
   await f.rpc('web-identity', { id: 9, name: 'Alex 负责人' }, new AbortController().signal, f.peer)
   await f.rpc('revoke', {}, new AbortController().signal, f.peer)
   assert.equal((await f.rpc('my-tasks', {}, new AbortController().signal, f.peer)).error.code, 'not_connected')
+})
+
+test('draft-status RPC rechecks the current owner grant and returns live draft state only', async () => {
+  const f = fixture()
+  await f.rpc('web-identity', { id: 9, name: 'Alex 负责人' }, new AbortController().signal, f.peer)
+  await f.rpc('start', { expected_user_id: 9 }, new AbortController().signal, f.peer)
+  await f.rpc('finish', {}, new AbortController().signal, f.peer)
+  const result = await f.rpc('draft-status', { draft_id: 28 }, new AbortController().signal, f.peer)
+  assert.deepEqual(result, { ok: true, value: { id: 28, status: 'pending_confirmation', revision: 2,
+    formal_written: false, confirmation_url: 'http://127.0.0.1:3030/app/draft/28', customer_name: '虚构伙伴',
+    task_title: '准备演示' } })
+  const request = f.calls.find(call => call.url.endsWith('/drafts/28'))
+  assert.match(request.init.headers.authorization, /^Bearer /)
+  assert.equal('cookie' in request.init.headers, false)
+  assert.equal((await f.rpc('draft-status', { draft_id: 28, user_id: 8 }, new AbortController().signal, f.peer)).error.code, 'unsupported_operation')
+  await f.rpc('revoke', {}, new AbortController().signal, f.peer)
+  assert.equal((await f.rpc('draft-status', { draft_id: 28 }, new AbortController().signal, f.peer)).error.code, 'not_connected')
 })
 
 test('rejects insecure public service addresses and limits the Agent-facing tool list', () => {
