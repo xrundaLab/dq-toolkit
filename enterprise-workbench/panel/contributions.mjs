@@ -58,8 +58,8 @@ export function atlasProvider(ctx){
   return {state:'ready',items};
  }};
 }
-export function filterTodos(local,sources,source,filter,category){
- const tasks=(local??[]).map(item=>({...item,source:'self'}));
+export function filterTodos(local,sources,source,filter,category,native=[]){
+ const tasks=[...native,...(local??[]).map(item=>({...item,source:'self'}))];
  for(const {panelId,label,items,state} of sources){
   if(state==='ready')for(const x of items)tasks.push({...x,source:'app',panelId,label,sourceId:x.id,id:panelId+':'+x.id});
  }
