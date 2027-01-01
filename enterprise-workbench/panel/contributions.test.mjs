@@ -4,16 +4,16 @@ import {atlasProvider,filterTodos,createContributions,observeProvider} from './c
 const grant={connected:true,user:{id:9},identity_matches:true,scopes:[{module:'atlas',actions:['read']}]};
 const tasks={user_id:9,items:[{id:1,title:'A',status:'open',due_at:'2027-02-04',private_note:'omit'},{id:2,title:'B',status:'done'}]};
 const ok=value=>({ok:true,value});
-function provider(status=grant,result=ok(tasks)){
+function provider(status=grant,result=ok(tasks),after=status){
  const calls=[];
  const p=atlasProvider({connection:{rpc:{call:async(path,op,body,signal)=>{
   assert.equal(path,'/partner-atlas');assert.deepEqual(body,{});assert(!signal.aborted);calls.push(op);
-  return op==='status'?ok(status):result;
+  return op==='status'?ok(calls.length===1?status:after):result;
  }}}});
  return {calls,p,read:()=>p.read(new AbortController().signal)};
 }
 test('only own items and source fields; independent source, status and category filters',async()=>{
- const x=provider(),snapshot=await x.read();assert.deepEqual(x.calls,['status','my-tasks']);
+ const x=provider(),snapshot=await x.read();assert.deepEqual(x.calls,['status','my-tasks','status']);
  assert.equal(snapshot.state,'ready');assert(!JSON.stringify(snapshot).includes('omit'));
  const sources=[{...snapshot,panelId:x.p.panelId,label:'Source'}];
  const filter=(s,f='all',a='all')=>filterTodos([{id:'1',area:'learning',done:false}],sources,s,f,a);
@@ -28,6 +28,12 @@ test('missing grant, expired, service failure, identity mismatch and scope denia
 });
 test('old interface, changed account, unknown status and legitimate empty are distinct',async()=>{
  for(const [r,state] of [[{ok:false,error:{code:'unsupported_operation'}},'upgrade'],[ok({...tasks,user_id:2}),'identity'],[ok({user_id:9,items:[{id:2,title:'B',status:'???'}]}),'error'],[ok({user_id:9,items:[]}),'ready']])assert.deepEqual(await provider(grant,r).read(),{state,items:[]});
+});
+test('grant, read scope and owner must still match after a pending query completes',async()=>{
+ for(const [after,state] of [[{...grant,user:{id:10}},'identity'],[{...grant,scopes:[]},'denied'],[{connected:false,reason:'authorization_expired_or_revoked'},'connect']]){
+  const x=provider(grant,ok(tasks),after);
+  assert.deepEqual(await x.read(),{state,items:[]});
+ }
 });
 test('provider lifecycle: duplicate IDs rejected, revoke and unmount discard late responses',async()=>{
  const hub=createContributions(),doc=new EventTarget(),out=[],calls=[];let notify;

@@ -25,18 +25,29 @@ function failure(code){
 export function atlasProvider(ctx){
  return {panelId:'xruns-partner-atlas-main',async read(signal){
   const call=op=>ctx.connection.rpc.call('/partner-atlas',op,{},signal);
-  const status=await call('status');
-  if(!status.ok)return failure(status.error?.code);
-  const grant=status.value;
-  if(!grant?.connected)return failure(grant?.reason);
-  if(grant.identity_matches!==true||grant.user?.id==null)return empty('identity');
-  if(!grant.scopes?.some(s=>s.module==='atlas'&&s.actions?.includes('read')))return empty('denied');
+  async function check(){
+   signal.throwIfAborted();
+   const status=await call('status');
+   if(!status.ok)return failure(status.error?.code);
+   const grant=status.value;
+   if(!grant?.connected)return failure(grant?.reason);
+   if(grant.identity_matches!==true||grant.user?.id==null)return empty('identity');
+   if(!grant.scopes?.some(s=>s.module==='atlas'&&s.actions?.includes('read')))return empty('denied');
+   return {owner:String(grant.user.id)};
+  }
+  const before=await check();
+  if(before.state)return before;
   signal.throwIfAborted();
   const result=await call('my-tasks');
   if(!result.ok)return failure(result.error?.code);
   const body=result.value;
-  if(body?.user_id==null||String(body.user_id)!==String(grant.user.id))return empty('identity');
+  if(body?.user_id==null||String(body.user_id)!==before.owner)return empty('identity');
   if(!Array.isArray(body.items))return empty('error');
+  // A source login or grant can change while the personal query is in flight.
+  const after=await check();
+  signal.throwIfAborted();
+  if(after.state)return after;
+  if(after.owner!==before.owner)return empty('identity');
   const items=[];
   for(const row of body.items){
    if(!row||row.id==null||typeof row.title!=='string'||!['open','done'].includes(row.status))return empty('error');
