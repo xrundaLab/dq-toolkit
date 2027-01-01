@@ -35,6 +35,8 @@ function fixture() {
     if (String(url).includes('/customers?q=')) value = { items: [{ id: 'C-007', name: '虚构伙伴' }] }
     if (String(url).endsWith('/tasks?view=personal')) value = { items: [{ id: 3, title: '核对客户需求', status: 'open', due_at: '2027-01-08', customer_id: 1, assignee_id: 9 }] }
     if (String(url).endsWith('/drafts')) value = { id: 28, status: 'pending_confirmation', visibility: 'private', formal_written: false }
+    if (String(url).endsWith('/drafts/8')) value = { id: 8, status: 'pending_confirmation', schema: {
+      customer: { name: '示例' }, todo: { title: '回访' }, private_note: { body: '不可投影' } } }
     return new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
   }
   applyPartnerAtlas(ctx, { baseUrl: 'http://127.0.0.1:3030' }, {
@@ -157,9 +159,31 @@ test('my-tasks RPC blocks mismatched web identity and revoked grants', async () 
   assert.equal((await f.rpc('my-tasks', {}, new AbortController().signal, f.peer)).error.code, 'not_connected')
 })
 
+test('draft tool and card read only an authorized summary, never confirm', async () => {
+  const f = fixture()
+  const call = (name, args = {}) => f.rpc(name, args, f.exec.signal, f.peer)
+  const read = () => f.registered.get('atlas_read_followup_draft').execute({ draft_id: 8 }, f.exec)
+  await call('web-identity', { id: 9, name: '示例' })
+  await call('start', { expected_user_id: 9 })
+  await call('finish')
+  const expected = { id: 8, status: 'pending_confirmation', customer_name: '示例', task_title: '回访' }
+  assert.deepEqual(await read(), expected)
+  assert.deepEqual(await call('draft-status', { draft_id: 8 }), { ok: true, value: expected })
+  for (const args of [{ draft_id: '8' }, { draft_id: -1 }, { draft_id: 8, user_id: 9 }]) {
+    assert.equal((await call('draft-status', args)).ok, false)
+  }
+  await call('web-identity', { id: 10, name: '其他' })
+  await assert.rejects(read(), /web_identity_mismatch/)
+  assert.equal((await call('draft-status', { draft_id: 8 })).ok, false)
+  await call('revoke')
+  assert.equal((await call('draft-status', { draft_id: 8 })).ok, false)
+  assert.deepEqual(f.calls.filter(c => c.url.includes('/drafts')).map(c => c.init.method), ['GET', 'GET'])
+})
+
 test('rejects insecure public service addresses and limits the Agent-facing tool list', () => {
   assert.throws(() => applyPartnerAtlas({ connection: {}, credentials: {}, tools: {} }, { baseUrl: 'http://atlas.example' }, {}), /HTTPS/)
   const f = fixture()
   for (const name of ['atlas_connection_status','atlas_search_partners','atlas_partner_detail','atlas_search_opportunities','atlas_opportunity_detail','atlas_search_projects','atlas_project_detail','atlas_my_tasks','atlas_team_tasks','atlas_create_followup_draft']) assert.ok(f.registered.has(name))
-  assert.equal(f.registered.size, 10)
+  assert.ok(f.registered.has('atlas_read_followup_draft'))
+  assert.equal(f.registered.size, 11)
 })

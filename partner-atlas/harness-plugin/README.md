@@ -1,6 +1,12 @@
 # 伙伴星图 Mini · xRunS Harness 原生插件
 
-这是 Harness 组合包，供运行中的 xRunS Harness 安装。它贡献一个原生会话输入区入口，以及十个原生 Agent 业务工具。宿主继续管理导航、Agent 会话、模型、工具调度和取消；插件只调用星图业务 API。
+这是 Harness 组合包，提供侧栏入口、11 个业务工具和两类原生会话尾卡。宿主继续管理导航、会话、模型和工具调度。
+
+## 会话尾卡
+
+在完成的轮次中，`atlas_my_tasks` 显示当前本人未完成的待办（最多列出五条）；`atlas_create_followup_draft` 和 `atlas_read_followup_draft` 显示草稿及查看入口。打开页面不会提交确认。重新打开历史会话时按当前授权读取，不使用旧回执中的业务正文或跳转地址。若热加载后网页身份待核验，先打开侧栏伙伴星图再返回重试。
+
+事件定义的 `kind`、`buildLocationData` 的 `key` 和尾卡读取键必须一致。普通轮次返回 `null`，不能发布空卡。用 `node --test test/*.test.mjs` 检查投影及授权；仍需在真实宿主验证界面。
 
 ## 安装
 
@@ -28,6 +34,6 @@ npm pack ./partner-atlas/harness-plugin --pack-destination ./partner-atlas/dist
 - DSH access token 保存在 Harness `ctx.credentials` 的插件专属持久记录，并按 Harness 用户与租户隔离。token 不进入模型结果、浏览器 iframe、普通配置或日志。
 - Agent API 只发 `Authorization: Bearer`，不共享星图 Cookie、账号密码、Host cookie 或模型配置。
 - API 地址默认为 loopback；公网地址必须 HTTPS。模型不能改变服务端地址。
-- 草稿只返回 pending ID 和真人确认链接，确认 API 不注册成 Agent 工具。
+- 创建草稿返回待确认编号和真人确认链接。读取草稿只返回编号、状态、伙伴名称和任务标题；确认 API 不注册成 Agent 工具。
 
 Harness 原生工具采用 `ctx.tools.register(defineTool(...))`；应用入口采用 `sidebar.panellist`，页面由 `main` slot 承载。主体业务页面仍由 `partner-atlas/server.mjs` 提供。

@@ -1,6 +1,6 @@
 {
   "name": "@xruns/harness-partner-atlas",
-  "version": "0.3.2",
+  "version": "0.4.4-rc.1",
   "private": true,
   "type": "module",
   "description": "Native xRunS Harness adapter for Partner Atlas Mini",
@@ -12,9 +12,10 @@
     ".": "./index.js",
     "./client": "./client.js",
     "./package.json": "./package.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
   },
-  "files": ["index.js", "runtime.mjs", "client.js", "icon.svg", "cordis.patch.yml", "README.md"],
+  "files": ["index.js", "runtime.mjs", "client.js", "icon.svg", "cordis.patch.yml", "README.md", "locale/*.json"],
   "dsh": {
     "bundle": {"patch": "./cordis.patch.yml", "install": "profile"},
     "client": {

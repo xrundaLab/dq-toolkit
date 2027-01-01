@@ -129,6 +129,15 @@ export function applyPartnerAtlas(ctx, config, deps) {
     return request(baseUrl, path, { ...options, token, signal: exec?.signal })
   }
 
+  async function readDraft(owner, id, signal) {
+    if (!Number.isSafeInteger(id) || id < 1) throw apiError(400, 'invalid_draft_id')
+    const token = await tokenForCurrentWebUser(owner)
+    const draft = await request(baseUrl, `/drafts/${id}`, { token, signal })
+    if (draft?.id !== id || typeof draft.status !== 'string') throw apiError(502, 'invalid_draft')
+    return { id, status: draft.status, customer_name: String(draft.schema?.customer?.name || ''),
+      task_title: String(draft.schema?.todo?.title || '') }
+  }
+
   async function status(owner) {
     let record
     const key = keyFor(owner)
@@ -183,6 +192,14 @@ export function applyPartnerAtlas(ctx, config, deps) {
           : error.status === 502 ? error.code
           : 'service_unavailable'
         return { ok: false, error: { code, message: '星图个人待办查询失败。' } }
+      }
+    }
+    if (endpoint === 'draft-status' && exact(payload, ['draft_id'])) {
+      try {
+        return { ok: true, value: await readDraft(owner, payload.draft_id, signal) }
+      } catch (error) {
+        const code = error.status === 409 ? error.code : 'draft_unavailable'
+        return { ok: false, error: { code, message: '草稿不可用，请在伙伴星图核对身份及草稿状态。' } }
       }
     }
     if (endpoint === 'web-identity' && exact(payload, ['id', 'name'])) {
@@ -308,6 +325,11 @@ export function applyPartnerAtlas(ctx, config, deps) {
       name: 'atlas_team_tasks', description: '读取当前用户有权查看的团队任务与执行结果。',
       parameters: {},
       execute: async (_args, exec) => fetchWithCredential('/tasks?view=team', exec),
+    }),
+    makeTool(deps.defineTool, {
+      name: 'atlas_read_followup_draft', description: '只读本人已有跟进草稿的状态、伙伴和任务标题。确认须由本人在星图页面操作。',
+      parameters: { draft_id: { type: 'integer', required: true, description: '已有草稿编号（正整数）' } },
+      execute: ({ draft_id }, exec) => readDraft(resolveOwnerForAgent(exec), draft_id, exec.signal),
     }),
     makeTool(deps.defineTool, {
       name: 'atlas_create_followup_draft', description: '创建星图私有跟进草稿。只创建待确认草稿，不能正式写入跟进或任务；请让真人在网页完成澄清和确认。',

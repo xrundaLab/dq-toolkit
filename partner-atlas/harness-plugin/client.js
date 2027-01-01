@@ -2,6 +2,56 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
   const React = require('react')
   const h = React.createElement
   const PANEL = 'xruns-partner-atlas-main'
+  const KIND = 'xruns-partner-atlas-cards'
+  const tools = new Set(['atlas_my_tasks', 'atlas_create_followup_draft', 'atlas_read_followup_draft'])
+
+  // Keep only references. Never replay business text or URLs from the session.
+  const definition = {
+    kind: KIND,
+    match(event) {
+      const turn = event.data?.turn
+      if (!Number.isSafeInteger(turn) || turn < 0) return null
+      if (event.type === 'turn/start') return { id: String(turn), role: 'start' }
+      if ((event.type === 'tool/call' && tools.has(event.data.name)) ||
+          (event.type === 'tool/result' && event.surfaceOp === 'append')) {
+        return { id: String(turn), role: 'update' }
+      }
+      return null
+    },
+    start(_, { event }) { return { turn: event.data.turn, calls: new Map(), cards: [] } },
+    update({ state }, { event }) {
+      const { data } = event
+      if (event.type === 'tool/call' && data.callId != null) {
+        return { ...state, calls: new Map(state.calls).set(String(data.callId), data.name) }
+      }
+      const message = data.message
+      if (event.type !== 'tool/result' || message?.source?.callId == null) return state
+      const id = String(message.source.callId)
+      const name = state.calls.get(id)
+      if (!name) return state
+      const calls = new Map(state.calls)
+      calls.delete(id)
+      const next = { ...state, calls }
+      if (message.isError || !Array.isArray(message.content)) return next
+      const raw = message.content.find(block => block?.type === 'text')?.text
+      if (typeof raw !== 'string') return next
+      let result
+      try { result = JSON.parse(raw) } catch { return next }
+      if (name === 'atlas_my_tasks') {
+        if (!Array.isArray(result?.items) || state.cards.some(c => c.kind === 'tasks')) return next
+        return { ...next, cards: [...state.cards, { kind: 'tasks' }] }
+      }
+      const draftId = result?.id
+      if (!Number.isSafeInteger(draftId) || draftId < 1 || typeof result.status !== 'string' ||
+          state.cards.some(c => c.id === draftId)) return next
+      return { ...next, cards: [...state.cards, { kind: 'draft', id: draftId }] }
+    },
+    buildLocationData({ state }, scope, previous) {
+      if (scope !== 'turn' || !state?.cards.length) return null
+      if (previous?.value === state.cards) return previous
+      return { kind: 'turn', turn: state.turn, key: KIND, value: state.cards }
+    },
+  }
 
   return {
     inject: ['slots', 'locale', 'connection', 'layout'],
@@ -14,10 +64,22 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
         return result.value
       }
 
+      let destination = { path: '/' }
+      const navigation = new Set()
+      function openAtlas(path, panel = PANEL) {
+        destination = { path, revision: (destination.revision || 0) + 1 }
+        for (const update of navigation) update()
+        ctx.layout.selectPanel(panel)
+      }
+
       function Panel() {
+        const route = React.useSyncExternalStore(callback => {
+          navigation.add(callback)
+          return () => navigation.delete(callback)
+        }, () => destination)
         const [status, setStatus] = React.useState({ state: 'loading', message: text('正在核验 Harness 身份…', 'Checking Harness identity…') })
         const [url, setUrl] = React.useState('')
-        const [baseUrl, setBaseUrl] = React.useState('http://127.0.0.1:3030')
+        const [baseUrl, setBaseUrl] = React.useState('')
         const [webIdentity, setWebIdentity] = React.useState(null)
         const [busy, setBusy] = React.useState(false)
         const [confirmRevoke, setConfirmRevoke] = React.useState(false)
@@ -46,6 +108,7 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
           return () => { life.current.abort(); off() }
         }, [])
         React.useEffect(() => {
+          if (!baseUrl) return
           const targetOrigin = new URL(baseUrl).origin
           const onMessage = event => {
             if (event.origin !== targetOrigin || event.source !== iframeRef.current?.contentWindow || event.data?.type !== 'partner-atlas:identity') return
@@ -96,7 +159,7 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
             : status.state === 'disconnected' ? text('尚未连接伙伴星图。', 'Partner Atlas is not connected.') : '')
         return h('main', { 'aria-label': text('伙伴星图 Mini', 'Partner Atlas Mini'), style: { minWidth: 0, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', color: 'var(--dsw-alias-label-primary)', background: 'Canvas' } },
           h('header', { style: { flex: '0 0 auto', minHeight: 52, boxSizing: 'border-box', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '8px 14px', borderBottom: '1px solid var(--dsw-alias-border-l1)' } },
-            button(text('返回会话', 'Back to chat'), () => ctx.layout.selectPanel(null)),
+            button(text('返回会话', 'Back to chat'), () => openAtlas('/', null)),
             h('strong', { style: { marginRight: 'auto' } }, text('伙伴星图 Mini', 'Partner Atlas Mini')),
             statusText && h('span', { role: status.state === 'error' ? 'alert' : 'status', style: { fontSize: 13 } }, statusText),
             (!['connected', 'waiting', 'loading'].includes(status.state) || identityMismatch) && button(identityMismatch ? text(`重新连接为 ${webIdentity?.name || '当前网页账号'}`, `Reconnect as ${webIdentity?.name || 'current web user'}`) : text('开始授权', 'Authorize'), () => run('start', webIdentity?.id), busy || !webIdentity?.id, true),
@@ -108,9 +171,10 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
             h('span', null, text('撤销后当前 Harness 身份的星图凭证立即失效。', 'This immediately revokes Partner Atlas access for this Harness identity.')),
             h('span', { style: { marginLeft: 12 } }, button(text('确认撤销', 'Confirm revoke'), () => run('revoke'), busy, true)),
             h('span', { style: { marginLeft: 8 } }, button(text('取消', 'Cancel'), () => setConfirmRevoke(false), busy))),
-          h('iframe', {
+          baseUrl && h('iframe', {
+            key: route.revision,
             title: text('伙伴星图业务页面', 'Partner Atlas business page'),
-            src: `${baseUrl}/`,
+            src: `${baseUrl}${route.path}`,
             ref: iframeRef,
             onLoad: () => iframeRef.current?.contentWindow?.postMessage({ type: 'partner-atlas:request-identity' }, new URL(baseUrl).origin),
             referrerPolicy: 'no-referrer',
@@ -131,6 +195,70 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
         name: 'sidebar.panellist', id: PANEL, order: 18,
         label: () => text('伙伴星图', 'Partner Atlas'),
       }, PanelIcon))
+
+      function Card({ card }) {
+        const tasks = card.kind === 'tasks'
+        const [result, setResult] = React.useState(null)
+        const [revision, refresh] = React.useReducer(n => n + 1, 0)
+        React.useEffect(() => {
+          const life = new AbortController()
+          const reload = () => { life.abort(); setResult(null); refresh() }
+          const off = ctx.connection.generation.subscribe(reload)
+          window.addEventListener('focus', reload)
+          const signal = AbortSignal.any([life.signal, AbortSignal.timeout(15000)])
+          rpc(tasks ? 'my-tasks' : 'draft-status', tasks ? {} : { draft_id: card.id }, signal)
+            .then(value => {
+              if (life.signal.aborted) return
+              const valid = tasks ? Array.isArray(value?.items) : value?.id === card.id
+              setResult(valid ? { value } : { error: true })
+            })
+            .catch(() => { if (!life.signal.aborted) setResult({ error: true }) })
+          return () => { life.abort(); off(); window.removeEventListener('focus', reload) }
+        }, [tasks, card.id, revision])
+        const value = result?.value
+        const pending = !tasks && value?.status === 'pending_confirmation'
+        const action = (label, onClick) => h('button', { type: 'button', onClick, style: {
+          color: 'inherit', background: 'transparent', border: '1px solid var(--dsw-alias-border-l1)',
+          borderRadius: 7, padding: '5px 10px', cursor: 'pointer', font: 'inherit',
+        } }, label)
+        let body
+        if (!result) body = text('正在核验星图状态…', 'Checking Atlas…')
+        else if (result.error) body = text('暂时无法读取。请打开星图核对登录身份后重试。', 'Open Atlas to check your account, then retry.')
+        else if (tasks) {
+          const items = value.items.filter(item => item.status === 'open')
+          body = items.length ? h('div', null,
+            text(`${items.length} 条未完成`, `${items.length} open`),
+            h('ul', { style: { margin: '4px 0', paddingLeft: 20 } }, items.slice(0, 5).map(item =>
+              h('li', { key: item.id }, item.title, item.due_at && ` · ${item.due_at}`))),
+            items.length > 5 && text('其余待办请在星图查看', 'See Atlas for the remaining tasks'))
+            : text('没有未完成的待办。', 'No open tasks.')
+        } else {
+          body = h('div', null, [value.customer_name, value.task_title].filter(Boolean).join(' · '),
+            h('div', null, pending ? text('待本人确认 · 尚未写入正式记录', 'Awaiting your review · not submitted')
+              : value.status === 'confirmed' ? text('已确认', 'Confirmed') : text('请在星图查看当前状态', 'Check status in Atlas')))
+        }
+        return h('section', { style: { border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 10,
+          padding: 12, marginTop: 8, fontSize: 13, lineHeight: 1.6, overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-primary)' } },
+          h('strong', null, tasks ? text('伙伴星图 · 我的待办', 'Partner Atlas · My tasks')
+            : text(`伙伴星图 · 跟进草稿 #${card.id}`, `Partner Atlas · Draft #${card.id}`)),
+          h('div', { role: 'status', style: { margin: '6px 0' } }, body),
+          h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+            action(pending ? text('去星图查看并确认', 'Review in Atlas') : text('打开伙伴星图', 'Open Partner Atlas'),
+              () => openAtlas(pending ? `/app/draft/${card.id}` : '/')),
+            result && action(result.error ? text('重试', 'Retry') : text('刷新', 'Refresh'), () => { setResult(null); refresh() })))
+      }
+
+      function Tail({ turn }) {
+        const cards = turn.data.get(KIND)
+        if (!cards?.length) return null
+        return cards.map(card => h(Card, { key: card.id ?? 'tasks', card }))
+      }
+      ctx.inject(['uiConversation'], scope => {
+        scope.uiConversation.events.register(definition)
+        scope.slots.inject('conversation.chat.turnTail', () => scope.slots.register({
+          name: 'conversation.chat.turnTail', id: KIND,
+        }, Tail))
+      })
     },
   }
 } })
