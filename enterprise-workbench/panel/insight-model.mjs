@@ -6,7 +6,8 @@ source 必须是输入的数字下标，seq 是该来源中的事件号，quote 
 const clean=(v,n)=>typeof v==='string'&&!/https?:|\/Users\/|\b1[3-9]\d{9}\b|[\w-]{32,}|[\w.]+@[\w.]+|token|password|bearer|secret|验证码|密钥|密码/i.test(v)?v.replace(/\s+/g,' ').trim().slice(0,n):'';
 export const normalize=s=>s.toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
 export function parseOutput(text,rows){
- const data=JSON.parse(text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
+ let data;
+ try{data=JSON.parse(text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch{throw Error('format')}
  if(!Array.isArray(data?.items)||data.items.length>12)throw Error('format');
  const seen=new Set(),result=[];
  for(const x of data.items){
@@ -27,6 +28,36 @@ export function parseOutput(text,rows){
  if(data.items.length&&!result.length)throw Error('evidence');
  return result;
 }
+const SAFE_CODE=/^[A-Z][A-Z0-9_]{0,47}$/,SAFE_ID=/^[\w.:-]{1,128}$/,SAFE_REASON=/^[a-z][a-z-]{0,31}$/;
+const modelFailure=(code,details={})=>Object.assign(Error(code),{details});
+const formatFailure=()=>Object.assign(Error('format'),{format:true});
+/** Reasoning models spend part of the completion budget before the JSON answer; the host still clamps to the model window. */
+export const ANALYSIS_MAX_TOKENS=32000;
+/**
+ * Only whitelisted, size-bounded identifiers leave the model stream.
+ * Provider prose is never copied; the one exception is the request identifier
+ * that the Runsi adapter itself appends in its documented `请求 ID：<id>` form.
+ * The same adapter names its provider code in `润思推理失败（<code>[，HTTP <n>]）`.
+ */
+export function safeFailure(failure,reason='',message=''){
+ const d={};
+ if(typeof reason==='string'&&SAFE_REASON.test(reason))d.reason=reason;
+ if(failure&&typeof failure==='object'){
+  if(typeof failure.code==='string'&&SAFE_CODE.test(failure.code))d.code=failure.code;
+  if(Number.isInteger(failure.status)&&failure.status>=100&&failure.status<=599)d.status=failure.status;
+  if(typeof failure.traceId==='string'&&SAFE_ID.test(failure.traceId))d.traceId=failure.traceId;
+ }
+ const prose=typeof message==='string'?message:'';
+ const runsi=/^润思推理失败（([a-z][a-z0-9_]{0,47})(?:，HTTP (\d{3}))?）/.exec(prose);
+ if(runsi){
+  d.providerCode=runsi[1];
+  if(d.status===undefined&&runsi[2])d.status=Number(runsi[2]);
+ }
+ const id=(typeof failure?.requestId==='string'&&SAFE_ID.test(failure.requestId)?failure.requestId
+  :/请求 ID：([\w-]{1,128})/.exec(prose)?.[1])||undefined;
+ if(id&&SAFE_ID.test(id))d.requestId=id;
+ return d;
+}
 export async function analyze(ctx,agent,rows,signal,check){
  const route=agent.model.current();
  if(!route?.provider||!route.model)throw Error('model');
@@ -34,20 +65,34 @@ export async function analyze(ctx,agent,rows,signal,check){
  const content=JSON.stringify(payload);
  if(content.length>26000)throw Error('budget');
  const opts={sessionId:agent.session.id,provider:route.provider,model:route.model,signal,tools:[],system:instruction,
-  messages:[{role:'user',content:[{type:'text',text:content}]}],maxTokens:3500};
- let deltas='',blocks='',end;
+  messages:[{role:'user',content:[{type:'text',text:content}]}],maxTokens:ANALYSIS_MAX_TOKENS};
+ let deltas='',blocks='',end,failure;
  check();
- for await(const event of ctx.llm.stream(opts)){
-  signal.throwIfAborted();
-  if(event.type==='text-delta')deltas+=event.text;
-  if(event.type==='block-end'&&event.block.type==='text')blocks+=event.block.text;
-  if(event.type==='block-end'&&event.block.type==='tool-call')throw Error('format');
-  if(event.type==='finish')end=event.reason?.kind??event.reason;
-  if(deltas.length+blocks.length>40000)throw Error('format');
+ try{
+  for await(const event of ctx.llm.stream(opts)){
+   signal.throwIfAborted();
+   if(event.type==='text-delta')deltas+=event.text;
+   if(event.type==='block-end'&&event.block.type==='text')blocks+=event.block.text;
+   if(event.type==='block-end'&&event.block.type==='tool-call')throw formatFailure();
+   if(event.type==='finish'){end=event.reason?.kind??event.reason;failure=event.reason?.failure;}
+   if(deltas.length+blocks.length>40000)throw formatFailure();
+  }
+ }catch(error){
+  if(error?.format)throw Error('format');
+  if(signal.aborted)throw error;
+  throw modelFailure('model_error',safeFailure(error?.failure??{code:error?.code},'',error?.message));
  }
  check();
- if(end!=='stop')throw Error('model');
- return parseOutput(deltas||blocks,rows);
+ if(end==='stop'){
+  const text=deltas||blocks;
+  if(!text.trim())throw modelFailure('model_empty',{reason:'stop'});
+  return parseOutput(text,rows);
+ }
+ const details=safeFailure(failure,end,failure?.message);
+ if(end==='max-tokens')throw modelFailure('model_truncated',details);
+ if(end==='aborted'||details.code==='ABORTED')throw modelFailure('cancelled',details);
+ if(details.code==='EMPTY_RESPONSE')throw modelFailure('model_empty',details);
+ throw modelFailure('model_error',details);
 }
 
 // Explicit, non-model-selected read calls. DSH keeps policy, tool scope and authorization.

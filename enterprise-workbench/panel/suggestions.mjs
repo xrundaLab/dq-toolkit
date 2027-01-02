@@ -103,20 +103,14 @@ function Suggestions({ctx,t,scope,open,atlas,show}){
    }
    const r=await ctx.connection.rpc.call('/xwb-insights',op,body,signal);
    if(signal.aborted||active.current!==controller)throw Error('cancelled');
-   if(!r.ok)throw Error(r.error?.code);
+   if(!r.ok){const e=Error(r.error?.code||'unavailable');e.details=r.error?.details??{};throw e}
    setData({...r.value,atlas:r.value.atlas??(op==='feedback'?data.atlas:undefined)});loaded.current=true;
    notify(batch?.skipped?t(`已跳过 ${batch.skipped} 个无法读取的会话`,`Skipped ${batch.skipped} unavailable sessions`):'');
    return true;
   }catch(error){
    if(active.current!==controller)return false;
-   const errors={model:t('请先打开一个已选模型的普通会话，再返回工作台。','Open an ordinary conversation with a model first.'),
-    catalog:t('会话目录或历史暂不可读取。','History unavailable.'),access:t('身份、模型或来源权限变化，请重新打开工作台。','Access changed. Reopen Workbench.'),
-    storage:t('建议存储暂不可用。','Storage unavailable.'),conflict:t('建议已更新，请重新读取。','Suggestions changed. Reload.'),
-    empty:t('本次没有合适的会话，未覆盖原建议。','No eligible conversations. Previous suggestions kept.'),
-    evidence:t('未能核对模型依据，已保留原建议。','Evidence check failed. Previous suggestions kept.'),
-    busy:t('另一窗口正在更新，请稍后重试。','Another window is updating.')};
    if(['access','conflict'].includes(error.message)){setData(null);loaded.current=false}
-   notify(signal.aborted?t('已停止或来源权限变化，请重试。','Stopped or access changed.'):errors[error.message]||t('本次未能更新，请稍后重试。','Could not update. Retry later.'));return false;
+   notify(signal.aborted?t('已停止或来源权限变化，请重试。','Stopped or access changed.'):failureText(t,error.message,error.details));return false;
   }finally{clearTimeout(timer);batch?.release();if(active.current===controller){active.current=null;setBusy(false)}}
  }
  R.useLayoutEffect(()=>()=>{active.current?.abort();active.current=null},[]);
@@ -132,4 +126,34 @@ function Suggestions({ctx,t,scope,open,atlas,show}){
   message&&h('p',{role:'status'},message),data?.atlas?.state==='unavailable'&&h('p',null,t('星图暂无法核对，未确认业务关联。','Atlas verification unavailable.')),
   !!data?.at&&!data.items.length&&h('p',null,t('暂无值得继续的建议。','No suggestions.')),
   data?.items.map(item=>h(Suggestion,{key:item.id,ctx,t,item,busy,feedback,open,link:links.find(l=>l.id===item.id)})));
+}
+export function failureText(t,code,details={}){
+ const zh={
+  model:t('模型未配置：请先打开一个有可用模型的普通会话，再返回工作台。','No model configured. Open a conversation with an available model first.'),
+  model_error:t('模型服务异常，本次未更新；原建议已保留。','Model service error. Previous suggestions kept.'),
+  model_empty:t('模型返回了空响应，本次未更新；原建议已保留。','The model returned an empty response. Previous suggestions kept.'),
+  model_truncated:t('模型响应达到输出上限被截断，本次未更新；原建议已保留。','The response hit the output limit. Previous suggestions kept.'),
+  timeout:t('模型请求超时，本次未更新；原建议已保留。','The model request timed out. Previous suggestions kept.'),
+  format:t('模型返回的结果格式不符，本次未更新；原建议已保留。','The model returned malformed output. Previous suggestions kept.'),
+  evidence:t('未能核对模型依据，已保留原建议。','Evidence check failed. Previous suggestions kept.'),
+  empty:t('本次没有合适的会话，未覆盖原建议。','No eligible conversations. Previous suggestions kept.'),
+  cancelled:t('请求已取消或权限已变化，未更新；原建议已保留。','Cancelled or access changed. Previous suggestions kept.'),
+  access:t('身份、模型或来源权限变化，请重新打开工作台。','Access changed. Reopen Workbench.'),
+  catalog:t('会话目录或历史暂不可读取。','History unavailable.'),
+  storage:t('建议存储暂不可用。','Storage unavailable.'),
+  conflict:t('建议已更新，请重新读取。','Suggestions changed. Reload.'),
+  busy:t('另一窗口正在更新，请稍后重试。','Another window is updating.'),
+ };
+ let text=zh[code]||t('本次未能更新，请稍后重试。','Could not update. Retry later.');
+ if(['model_error','model_empty','model_truncated','timeout','format','cancelled'].includes(code)){
+  const d=details||{},parts=[];
+  if(typeof d.code==='string'&&/^[A-Za-z][A-Za-z0-9_.-]{0,47}$/.test(d.code))parts.push(t(`错误码 ${d.code}`,`code ${d.code}`));
+  if(typeof d.providerCode==='string'&&/^[a-z][a-z0-9_]{0,47}$/.test(d.providerCode))parts.push(t(`服务错误码 ${d.providerCode}`,`provider code ${d.providerCode}`));
+  if(typeof d.reason==='string'&&/^[a-z][a-z-]{0,31}$/.test(d.reason))parts.push(t(`终结原因 ${d.reason}`,`finish ${d.reason}`));
+  if(Number.isInteger(d.status)&&d.status>=100&&d.status<=599)parts.push(`HTTP ${d.status}`);
+  if(typeof d.requestId==='string'&&/^[\w.:-]{1,128}$/.test(d.requestId))parts.push(t(`请求 ID ${d.requestId}`,`request ${d.requestId}`));
+  if(typeof d.traceId==='string'&&/^[\w.:-]{1,128}$/.test(d.traceId))parts.push(t(`追踪 ID ${d.traceId}`,`trace ${d.traceId}`));
+  if(parts.length)text+=' '+t(`（${parts.join(' · ')}）`,`(${parts.join(' · ')})`);
+ }
+ return text;
 }

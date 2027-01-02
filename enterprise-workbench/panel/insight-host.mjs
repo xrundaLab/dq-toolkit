@@ -2,7 +2,8 @@ import {randomUUID} from 'node:crypto';
 import {analyze,associate,normalize} from './insight-model.mjs';
 import {excerpt} from './shared/sample.mjs';
 
-const fail=code=>({ok:false,error:{code,message:code,details:{}}});
+const fail=(code,details={})=>({ok:false,error:{code,message:code,details}});
+const modelCodes=['model_error','model_empty','model_truncated'];
 const text=(x,n)=>typeof x==='string'&&x.length<=n&&x.trim().length>0;
 const ref=x=>text(x?.id,160)&&text(x.workspaceId,160);
 const same=(a,b)=>a.id===b.id&&a.workspaceId===b.workspaceId;
@@ -59,6 +60,7 @@ export function mountInsights(ctx,lists){
   const writing=op!=='read';
   if(writing&&busy.has(key))return fail('busy');
   if(writing){busy.add(key);running.set(login,cancel)}
+  let routeInfo;
   try{
    const table=(await db)?.table('personal');if(!table)return fail('storage');
    if(!live())return fail('access');
@@ -76,6 +78,7 @@ export function mountInsights(ctx,lists){
     if(!allowed(b.anchor))return fail('access');
     const agent=ctx.agents.get(b.anchor.id),route=agent?.model?.current();
     if(!agent||!route?.model||!route.provider)return fail('model');
+    routeInfo={provider:route.provider,model:route.model};
     const rows=op==='match'?record.items.filter(allowed):boundedRows(b.rows,record.feedback.filter(allowed));
     const check=()=>{
      const now=agent.model.current();
@@ -99,7 +102,16 @@ export function mountInsights(ctx,lists){
    if(!live())return fail('access');
    await table.put(key,parseRecord(record));
    return live()?present(atlas):fail('access');
-  }catch(e){return fail(signal.aborted?'cancelled':['format','evidence','model','access','capacity','budget'].includes(e.message)?e.message:'unavailable')}
+  }catch(e){
+   const timedOut=signal.aborted&&signal.reason?.name==='TimeoutError';
+   const code=timedOut?'timeout':signal.aborted?'cancelled':['format','evidence','model','model_error','model_empty','model_truncated','cancelled','access','capacity','budget'].includes(e.message)?e.message:'unavailable';
+   const details=modelCodes.includes(code)||code==='cancelled'?e.details&&typeof e.details==='object'?e.details:{}:{};
+   if(modelCodes.includes(code)||['format','timeout','cancelled'].includes(code))
+    ctx.logger?.warn?.('[xruns-workbench] insight model call failed '+JSON.stringify({kind:code,stage:op,...routeInfo,...details}));
+   else if(['access','capacity','budget','unavailable'].includes(code))
+    ctx.logger?.warn?.('[xruns-workbench] insight request failed '+JSON.stringify({code,stage:op}));
+   return fail(code,details);
+  }
   finally{if(writing){busy.delete(key);running.delete(login)}}
  });
 }
