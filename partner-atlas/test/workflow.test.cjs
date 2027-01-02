@@ -40,7 +40,7 @@ const sample=(request_key='7f2c9f1e-3a44-4d0b-9a21-000000000001')=>({
 test('release version is public and list responses expose existing filter fields', async t => {
   const app=await runningApp();t.after(()=>app.stop())
   const version=await request(app.base,'/api/version')
-  assert.equal(version.status,200);assert.equal(version.data.version,'0.4.5-rc.4')
+  assert.equal(version.status,200);assert.equal(version.data.version,'0.4.5-rc.5')
   const a=await login(app.base,'a')
   const customer=await request(app.base,'/api/customers',{method:'POST',cookie:a,body:{name:'筛选字段样例',relationship_status:'active'}})
   assert.equal(customer.status,201)
