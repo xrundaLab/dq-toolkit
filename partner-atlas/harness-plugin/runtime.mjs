@@ -129,6 +129,19 @@ export function applyPartnerAtlas(ctx, config, deps) {
     return request(baseUrl, path, { ...options, token, signal: exec?.signal })
   }
 
+  async function readDraft(owner, id, signal) {
+    if (!Number.isSafeInteger(id) || id < 1) throw apiError(400, 'invalid_draft_id')
+    const identity = webIdentities.get(keyFor(owner))
+    const token = await tokenForCurrentWebUser(owner)
+    const draft = await request(baseUrl, `/drafts/${id}`, { token, signal })
+    if (token !== await currentToken(owner) || identity?.id !== webIdentities.get(keyFor(owner))?.id) {
+      throw apiError(409, 'web_identity_mismatch')
+    }
+    if (draft?.id !== id || typeof draft.status !== 'string') throw apiError(502, 'invalid_draft')
+    return { id, status: draft.status, customer_name: String(draft.schema?.customer?.name || ''),
+      task_title: String(draft.schema?.todo?.title || '') }
+  }
+
   async function status(owner) {
     let record
     const key = keyFor(owner)
@@ -156,6 +169,7 @@ export function applyPartnerAtlas(ctx, config, deps) {
     const key = keyFor(owner)
     if (endpoint === 'status' && exact(payload, [])) return { ok: true, value: { ...await status(owner), base_url: baseUrl } }
     if (endpoint === 'my-tasks' && exact(payload, [])) {
+      const identity = webIdentities.get(key)
       const connection = await status(owner)
       if (!connection.connected) {
         const code = connection.reason === 'authorization_expired_or_revoked' ? 'authorization_expired_or_revoked'
@@ -170,6 +184,9 @@ export function applyPartnerAtlas(ctx, config, deps) {
       try {
         const token = await tokenForCurrentWebUser(owner)
         const result = await request(baseUrl, '/tasks?view=personal', { token, signal })
+        if (token !== await currentToken(owner) || identity?.id !== webIdentities.get(key)?.id) {
+          return { ok: false, error: { code: 'web_identity_mismatch', message: '星图身份已变更，请重新查询。' } }
+        }
         if (!Array.isArray(result.items)) throw apiError(502, 'invalid_tasks_response')
         const items = result.items.map(task => {
           if (!Number.isInteger(Number(task.id)) || !['open', 'done'].includes(task.status)) throw apiError(502, 'invalid_task_record')
@@ -186,30 +203,11 @@ export function applyPartnerAtlas(ctx, config, deps) {
       }
     }
     if (endpoint === 'draft-status' && exact(payload, ['draft_id'])) {
-      const draftId = Number(payload.draft_id)
-      if (!Number.isSafeInteger(draftId) || draftId < 1) return { ok: false, error: { code: 'invalid_draft_id', message: '草稿编号无效。' } }
-      const connection = await status(owner)
-      if (!connection.connected) {
-        const code = connection.reason === 'authorization_expired_or_revoked' ? 'authorization_expired_or_revoked'
-          : connection.reason === 'service_unavailable' ? 'service_unavailable'
-          : connection.reason === 'wrong_host_identity' ? 'host_identity_unavailable' : 'not_connected'
-        return { ok: false, error: { code, message: '无法读取星图草稿，请检查连接状态。' } }
-      }
-      if (connection.identity_state === 'web_identity_mismatch' || connection.identity_state === 'web_login_required' || connection.identity_state === 'web_identity_unavailable') {
-        return { ok: false, error: { code: connection.identity_state, message: '星图网页登录身份与授权状态不一致，请重新核验连接。' } }
-      }
       try {
-        const token = await tokenForCurrentWebUser(owner)
-        const draft = await request(baseUrl, `/drafts/${draftId}`, { token, signal })
-        const schema = draft.schema && typeof draft.schema === 'object' ? draft.schema : {}
-        return { ok: true, value: { id: Number(draft.id), status: String(draft.status), revision: Number(draft.revision),
-          formal_written: Boolean(draft.formal_written), confirmation_url: `${baseUrl}/app/draft/${Number(draft.id)}`,
-          customer_name: String(schema.customer?.name || ''), task_title: String(schema.todo?.title || '') } }
+        return { ok: true, value: await readDraft(owner, payload.draft_id, signal) }
       } catch (error) {
-        const code = error.status === 401 ? 'authorization_expired_or_revoked'
-          : error.status === 403 ? 'permission_denied'
-          : error.status === 404 ? 'draft_unavailable' : 'service_unavailable'
-        return { ok: false, error: { code, message: '星图草稿当前不可读取。' } }
+        const code = error.status === 409 ? error.code : 'draft_unavailable'
+        return { ok: false, error: { code, message: '草稿不可用，请在伙伴星图核对身份及草稿状态。' } }
       }
     }
     if (endpoint === 'web-identity' && exact(payload, ['id', 'name'])) {
@@ -337,6 +335,11 @@ export function applyPartnerAtlas(ctx, config, deps) {
       execute: async (_args, exec) => fetchWithCredential('/tasks?view=team', exec),
     }),
     makeTool(deps.defineTool, {
+      name: 'atlas_read_followup_draft', description: '只读本人已有跟进草稿的状态、伙伴和任务标题。确认须由本人在星图页面操作。',
+      parameters: { draft_id: { type: 'integer', required: true, description: '已有草稿编号（正整数）' } },
+      execute: ({ draft_id }, exec) => readDraft(resolveOwnerForAgent(exec), draft_id, exec.signal),
+    }),
+    makeTool(deps.defineTool, {
       name: 'atlas_create_followup_draft', description: '创建星图私有跟进草稿。只创建待确认草稿，不能正式写入跟进或任务；请让真人在网页完成澄清和确认。',
       parameters: {
         customer: { type: 'object', required: true, additionalProperties: false, properties: {
@@ -371,10 +374,7 @@ export function applyPartnerAtlas(ctx, config, deps) {
           needs_confirmation: Array.isArray(args.needs_confirmation) ? args.needs_confirmation : [],
         }
         const created = await request(baseUrl, '/drafts', { method: 'POST', token, body: draft, signal: exec.signal })
-        return { ...created, confirmation_url: `${baseUrl}/app/draft/${encodeURIComponent(created.id)}`, human_confirmation_required: true,
-          conversation_card: { kind: 'draft', id: Number(created.id), status: created.status,
-            customer_name: String(draft.customer.name || ''), task_title: String(draft.todo.title || ''),
-            confirmation_url: `${baseUrl}/app/draft/${encodeURIComponent(created.id)}` } }
+        return { ...created, confirmation_url: `${baseUrl}/app/draft/${encodeURIComponent(created.id)}`, human_confirmation_required: true }
       },
     }),
   ]
