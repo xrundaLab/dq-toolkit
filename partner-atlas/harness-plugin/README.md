@@ -39,7 +39,7 @@ npm pack ./partner-atlas/harness-plugin --pack-destination ./partner-atlas/dist
 - 插件从 Harness `xrunsIdentity` 取得当前 Agent/Client 对应的已认证 `userId` 与 `tenantId`。网页表单不能声明这两个值；插件拒绝没有有效 Harness owner 的工具或 Client 请求。
 - DSH access token 保存在 Harness `ctx.credentials` 的插件专属持久记录，并按 Harness 用户与租户隔离。token 不进入模型结果、浏览器 iframe、普通配置或日志。
 - Agent API 只发 `Authorization: Bearer`，不共享星图 Cookie、账号密码、Host cookie 或模型配置。
-- API 地址默认为 loopback；公网地址必须 HTTPS。模型不能改变服务端地址。
+- API 地址默认为团队内网试用 HTTPS 根地址；本机研发可由安装者覆盖为 loopback。非 loopback 地址必须 HTTPS。模型不能改变服务端地址。
 - 创建草稿返回待确认编号和真人确认链接。读取草稿只返回编号、状态、伙伴名称和任务标题；确认 API 不注册成 Agent 工具。
 
 Harness 原生工具采用 `ctx.tools.register(defineTool(...))`；应用入口采用 `sidebar.panellist`，页面由 `main` slot 承载。主体业务页面仍由 `partner-atlas/server.mjs` 提供。
