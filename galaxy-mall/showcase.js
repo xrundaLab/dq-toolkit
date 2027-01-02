@@ -11,10 +11,14 @@ export function projectShowcase(p){
 }
 export function validateShowcase(input,findMedia){
  check(input&&typeof input==='object'&&!Array.isArray(input),'请填写宣传资料')
+ // Optional collections may be omitted by Agent-created or legacy drafts.
+ // Only a missing field defaults to []; explicit null/wrong types remain invalid.
+ const normalized={...input}
+ for(const key of Object.keys(showcaseLimits))if(normalized[key]===undefined)normalized[key]=[]
  for(const [key,n] of Object.entries(showcaseLimits)){
-  check(Array.isArray(input[key])&&input[key].length<=n,'宣传资料数量超限')
+  check(Array.isArray(normalized[key])&&normalized[key].length<=n,'宣传资料数量超限')
  }
- const pages=input.pages.map(x=>{
+ const pages=normalized.pages.map(x=>{
   check(x&&typeof x==='object','无效的介绍网页')
   const url=link(x.url);check(url,'请填写介绍网页地址')
   const value={title:str(x.title,60),url}
@@ -37,10 +41,10 @@ export function validateShowcase(input,findMedia){
    return value
   })
  }
- const result={pages,videos:entries(input.videos,'video'),images:entries(input.images,'image')}
- if(input.cover!=null&&input.cover!==''){
-  check(findMedia(input.cover)?.kind==='image','项目封面不可用或无权使用',403)
-  result.cover=input.cover
+ const result={pages,videos:entries(normalized.videos,'video'),images:entries(normalized.images,'image')}
+ if(normalized.cover!=null&&normalized.cover!==''){
+  check(findMedia(normalized.cover)?.kind==='image','项目封面不可用或无权使用',403)
+  result.cover=normalized.cover
  }
  return result
 }
