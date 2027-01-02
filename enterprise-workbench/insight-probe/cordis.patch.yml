@@ -1,0 +1,4 @@
+- insert:
+    - id: xruns-workbench-insight-probe
+      name: '@local/xruns-workbench-insight-probe'
+      config: {}

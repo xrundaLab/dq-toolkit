@@ -1,8 +1,9 @@
 import {randomUUID} from 'node:crypto';
 import {parseGroups} from './preferences.mjs';
 import {calendarDate} from './shared/date.mjs';
+import {mountInsights} from './insight-host.mjs';
 export const name='xruns-workbench-panel';
-export const inject=['storageDomain','connection','xrunsIdentity','webServer'];
+export const inject=['storageDomain','connection','xrunsIdentity','webServer','workspaceRegistry','agents','llm','tools'];
 const denied=()=>({ok:false,error:{code:'workbench/unavailable',message:'当前待办不可用',details:{}}});
 export function apply(ctx){
  const identity=ctx.xrunsIdentity;
@@ -11,6 +12,7 @@ export function apply(ctx){
  ctx.effect(()=>async()=>{await (await domain)?.close()});
  // No browser identity keys. Each live login owns its own temporary task list.
  const lists=new Map();
+ mountInsights(ctx,lists);
  const prune=()=>{for(const login of lists.keys())if(!identity.sessionIsActive(login))lists.delete(login)};
  ctx.effect(()=>{const off=identity.onSessionsChanged(prune);return ()=>{off();lists.clear()}});
  ctx.connection.rpc.handle('/xwb-todos',async(op,b,signal,peer)=>{

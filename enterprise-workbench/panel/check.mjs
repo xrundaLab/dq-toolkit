@@ -20,7 +20,7 @@ function host(t){
    assert.match(spec.name,/^[a-z][a-z0-9_]*$/);
    return {table:()=>({get:k=>records.get(k),put:(k,v)=>records.set(k,v)}),close(){}};
   }},tools:{register:tool=>tools.set(tool.name,tool)},effect:start=>effects.push(start()),
-  connection:{rpc:{handle:(path,fn)=>{assert.equal(path,'/xwb-todos');rpc=fn}}},
+  connection:{rpc:{handle:(path,fn)=>{if(path==='/xwb-todos')rpc=fn;else assert.equal(path,'/xwb-insights')}}},
   xrunsIdentity:{resolveSession:()=>x.login,sessionForModel:id=>id==='owned'?x.login:null,
    sessionIsActive:s=>!!s&&s===x.login,onSessionsChanged:f=>{notify=f;return ()=>{}}}});
  x.call=(op,b={},p=peer)=>rpc(op,b,new AbortController().signal,p);

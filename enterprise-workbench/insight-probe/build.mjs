@@ -1,0 +1,12 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const id=process.env.DSH_SESSION_ID;
+if(!/^session-[a-z0-9-]+$/i.test(id??''))throw Error('Run only in the designated DSH session');
+const url=name=>new URL(name,import.meta.url);
+const start=Number(process.env.PROBE_OFFSET??0);
+if(!Number.isInteger(start)||start<0||start>40)throw Error('Invalid sample offset');
+const revisit=(process.env.PROBE_REVISIT??'').split(',').filter(Boolean);
+if(revisit.length>2||revisit.some(v=>!/^session-[a-z0-9-]+$/i.test(v)))throw Error('Invalid review selection');
+const terms=(process.env.PROBE_TERMS??'').toLowerCase().split(',').filter(Boolean);
+if(revisit.length&&(!terms.length||terms.length>5||terms.some(t=>t.length>32)))throw Error('Specify bounded review terms');
+writeFileSync(url('binding.js'),`export const target=${JSON.stringify(id)}, expires=${Date.now()+1800000}, start=${start}, revisit=${JSON.stringify(revisit)},terms=${JSON.stringify(terms)};\n`);
+writeFileSync(url('client.js'),readFileSync(url('client-source.js'),'utf8').replace('/* extraction */',()=>readFileSync(url('sample.mjs'),'utf8').replace(/^export /gm,'')));
