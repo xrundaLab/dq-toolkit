@@ -1373,7 +1373,8 @@ async function submitForm(f,a){
   }
   const pages=Array.from({length:5},(_,i)=>({title:a['pageTitle'+i]?.trim(),url:a['pageUrl'+i]?.trim(),type:a['pageType'+i]||undefined})).filter(p=>p.title||p.url)
   if(pages.some(p=>!p.title||!p.url))throw Error('宣传链接的名称和 URL 需要成对填写')
-  const data={name:a.name,version:a.version,aud:a.aud,tag:a.tag,desc:a.desc,s:+a.s,c:+a.c,facet:a.facet||'',f:1,url:a.url||'',repo:a.repo||'',tools:a.tools||'',model:a.model||'',duration:a.duration||'',change:a.change||'',p:projectDraft.body?.p,rev:projectDraft.body?.rev,editRev:projectDraft.body?.editRev,showcase:{...(projectDraft.body?.showcase||{}),cover,pages}}
+  const previousShowcase=projectDraft.body?.showcase&&typeof projectDraft.body.showcase==='object'?projectDraft.body.showcase:{}
+  const data={name:a.name,version:a.version,aud:a.aud,tag:a.tag,desc:a.desc,s:+a.s,c:+a.c,facet:a.facet||'',f:1,url:a.url||'',repo:a.repo||'',tools:a.tools||'',model:a.model||'',duration:a.duration||'',change:a.change||'',p:projectDraft.body?.p,rev:projectDraft.body?.rev,editRev:projectDraft.body?.editRev,showcase:{...previousShowcase,cover,pages,videos:Array.isArray(previousShowcase.videos)?previousShowcase.videos:[],images:Array.isArray(previousShowcase.images)?previousShowcase.images:[]}}
   if(+a.s===2){data.target=+a.target;data.promise=a.promise}
   projectLinkRows=pages
   const saved=await api('action',{op:'projectDraftSave',id:a.id,rev:+a.rev,data,key:crypto.randomUUID()})
