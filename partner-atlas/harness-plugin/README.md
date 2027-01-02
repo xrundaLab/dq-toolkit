@@ -22,6 +22,8 @@
 
 插件 `.tgz` 只包含 Harness 侧栏、授权界面和原生会话卡；伙伴星图网页与业务 API 由 `partner-atlas/server.mjs` 提供。每个候选版需成对使用相同版本号：更新业务代码后重启本机服务，再安装同版本插件包。设置页会显示业务服务版本，页面 `<meta name="partner-atlas-version">`、服务 `/api/version` 和插件包 `package.json` 应一致。若版本不一致，先按该候选包附带的服务代码更新并重启，再安装插件，避免旧进程继续返回旧 API 字段。
 
+内网试用插件默认连接 `https://kikisunny-atlas.labs.xrunda.com`；研发本机可在插件配置中覆盖为 `http://127.0.0.1:3030`。`baseUrl` 应是星图根地址，不含 `/app` 或 API 路径。插件只保存连接地址，不包含账号密码或授权令牌。
+
 在仓库根目录可生成 Host 支持的包：
 
 ```sh
@@ -37,7 +39,7 @@ npm pack ./partner-atlas/harness-plugin --pack-destination ./partner-atlas/dist
 - 插件从 Harness `xrunsIdentity` 取得当前 Agent/Client 对应的已认证 `userId` 与 `tenantId`。网页表单不能声明这两个值；插件拒绝没有有效 Harness owner 的工具或 Client 请求。
 - DSH access token 保存在 Harness `ctx.credentials` 的插件专属持久记录，并按 Harness 用户与租户隔离。token 不进入模型结果、浏览器 iframe、普通配置或日志。
 - Agent API 只发 `Authorization: Bearer`，不共享星图 Cookie、账号密码、Host cookie 或模型配置。
-- API 地址默认为 loopback；公网地址必须 HTTPS。模型不能改变服务端地址。
+- API 地址默认为团队内网试用 HTTPS 根地址；本机研发可由安装者覆盖为 loopback。非 loopback 地址必须 HTTPS。模型不能改变服务端地址。
 - 创建草稿返回待确认编号和真人确认链接。读取草稿只返回编号、状态、伙伴名称和任务标题；确认 API 不注册成 Agent 工具。
 
 Harness 原生工具采用 `ctx.tools.register(defineTool(...))`；应用入口采用 `sidebar.panellist`，页面由 `main` slot 承载。主体业务页面仍由 `partner-atlas/server.mjs` 提供。

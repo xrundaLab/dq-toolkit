@@ -4,7 +4,7 @@
 
 ## 本地启动
 
-需要 Node.js 24 或更高版本（使用内置 `node:sqlite`），不需要安装 npm 依赖。服务只绑定 `127.0.0.1`：
+需要 Node.js 24 或更高版本（使用内置 `node:sqlite`），不需要安装 npm 依赖。服务默认只绑定 `127.0.0.1`：
 
 ```sh
 cd partner-atlas
@@ -22,7 +22,9 @@ npm start
 | b | Bailey，协作者 | `atlas-demo-2026` |
 | c | Casey，同组织无关成员 | `atlas-demo-2026` |
 
-首次非 production 启动时自动创建三账号。production 不创建 Demo 用户；首次建号使用 `ATLAS_BOOTSTRAP_LOGIN` 和至少 12 位 `ATLAS_BOOTSTRAP_PASSWORD`，再从网页修改密码。只用于本地演示的密码不能部署到真实服务。
+首次非 production 启动时自动创建三账号，且本地 `a` 账号为开发管理员。production 不创建 Demo 用户；首次建号使用 Coolify secrets 中的 `ATLAS_BOOTSTRAP_LOGIN` 和至少 10 位 `ATLAS_BOOTSTRAP_PASSWORD`，该账号自动成为管理员并必须首次改密。管理员可在设置页创建普通成员，初始密码为该成员的登录邮箱，成员首次登录必须改密；改密后的密码至少 10 位；不提供公开注册。只用于本地演示的密码不能部署到真实服务。
+
+容器部署适配、单个内部试用环境、备份恢复、账号初始化和服务地址配置见 [V0.4.6 内部试用执行清单](docs/v0.4.6-internal-trial.md)。Coolify 从此目录读取 [Dockerfile](Dockerfile)；容器内仅监听应用网络，公网流量由 Coolify HTTPS 反向代理转发。
 
 ## 独立验收步骤
 
@@ -54,9 +56,9 @@ WorkBuddy Skill 源码和真实宿主验收步骤见 [skills/partner-atlas/READM
 
 ## 最小运行保障
 
-- Cookie 为 HttpOnly、SameSite=Strict；生产模式加 Secure。浏览器写请求校验同源 Origin。Agent Bearer 独立鉴权，不读取网页 Cookie。
-- 公网部署必须在 TLS 反向代理后运行，配置 `NODE_ENV=production`、`ATLAS_PUBLIC_URL=https://...` 和独立持久化 `ATLAS_DB=/secure/data/partner-atlas.sqlite`。服务进程只绑定 loopback。
-- 用户在网页可修改密码，至少 12 位；改密撤销同账号的其他会话。账号初始创建由环境变量完成。关键授权/撤权、密码及协作者更改写入 `security_audit`，业务事件保留 actor 和时间。
+- Cookie 为 HttpOnly、SameSite=None、Secure，以支持 Harness 嵌入视图；浏览器写请求校验同源 Origin。Agent Bearer 独立鉴权，不读取网页 Cookie。
+- 远端试用必须在 TLS 反向代理后运行，配置 `NODE_ENV=production`、`ATLAS_PUBLIC_URL=https://...` 和持久卷中的 `ATLAS_DB=/data/partner-atlas.sqlite`。本机默认绑定 loopback；容器使用 `ATLAS_HOST=0.0.0.0`，且端口只接入 Coolify 私网代理。
+- 用户在网页可修改密码，至少 10 位；改密撤销同账号的其他会话。账号初始创建由环境变量完成。关键授权/撤权、密码及协作者更改写入 `security_audit`，业务事件保留 actor 和时间。
 - 备份使用 SQLite 在线快照并运行完整性检查：先停止服务，然后 `node backup.mjs /secure/backup/partner-atlas-YYYYMMDD.sqlite`。恢复时先停止服务，把备份复制到 `ATLAS_DB` 指向的位置，再启动并登录回读。备份盘加密与留存由部署运维配置。
 - Agent API 详见 [agent-api-v1.md](docs/agent-api-v1.md)。
 
