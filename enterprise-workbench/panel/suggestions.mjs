@@ -63,17 +63,25 @@ export async function collect(ctx,{suppressed,progress=[]},controller,notify){
   return {anchor,rows,skipped,release:()=>off.forEach(f=>f())};
  }catch(error){off.forEach(f=>f());throw error}
 }
-function Suggestion({ctx,t,item,busy,feedback,link,open}){
+function Suggestion({ctx,t,item,busy,feedback,link,open,onAccess}){
  const [info,setInfo]=R.useState(null),[edit,setEdit]=R.useState(false),[note,change]=R.useState(item.note||'');
  const valid=R.useRef(false);
- R.useLayoutEffect(()=>watchSource(ctx,item,v=>{valid.current=!!v;setInfo(v)}),[ctx,item.id,item.workspaceId]);
+ R.useLayoutEffect(()=>{
+  const stop=watchSource(ctx,item,v=>{valid.current=!!v;setInfo(v);onAccess(item.id,!!v)});
+  return ()=>{stop();onAccess(item.id,false)};
+ },[ctx,item.id,item.workspaceId,onAccess]);
  if(!info)return null;
  const button=(label,run)=>h('button',{type:'button',onClick:run,disabled:busy},label);
- return h('article',null,h('b',null,item.title),h('small',null,item.stale?t('已有新进展 · 待更新','New progress · refresh'):item.state==='verify'?t('待核实','Verify'):t('建议继续','Suggested'), ' · ',info.workspace,' / ',info.title),
+ return h('details', {className:'xwb-insight'},
+  h('summary',null,h('b',null,item.title),
+   h('small',null,item.stale?t('已有新进展 · 待更新','New progress · refresh'):item.state==='verify'?t('待核实','Verify'):t('建议继续','Suggested'),
+    link?' · '+link.name+(link.title?' / '+link.title:''):item.partner?t(' · 未核实：',' · Unverified: ')+item.partner:'',
+    ' · ',info.workspace,' / ',info.title)),
+  h('div',{className:'xwb-detail'},
   item.note&&h('div',null,t('我的补充：','My update: '),item.note),
   h('div',null,item.stale?t('原进展：','Earlier: '):t('已知进展：','Progress: '),item.progress),
   !item.stale&&h('div',null,t('建议下一步：','Next: '),item.next),
-  h('details',null,h('summary',null,t('会话依据 · 消息序号 ','Evidence · event '),item.seq),h('p',null,'“',item.quote,'”')),
+  h('p',null,t('会话依据 · 消息序号 ','Evidence · event '),item.seq,' · “',item.quote,'”'),
   link?h('div',{className:'xwb-actions'},h('small',null,t('星图匹配：','Atlas: '),link.name,' #',link.partnerId,link.title?` / ${link.title} #${link.opportunityId}`:''),button(t('打开星图','Open Atlas'),()=>open(atlasPanel))):
    item.partner&&h('small',null,t('会话提及 · 未核实：','Mentioned · unverified: '),item.partner),
   !item.stale&&item.lead&&h('p',null,t('潜在线索 · 待核实 · 消息 ','Potential lead · verify · event '),item.leadSeq,' · ',item.lead),
@@ -82,11 +90,16 @@ function Suggestion({ctx,t,item,busy,feedback,link,open}){
    button(t('已有新进展','Update'),()=>setEdit(!edit))),
   edit&&h('form',{onSubmit:async e=>{e.preventDefault();if(await feedback(item,'progress',note))setEdit(false)}},
    h('textarea',{value:note,maxLength:240,placeholder:t('可选：补充一句最新进展，不要填写敏感信息','Optional: add a short non-sensitive note'),onChange:e=>change(e.target.value)}),
-   h('button',{disabled:busy},t('保存进展','Save update'))));
+   h('button',{className:'xwb-primary',disabled:busy},t('保存进展','Save update')))));
 }
-function Suggestions({ctx,t,scope,open,atlas,show}){
+function Suggestions({ctx,t,scope,open,atlas,show,onCount}){
  const [data,setData]=R.useState(null),[busy,setBusy]=R.useState(false),[message,notify]=R.useState('');
  const active=R.useRef(null),loaded=R.useRef(false);
+ const [visible,setVisible]=R.useState(()=>new Set());
+ const onAccess=R.useCallback((id,allowed)=>setVisible(prev=>{
+  if(prev.has(id)===allowed)return prev;
+  const next=new Set(prev);if(allowed)next.add(id);else next.delete(id);return next;
+ }),[]);
  async function perform(op,extra={}){
   if(active.current)return false;
   const controller=new AbortController();active.current=controller;setBusy(true);notify('');
@@ -115,17 +128,20 @@ function Suggestions({ctx,t,scope,open,atlas,show}){
  }
  R.useLayoutEffect(()=>()=>{active.current?.abort();active.current=null},[]);
  R.useEffect(()=>{if(show&&!loaded.current)void perform('read')},[show]);
- if(!show)return null;
+ R.useLayoutEffect(()=>{
+  onCount(data?visible.size:null);
+  return ()=>onCount(null);
+ },[onCount,!!data,visible.size]);
  const links=atlas?.state==='ready'&&atlas.owner&&atlas.owner===data?.atlas?.identity?data.atlas.links:[];
  const feedback=(item,action,note='')=>perform('feedback',{id:item.id,action,note});
- return h('div',{className:'xwb-suggest'},h('header',null,h('b',null,t('智能建议','Suggestions')),
+ return h('div',{className:'xwb-suggest',hidden:!show},h('header',null,h('b',null,t('智能建议','Suggestions')),
   h('button',{type:'button',onClick:()=>busy?active.current?.abort():perform(data?'run':'read')},busy?t('取消','Cancel'):!data?t('重新读取','Reload'):data.at?t('更新建议','Refresh suggestions'):t('智能识别','Find work'))),
   h('small',null,t('不计入未完成。手动识别将向当前会话模型发送最多 10 个其他会话的文字摘录及你的进展补充，消耗一次模型调用。','Not counted. One model call shares excerpts from up to 10 other sessions and your notes with your current model.')),
   !!data?.at&&h('p',null,new Date(data.at).toLocaleString(),' · ',t(`分析 ${data.checked} 个会话`,`Reviewed ${data.checked} conversations`)),
   data?.items.some(i=>i.partner)&&atlas?.state==='ready'&&h('button',{type:'button',disabled:busy,onClick:()=>perform('match')},t('重新核对星图','Check Atlas again')),
   message&&h('p',{role:'status'},message),data?.atlas?.state==='unavailable'&&h('p',null,t('星图暂无法核对，未确认业务关联。','Atlas verification unavailable.')),
-  !!data?.at&&!data.items.length&&h('p',null,t('暂无值得继续的建议。','No suggestions.')),
-  data?.items.map(item=>h(Suggestion,{key:item.id,ctx,t,item,busy,feedback,open,link:links.find(l=>l.id===item.id)})));
+  !!data?.at&&!visible.size&&h('p',null,t('暂无可见建议。','No visible suggestions.')),
+  data?.items.map(item=>h(Suggestion,{key:item.id,ctx,t,item,busy,feedback,open,onAccess,link:links.find(l=>l.id===item.id)})));
 }
 export function failureText(t,code,details={}){
  const zh={

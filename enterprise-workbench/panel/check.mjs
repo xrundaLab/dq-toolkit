@@ -4,6 +4,21 @@ import {readFileSync} from 'node:fs';
 import {apply} from './index.js';
 import {discover,launch,openBusiness,taskOptions} from './actions.mjs';
 import {webHref,webApps} from './preferences.mjs';
+import {filterTodos,openCounts,rankBars} from './contributions.mjs';
+test('open breakdown excludes suggestions, completed items and unavailable providers',()=>{
+ const items=[{id:'1',done:false},{id:'2',done:true}];
+ const providers=[{panelId:'a',state:'ready',items},{panelId:'b',state:'error',items}];
+ const rows=filterTodos(items,providers,'all','open','all',[{source:'task',done:false}]);
+ assert.deepEqual(openCounts([...rows,{source:'suggestion',done:false},{source:'app',done:true}]),{task:1,app:1,self:1,total:3});
+});
+test('rank bars use each category maximum, including ties and zero',()=>{
+ for(const rows of Object.values(JSON.parse(read('demo.json')).ranks)){
+  const max=Math.max(...rows.map(([,v])=>v));
+  for(const [,v,width] of rankBars(rows))assert.ok(Math.abs(parseFloat(width)*max/100-v)<1e-8);
+ }
+ assert.deepEqual(rankBars([['a',0]]),[['a',0,'0%']]);
+ assert.deepEqual(rankBars([['a',1],['b',2],['c',2]]).map(r=>r[2]),['50%','100%','100%']);
+});
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
 const keys=['xruns-knowledge-settings','xruns-creator-templates','conversation','xruns-workbench'];
 function client(){
@@ -69,7 +84,21 @@ test('no demo tools; shortcut references follow tenant and user, not login',asyn
 test('release contains no private shell, model transport or second conversation',()=>{
  const script=read('client.js');assert.match(script,/sidebar\.panellist/);assert.match(script,/name:'main',key/);
  assert.doesNotMatch(script,/iframe|showModal|attachShadow|innerHTML|\.llm\.|localStorage|\/api\/conversation|wb-native|\.session\.prompt/);
- assert.doesNotMatch(read('panel.css'),/100vw|100vh|position:\s*fixed|#[A-Fa-f0-9]{3,8}/);
+ const css=read('panel.css');
+ assert.match(css,/--xwb-brand:#7040D8;/);
+ assert.doesNotMatch(css.replace('--xwb-brand:#7040D8;',''),/100vw|100vh|position:\s*fixed|#[A-Fa-f0-9]{3,8}/);
  assert.equal(read('shared/date.mjs'),read('../date.mjs'));
  const data=JSON.parse(read('demo.json'));assert.equal(data.report.length,5);assert.equal(data.metrics.length,4);assert.equal(Object.keys(data.ranks).length,4);
+});
+test('panel bundle: personal task defaults, separate suggestion count and native disclosure',()=>{
+ const script=read('client.js');
+ assert.match(script,/\[personal,set\]=R.useState\(true\)/);
+ assert.match(script,/\[source,selectSource\]=R.useState\('task'\)/);
+ assert.match(script,/const hasNative=source==='all'\|\|source==='task'/);
+ assert.match(script,/show:hasNative&&areaFilter==='all'&&filter!=='done'/);
+ assert.match(script,/source==='self'&&h\('form',\{className:'xwb-add'/);
+ assert.match(script,/h\('details',\s*\{className:'xwb-insight'\}/);
+ assert.match(script,/visible\.size/);
+ assert.match(script,/valid\.current&&sourceInfo\(ctx,item\)\)ctx\.uiWorkspace\.openSession\(item.id\)/);
+ assert.doesNotMatch(script,/个人资源 · 未接入|会话拟跟进/);
 });
