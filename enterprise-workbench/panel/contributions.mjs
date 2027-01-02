@@ -58,6 +58,17 @@ export function atlasProvider(ctx){
   return {state:'ready',items,owner:after.owner};
  }};
 }
+export function openCounts(rows){
+ const counts={task:0,app:0,self:0,total:0};
+ for(const {source,done} of rows)if(!done&&['task','app','self'].includes(source)){
+  counts[source]++;counts.total++;
+ }
+ return counts;
+}
+export function rankBars(rows){
+ const max=Math.max(0,...rows.map(([,value])=>value));
+ return rows.map(([name,value])=>[name,value,`${max?value/max*100:0}%`]);
+}
 export function filterTodos(local,sources,source,filter,category,native=[]){
  const tasks=[...native,...(local??[]).map(item=>({...item,source:'self'}))];
  for(const {panelId,label,items,state} of sources){

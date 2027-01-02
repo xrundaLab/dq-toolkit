@@ -65,7 +65,9 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
    const nativeState=snapshot?.state??(notice?'error':'loading');
    const rows=snapshot?.rows??[];
    const visible=filterTodos(todo,sources,source,filter,areaFilter,rows);
-   const count=filterTodos(todo,sources,'all','open','all',rows).length;
+   const [suggestionCount,setSuggestionCount]=R.useState(null);
+   const counts=openCounts(filterTodos(todo,sources,'all','open','all',rows));
+   const complete=todo&&nativeState==='ready'&&sources.every(s=>s.state==='ready');
    const hasNative=source==='all'||source==='task';
    const nativeMessage=filter==='done'?t('原生任务不保留已完成历史','No native task history'):
     areaFilter!=='all'?t('原生任务没有业务分类，请切换到全部分类','Select all categories for unclassified native tasks'):
@@ -86,7 +88,12 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
     paused:t('读取已暂停，请刷新','Paused. Refresh to retry.'),timeout:t('查询超时，请刷新','Request timed out. Retry.'),
     identity:t('请打开应用核对登录账号','Check your account in the app'),connect:t('请打开应用授权或重新连接','Connect in the app'),
     denied:t('无读取权限','No read access'),error:t('服务异常，请稍后重试','Service unavailable. Retry later.')};
-   const tasks=h('section',{className:'xwb-tasks'},h('h2',null,t('我的待办','My tasks'),todo&&nativeState==='ready'&&h('small',null,` · ${count} `,t('未完成','open'))),
+   const tasks=h('section',{className:'xwb-tasks'},h('h2',null,t('我的待办','My tasks'),
+    complete&&h('small',null,t(` · ${counts.total} 项未完成`,` · ${counts.total} open`)),
+    suggestionCount!==null&&h('small',null,t(` · ${suggestionCount} 条智能建议`,` · ${suggestionCount} suggestions`))),
+    h('small',{className:'xwb-breakdown'},complete?
+     t(`全部未完成：原生 ${counts.task} · 应用 ${counts.app} · 自建 ${counts.self}`,`All open: native ${counts.task} · apps ${counts.app} · personal ${counts.self}`):
+     t('部分来源尚未就绪，暂不显示总数','Waiting for all sources before showing totals')),
     h('div',{className:'xwb-toolbar'},tabs([['all','全部','All'],['task','任务','Tasks'],['app','应用','Apps'],['self','自建','Personal']],source,selectSource),
     h('div',{className:'xwb-actions'},
      h('select',{value:filter,'aria-label':t('待办状态','Status'),onChange:e=>selectFilter(e.target.value)},
@@ -108,7 +115,7 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
       source==='all'&&areaFilter==='all'&&filter!=='done'&&nativeMessage?null:
       source==='app'&&!sources.length?h('p',null,t('暂无应用待办来源','No app sources')):
       (source==='self'||!sources.length||sources.some(s=>s.state==='ready'))&&h('p',null,t('当前筛选暂无正式待办','No matching tasks')))),
-    loginScope&&h(Suggestions,{key:loginScope,ctx,t,scope:loginScope,open,atlas:sources.find(s=>s.panelId==='xruns-partner-atlas-main'),show:hasNative&&areaFilter==='all'&&filter!=='done'}),
+    loginScope&&h(Suggestions,{key:loginScope,ctx,t,scope:loginScope,open,onCount:setSuggestionCount,atlas:sources.find(s=>s.panelId==='xruns-partner-atlas-main'),show:hasNative&&areaFilter==='all'&&filter!=='done'}),
     source==='self'&&h('form',{className:'xwb-add',onSubmit:e=>{e.preventDefault();if(draft.trim())void request('add',{text:draft.trim(),area,due})}},
      h('input',{value:draft,disabled:saving||!todo,maxLength:500,'aria-label':t('新增个人待办','Add a personal task'),placeholder:t('新增个人待办','Add a personal task'),onChange:e=>edit(e.target.value)}),
      h('select',{value:area,'aria-label':t('分类','Category'),onChange:e=>category(e.target.value)},h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习与成长','Learning & growth'))),
@@ -121,7 +128,9 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
     h('button',{disabled:busy,onClick:()=>task('report',data.report.map(([name,,body])=>name+'：'+body).join('\n'))},t('在会话中整理','Prepare in chat')));
    const ranks=h('section',null,h('h2',null,t('使用排行 · 昨日示例','Usage · Sample')),
     tabs([['active','应用日活','Active'],['model','模型成本','Model'],['app','应用成本','App'],['github','GitHub 项目','GitHub']],rank,selectRank),
-    h('div',{className:'xwb-list'},data.ranks[rank].map(([name,value],i)=>h('div',{key:name,className:'xwb-row'},h('small',null,i+1),h('span',null,name),h('b',null,rank==='github'?value+' PR':rank==='active'?value+t(' 人',' users'):'¥'+value.toFixed(2))))));
+    h('div',{className:'xwb-list'},rankBars(data.ranks[rank]).map(([name,value,width],i)=>h('div',{key:name,className:'xwb-row xwb-rank'},
+     h('small',null,i+1),h('span',null,name,h('span',{className:'xwb-track','aria-hidden':true},h('i',{style:{width}}))),
+     h('b',null,rank==='github'?value+' PR':rank==='active'?value+t(' 人',' users'):'¥'+value.toFixed(2))))));
    const quick=h(Shortcuts,{key:scope.current,ctx,t,apps,renderFactorySlot,task,busy,prefs,saving,open,save:groups=>request('prefs',{groups})});
    return h('div',{ref:panel,className:'xwb-root','data-view':personal?'personal':'team',style:{colorScheme:scheme}},h('style',null,css),
     h('div',{className:'xwb-scroll'},h('div',{className:'xwb-page'},
@@ -134,8 +143,8 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
       h('div',{className:'xwb-grid'},h('div',null,daily,quick,ranks),h('div',null,tasks)))),
     h('form',{className:'xwb-launch',onSubmit:e=>{e.preventDefault();task('general',input)}},
      h('textarea',{value:input,maxLength:3000,rows:2,'aria-label':t('任务内容','Task'),onChange:e=>type(e.target.value),placeholder:t('描述任务，在原生会话中核对后发送','Describe a task and review it in chat')}),
-     h('button',{className:'xwb-primary',disabled:busy||!input.trim(),type:'submit'},t('进入会话','Open chat')),
-     h('small',{role:'status'},busy?t('正在打开原生会话…','Opening chat…'):error||t('如已有草稿，将追加任务。请核对内容与附件后发送。','Appends to existing drafts. Review text and attachments before sending.'))));
+     h('small',{role:'status'},busy?t('正在打开原生会话…','Opening chat…'):error||t('追加到已有草稿，核对后再发送。','Appends to drafts. Review before sending.')),
+     h('button',{className:'xwb-primary',disabled:busy||!input.trim(),type:'submit'},t('进入会话','Open chat'))));
   }
   ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key},Panel));
   ctx.slots.inject('sidebar.panellist',()=>ctx.slots.register({name:'sidebar.panellist',id:key,order:-10,label:()=>t('工作台','Workbench')},

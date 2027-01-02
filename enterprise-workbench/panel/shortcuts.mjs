@@ -23,6 +23,17 @@ function defaults(apps,t){
  }
  return groups;
 }
+function sceneIcon(ref){
+ const paths={
+  'task:create':'M4 20l5-1L21 7l-4-4L5 15z M14 6l4 4',
+  'task:review':'M7 6l-5 6 5 6 M17 6l5 6-5 6 M14 3l-4 18',
+  'task:customer':'M3 7h18v13H3z M8 7V4h8v3 M3 11l9 3 9-3 M12 13v3',
+  'task:meeting':'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 20a8 6 0 0 1 16 0 M18 5q6 3 0 6 M19 14q3 1 3 5',
+  'task:research':'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6'
+ };
+ return h('svg',{width:19,height:19,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},
+  h('path',{d:paths[ref]||'M3 6h7l2 3h9v11H3z'}));
+}
 function Shortcuts({ctx,t,apps,renderFactorySlot,task,busy,prefs,save,saving,open}){
  const [draft,edit]=R.useState(null),[error,warn]=R.useState('');
  const groups=draft??prefs.groups??defaults(apps,t);
@@ -50,7 +61,7 @@ function Shortcuts({ctx,t,apps,renderFactorySlot,task,busy,prefs,save,saving,ope
  function launch(ref){
   const item=entries.get(ref);if(!item)return null;
   const props={key:ref,className:'xwb-link'};
-  const children=[item.icon(),item.label];
+  const children=[h('span',{'aria-hidden':true},item.icon()),h('span',null,item.label),h('span',{'aria-hidden':true},'›')];
   return item.href?h('a',{...props,href:item.href,target:'_blank',rel:'noopener noreferrer',title:item.href},...children):
    h('button',{...props,onClick:item.run,disabled:item.disabled},...children);
  }
@@ -69,6 +80,7 @@ function Shortcuts({ctx,t,apps,renderFactorySlot,task,busy,prefs,save,saving,ope
    btn(t('管理','Manage'),()=>edit(structuredClone(groups)),!prefs.canSave)),
   !prefs.canSave&&h('small',null,t('偏好暂不可保存','Preferences unavailable')),
   draft?h('fieldset',{disabled:saving,className:'xwb-edit'},groups.map(editor),btn(t('＋ 新分组','＋ New group'),()=>change(a=>a.push({name:'',refs:[]})),groups.length>=20),h('small',{role:'alert'},error)):
-   groups.map(({name,refs})=>refs.some(ref=>entries.has(ref))&&h('div',{className:'xwb-group',key:name},h('small',null,name),h('div',{className:'xwb-actions'},refs.map(launch)))),
+   h('div',{className:'xwb-scenes'},groups.map(({name,refs})=>refs.some(ref=>entries.has(ref))&&
+    h('div',{className:'xwb-scene',key:name},h('h3',null,sceneIcon(refs.find(ref=>ref.startsWith('task:'))),name),refs.map(launch)))),
   !draft&&![...used].some(ref=>entries.has(ref))&&h('p',null,t('通过管理添加常用入口。','Choose Manage to add shortcuts.')));
 }

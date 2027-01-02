@@ -57,18 +57,31 @@
 .xwb-detail textarea{flex:1 1 100%}
 .xwb-group{margin-top:10px;padding-top:8px;border-top:var(--xwb-line)}
 .xwb-group .xwb-actions{margin-top:4px;gap:8px}
-.xwb-root .xwb-link{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;text-decoration:none;font-size:13px}
+.xwb-scenes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin-top:14px}
+.xwb-scene{padding:10px;border:var(--xwb-line);border-radius:10px;background:var(--dsw-alias-bg-base)}
+.xwb-scene h3{display:flex;align-items:center;gap:9px;margin:0 0 5px;padding:0 4px 9px;border-bottom:var(--xwb-line);font-size:15px;font-weight:600}
+.xwb-scene h3 svg{flex:none;width:31px;height:31px;padding:6px;border-radius:8px;color:var(--xwb-accent);background:var(--xwb-soft)}
+.xwb-root .xwb-scene .xwb-link{display:grid;grid-template-columns:18px minmax(0,1fr) 12px;align-items:center;text-align:left;gap:8px;padding:6px;width:100%;border:none;text-decoration:none;font-size:13px}
+.xwb-link>span:first-child{display:grid;place-items:center;color:var(--xwb-accent)}
+.xwb-link>span:last-child{font-size:19px;line-height:1;color:var(--dsw-alias-label-secondary)}
+.xwb-breakdown{display:block;margin:-6px 0 12px}
+.xwb-rank{display:grid;grid-template-columns:22px 1fr minmax(62px,auto);font-variant-numeric:tabular-nums}
+.xwb-rank b{text-align:right;font-weight:500}
+.xwb-track,.xwb-track i{display:block;height:4px;border-radius:4px;background:var(--xwb-soft)}
+.xwb-track{margin-top:5px}.xwb-track i{background:var(--xwb-accent)}
 .xwb-edit{padding:0;margin:0;border:none}
 .xwb-edit .xwb-group>select{margin:8px 0}
 .xwb-edit .xwb-row>select{max-width:40%}
 .xwb-root textarea{resize:vertical;max-height:140px}
-.xwb-root .xwb-launch{width:min(100%,1080px);margin:0 auto;flex:none;max-height:42%;overflow:auto;padding:14px 24px;gap:8px 14px;border-top:var(--xwb-line)}
-.xwb-launch textarea{flex:1 1 240px;min-height:64px;border-radius:12px;padding:10px 14px;line-height:1.5}
-.xwb-launch button{min-height:40px;padding:8px 18px}
-.xwb-launch small{width:100%}
+.xwb-root .xwb-launch{width:min(calc(100% - 32px),1024px);margin:10px auto 16px;flex:none;max-height:42%;overflow:auto;padding:12px 14px;gap:8px 14px;border:1px solid color-mix(in srgb,var(--xwb-accent) 50%,var(--dsw-alias-border-l2));border-radius:16px;background:var(--dsw-alias-bg-layer-1)}
+.xwb-root .xwb-launch:focus-within{border-color:var(--xwb-accent);box-shadow:0 0 0 3px var(--xwb-soft)}
+.xwb-root .xwb-launch textarea{flex:1 1 100%;min-height:50px;border:0;background:transparent;padding:3px 4px;line-height:1.5;outline:none}
+.xwb-launch small{flex:1 1 135px;padding-left:4px}
+.xwb-root .xwb-launch button{min-height:36px;padding:6px 18px;margin-left:auto;border-radius:10px}
+.xwb-root .xwb-launch button:disabled{background:var(--dsw-alias-bg-layer-2);cursor:not-allowed}
 @container(max-width:800px){
  .xwb-grid{grid-template-columns:minmax(0,1fr)}.xwb-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
  .xwb-page,.xwb-root .xwb-launch{padding:14px}.xwb-root section{padding:12px}.xwb-root h1{font-size:19px}
  .xwb-grid>div:first-child{display:contents}.xwb-grid>div:first-child>section:last-child{order:1}
 }
-@container(max-width:420px){.xwb-root .xwb-launch{justify-content:flex-end}.xwb-launch textarea{flex-basis:100%}.xwb-root .xwb-tabs button{padding-inline:6px}}
+@container(max-width:420px){.xwb-root .xwb-tabs button{padding-inline:6px}}

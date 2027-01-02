@@ -1,5 +1,5 @@
 {
-  "name":"@local/xruns-workbench-panel","version":"0.7.1-rc.1","private":true,"type":"module",
+  "name":"@local/xruns-workbench-panel","version":"0.7.1-rc.2","private":true,"type":"module",
   "description":"Native team and personal dashboard for Harness Desktop",
   "exports":{".":"./index.js","./client":"./client.js","./package.json":"./package.json","./icon":"./icon.svg","./locale/*.json":"./locale/*.json"},
   "files":["index.js","client.js","insight-host.mjs","insight-model.mjs","preferences.mjs","shared/date.mjs","shared/sample.mjs","icon.svg","locale","cordis.patch.yml","README.md"],

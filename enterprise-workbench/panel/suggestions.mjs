@@ -92,7 +92,7 @@ function Suggestion({ctx,t,item,busy,feedback,link,open,onAccess}){
    h('textarea',{value:note,maxLength:240,placeholder:t('可选：补充一句最新进展，不要填写敏感信息','Optional: add a short non-sensitive note'),onChange:e=>change(e.target.value)}),
    h('button',{className:'xwb-primary',disabled:busy},t('保存进展','Save update')))));
 }
-function Suggestions({ctx,t,scope,open,atlas,show}){
+function Suggestions({ctx,t,scope,open,atlas,show,onCount}){
  const [data,setData]=R.useState(null),[busy,setBusy]=R.useState(false),[message,notify]=R.useState('');
  const active=R.useRef(null),loaded=R.useRef(false);
  const [visible,setVisible]=R.useState(()=>new Set());
@@ -128,10 +128,13 @@ function Suggestions({ctx,t,scope,open,atlas,show}){
  }
  R.useLayoutEffect(()=>()=>{active.current?.abort();active.current=null},[]);
  R.useEffect(()=>{if(show&&!loaded.current)void perform('read')},[show]);
- if(!show)return null;
+ R.useLayoutEffect(()=>{
+  onCount(data?visible.size:null);
+  return ()=>onCount(null);
+ },[onCount,!!data,visible.size]);
  const links=atlas?.state==='ready'&&atlas.owner&&atlas.owner===data?.atlas?.identity?data.atlas.links:[];
  const feedback=(item,action,note='')=>perform('feedback',{id:item.id,action,note});
- return h('div',{className:'xwb-suggest'},h('header',null,h('b',null,t('智能建议','Suggestions'),data&&` · ${visible.size}`),
+ return h('div',{className:'xwb-suggest',hidden:!show},h('header',null,h('b',null,t('智能建议','Suggestions')),
   h('button',{type:'button',onClick:()=>busy?active.current?.abort():perform(data?'run':'read')},busy?t('取消','Cancel'):!data?t('重新读取','Reload'):data.at?t('更新建议','Refresh suggestions'):t('智能识别','Find work'))),
   h('small',null,t('不计入未完成。手动识别将向当前会话模型发送最多 10 个其他会话的文字摘录及你的进展补充，消耗一次模型调用。','Not counted. One model call shares excerpts from up to 10 other sessions and your notes with your current model.')),
   !!data?.at&&h('p',null,new Date(data.at).toLocaleString(),' · ',t(`分析 ${data.checked} 个会话`,`Reviewed ${data.checked} conversations`)),
