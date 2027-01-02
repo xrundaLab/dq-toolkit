@@ -15,14 +15,14 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
   }
   function Dashboard({scheme,renderFactorySlot}){
    const apps=useApps(ctx),[prefs,setPrefs]=R.useState({});
-   const [personal,set]=R.useState(false),[input,type]=R.useState(''),[error,warn]=R.useState('');
+   const [personal,set]=R.useState(true),[input,type]=R.useState(''),[error,warn]=R.useState('');
    const [busy,lock]=R.useState(false);
    const [rank,selectRank]=R.useState('active'),[filter,selectFilter]=R.useState('open');
-   const [source,selectSource]=R.useState('all'),[areaFilter,selectArea]=R.useState('all');
+   const [source,selectSource]=R.useState('task'),[areaFilter,selectArea]=R.useState('all');
    const [todo,update]=R.useState(null),[draft,edit]=R.useState(''),[area,category]=R.useState('work'),[due,date]=R.useState('');
    const [saving,save]=R.useState(false),[notice,setNotice]=R.useState('');
    const life=R.useRef(),pending=R.useRef(null),scope=R.useRef(null);
-   function reset(){scope.current=null;setPrefs({});update(null);edit('');date('');type('');set(false);warn('')}
+   function reset(){scope.current=null;setPrefs({});update(null);edit('');date('');type('');set(true);selectSource('task');warn('')}
    async function request(op='read',body={}){
     if(pending.current&&(op==='read'||pending.current.op!=='read'))return;
     const token={op};pending.current=token;
@@ -53,7 +53,6 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
    function open(id){
     try{if(!openBusiness(ctx,id))throw Error()}catch{warn(t('应用已不可用','App unavailable'))}
    }
-   const action=(id,zh,en)=>h('button',{disabled:busy,onClick:()=>task(id)},t(zh,en));
    const tabs=(rows,current,change)=>h('div',{className:'xwb-tabs'},rows.map(([id,zh,en])=>h('button',{key:id,'aria-pressed':current===id,onClick:()=>change(id)},t(zh,en))));
    const [revision,refresh]=R.useReducer(n=>n+1,0);
    const panel=R.useRef(null);
@@ -85,39 +84,37 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
    }
    const states={loading:t('正在检查授权…','Checking connection…'),upgrade:t('已授权，当前插件版本尚未提供待办接口','Connected; tasks require a plugin update'),
     paused:t('读取已暂停，请刷新','Paused. Refresh to retry.'),timeout:t('查询超时，请刷新','Request timed out. Retry.'),
-    ready:t('已连接','Connected'),identity:t('请打开应用核对登录账号','Check your account in the app'),connect:t('请打开应用授权或重新连接','Connect in the app'),
+    identity:t('请打开应用核对登录账号','Check your account in the app'),connect:t('请打开应用授权或重新连接','Connect in the app'),
     denied:t('无读取权限','No read access'),error:t('服务异常，请稍后重试','Service unavailable. Retry later.')};
-   const tasks=h('section',null,h('h2',null,t('我的待办','My tasks'),todo&&nativeState==='ready'&&h('small',null,` · ${count} `,t('未完成','open'))),
-    tabs([['all','全部','All'],['task','任务','Tasks'],['app','应用','Apps'],['self','自建','Personal']],source,selectSource),
-    h('div',{className:'xwb-actions',style:{marginTop:8}},
+   const tasks=h('section',{className:'xwb-tasks'},h('h2',null,t('我的待办','My tasks'),todo&&nativeState==='ready'&&h('small',null,` · ${count} `,t('未完成','open'))),
+    h('div',{className:'xwb-toolbar'},tabs([['all','全部','All'],['task','任务','Tasks'],['app','应用','Apps'],['self','自建','Personal']],source,selectSource),
+    h('div',{className:'xwb-actions'},
      h('select',{value:filter,'aria-label':t('待办状态','Status'),onChange:e=>selectFilter(e.target.value)},
       h('option',{value:'open'},t('待完成','Open')),h('option',{value:'done'},t('已完成','Done')),h('option',{value:'all'},t('全部','All'))),
      h('select',{value:areaFilter,'aria-label':t('筛选分类','Filter category'),onChange:e=>selectArea(e.target.value)},
-      h('option',{value:'all'},t('全部分类','All categories')),h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习与成长','Learning & growth')))),
-    (source==='app'||source==='all')&&sources.map(s=>h('div',{className:'xwb-row',style:{flexWrap:'wrap'},key:s.panelId},
-     h('span',null,h('small',{role:'status'},s.label,' · ',s.state==='ready'&&!s.items.length?t('已连接，暂无待办','Connected, no tasks'):states[s.state])),
-     s.scene&&s.state==='ready'&&h('button',{onClick:()=>task(s.scene,input),disabled:busy},t('会话拟跟进','Draft in chat')),
-     h('button',{onClick:()=>open(s.panelId)},t('打开','Open')),h('button',{onClick:refresh},t('刷新','Refresh')),
-     source==='app'&&s.guidance&&s.state==='ready'&&s.items.length>0&&h('small',{style:{flexBasis:'100%'}},t(...s.guidance)))),
+      h('option',{value:'all'},t('全部分类','All categories')),h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习与成长','Learning & growth'))),
+     (source==='app'||source==='all')&&h('button',{onClick:refresh},t('刷新应用待办','Refresh app tasks')))),
+    (source==='app'||source==='all')&&sources.filter(s=>s.state!=='ready').map(s=>
+     h('small',{key:s.panelId,role:'status'},s.label,' · ',states[s.state])),
     (source==='task'||(hasNative&&filter!=='done'&&areaFilter==='all'))&&nativeMessage&&h('small',{role:'status'},nativeMessage),
     h('div',{className:'xwb-list'},visible.map(x=>x.source==='task'?nativeRow(x):x.source==='app'?h('div',{key:x.id,className:'xwb-row'},
      h('span',null,h(x.done?'s':'b',null,x.text),h('br'),h('small',null,x.label,t(' · 任务 #',' · Task #'),x.sourceId,' · ',x.done?t('已完成','Done'):t('待完成','Open'),' · ',x.due||t('无截止日期','No deadline'))),
      h('button',{onClick:()=>open(x.panelId)},t('去应用处理','Open source'))):h('div',{key:x.id,className:'xwb-row'},h('label',null,
      h('input',{type:'checkbox',checked:x.done,disabled:saving,onChange:()=>request('set',{id:x.id,done:!x.done})}),
-      h(x.done?'s':'span',null,x.text),h('small',null,' · ',x.area==='learning'?t('学习与成长','Learning & growth'):t('工作','Work'),x.due?' · '+x.due:'')),
+      h('span',null,h(x.done?'s':'b',null,x.text),h('br'),h('small',null,t('自建 · ','Personal · '),x.done?t('已完成','Done'):t('待完成','Open'),' · ',x.area==='learning'?t('学习与成长','Learning & growth'):t('工作','Work'),x.due?' · '+x.due:''))),
      h('button',{disabled:busy,onClick:()=>task('todo','',x)},t('拆解','Plan')),
      h('button',{disabled:saving,onClick:()=>request('remove',{id:x.id})},t('移除','Remove')))),
      !visible.length&&todo&&(source==='task'?!nativeMessage&&h('p',null,t('当前没有原生待处理请求','No native requests')):
       source==='all'&&areaFilter==='all'&&filter!=='done'&&nativeMessage?null:
       source==='app'&&!sources.length?h('p',null,t('暂无应用待办来源','No app sources')):
-      (source==='self'||!sources.length||sources.some(s=>s.state==='ready'&&s.items.length))&&h('p',null,t('当前筛选暂无待办','No matching tasks')))),
-    loginScope&&h(Suggestions,{key:loginScope,ctx,t,scope:loginScope,open,atlas:sources.find(s=>s.panelId==='xruns-partner-atlas-main'),show:source==='task'&&areaFilter==='all'&&filter!=='done'}),
-    h('form',{className:'xwb-add',onSubmit:e=>{e.preventDefault();if(draft.trim())void request('add',{text:draft.trim(),area,due})}},
+      (source==='self'||!sources.length||sources.some(s=>s.state==='ready'))&&h('p',null,t('当前筛选暂无正式待办','No matching tasks')))),
+    loginScope&&h(Suggestions,{key:loginScope,ctx,t,scope:loginScope,open,atlas:sources.find(s=>s.panelId==='xruns-partner-atlas-main'),show:hasNative&&areaFilter==='all'&&filter!=='done'}),
+    source==='self'&&h('form',{className:'xwb-add',onSubmit:e=>{e.preventDefault();if(draft.trim())void request('add',{text:draft.trim(),area,due})}},
      h('input',{value:draft,disabled:saving||!todo,maxLength:500,'aria-label':t('新增个人待办','Add a personal task'),placeholder:t('新增个人待办','Add a personal task'),onChange:e=>edit(e.target.value)}),
      h('select',{value:area,'aria-label':t('分类','Category'),onChange:e=>category(e.target.value)},h('option',{value:'work'},t('工作','Work')),h('option',{value:'learning'},t('学习与成长','Learning & growth'))),
      h('input',{type:'date',value:due,'aria-label':t('截止日期','Due date'),onChange:e=>date(e.target.value)}),
-     h('button',{disabled:!todo||saving||!draft.trim()},t('添加','Add'))),
-    h('small',{role:'status'},notice||t('自建待办限本次登录；应用待办请到来源处理。','Personal entries last for this login. Manage app tasks at source.')));
+     h('button',{className:'xwb-primary',disabled:!todo||saving||!draft.trim()},t('添加','Add'))),
+    (notice||source==='self')&&h('small',{role:'status'},notice||t('自建待办仅保留至退出登录或插件重载。','Personal tasks last until sign-out or plugin reload.')));
    const metrics=h('div',{className:'xwb-metrics'},data.metrics.map(([title,value])=>h('section',{key:title},h('small',null,title),h('strong',null,value))));
    const daily=h('section',null,h('h2',null,t('团队日报 · 示例','Team brief · Sample')),
     data.report.map(([name,id,body])=>h('article',{key:id},h('b',null,name),h('p',null,body))),
@@ -126,18 +123,18 @@ window.__ModuleLoader__.load({id:'@local/xruns-workbench-panel',factory(require)
     tabs([['active','应用日活','Active'],['model','模型成本','Model'],['app','应用成本','App'],['github','GitHub 项目','GitHub']],rank,selectRank),
     h('div',{className:'xwb-list'},data.ranks[rank].map(([name,value],i)=>h('div',{key:name,className:'xwb-row'},h('small',null,i+1),h('span',null,name),h('b',null,rank==='github'?value+' PR':rank==='active'?value+t(' 人',' users'):'¥'+value.toFixed(2))))));
    const quick=h(Shortcuts,{key:scope.current,ctx,t,apps,renderFactorySlot,task,busy,prefs,saving,open,save:groups=>request('prefs',{groups})});
-   return h('div',{ref:panel,className:'xwb-root',style:{colorScheme:scheme}},h('style',null,css),
+   return h('div',{ref:panel,className:'xwb-root','data-view':personal?'personal':'team',style:{colorScheme:scheme}},h('style',null,css),
     h('div',{className:'xwb-scroll'},h('div',{className:'xwb-page'},
      h('header',null,h('h1',null,personal?t('个人工作台','Personal workbench'):t('团队工作台','Team workbench')),
       h('select',{'aria-label':t('切换工作台','Switch view'),value:personal?'personal':'team',onChange:e=>set(e.target.value==='personal')},
        h('option',{value:'team'},t('团队','Team')),h('option',{value:'personal'},t('个人','Personal')))),
      !personal&&h('small',null,t('指标、日报及排行为示例，应用入口使用当前宿主。','Metrics, brief and ranking are samples. App links use Harness.')),
      !personal&&metrics,
-     personal?h(R.Fragment,null,tasks,h('section',null,h('h2',null,t('学习与成长','Learning')),h('div',{className:'xwb-actions'},action('learning','制定学习计划','Plan learning'),h('button',{disabled:true},t('个人资源 · 未接入','Resources · Unavailable')))),quick):
-      h('div',{className:'xwb-grid'},h('div',null,quick,daily),h('div',null,tasks,ranks)))),
+     personal?h(R.Fragment,null,tasks,quick):
+      h('div',{className:'xwb-grid'},h('div',null,daily,quick,ranks),h('div',null,tasks)))),
     h('form',{className:'xwb-launch',onSubmit:e=>{e.preventDefault();task('general',input)}},
      h('textarea',{value:input,maxLength:3000,rows:2,'aria-label':t('任务内容','Task'),onChange:e=>type(e.target.value),placeholder:t('描述任务，在原生会话中核对后发送','Describe a task and review it in chat')}),
-     h('button',{disabled:busy||!input.trim(),type:'submit'},t('进入会话','Open chat')),
+     h('button',{className:'xwb-primary',disabled:busy||!input.trim(),type:'submit'},t('进入会话','Open chat')),
      h('small',{role:'status'},busy?t('正在打开原生会话…','Opening chat…'):error||t('如已有草稿，将追加任务。请核对内容与附件后发送。','Appends to existing drafts. Review text and attachments before sending.'))));
   }
   ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key},Panel));
