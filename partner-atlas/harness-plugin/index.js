@@ -7,7 +7,7 @@ export const name = 'xruns-partner-atlas'
 export const inject = ['tools', 'credentials', 'connection', 'xrunsIdentity']
 
 export const Config = Schema.object({
-  baseUrl: Schema.string().default('http://127.0.0.1:3030'),
+  baseUrl: Schema.string().default('https://kikisunny-atlas.labs.xrunda.com'),
 })
 
 export function apply(ctx, config) {

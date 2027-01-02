@@ -73,7 +73,7 @@ test('production bootstrap, admin member creation, one-time password change and 
 test('release version is public and list responses expose existing filter fields', async t => {
   const app=await runningApp();t.after(()=>app.stop())
   const version=await request(app.base,'/api/version')
-  assert.equal(version.status,200);assert.equal(version.data.version,'0.4.6-rc.1')
+  assert.equal(version.status,200);assert.equal(version.data.version,'0.4.6-rc.2')
   const a=await login(app.base,'a')
   const customer=await request(app.base,'/api/customers',{method:'POST',cookie:a,body:{name:'筛选字段样例',relationship_status:'active'}})
   assert.equal(customer.status,201)
