@@ -11,7 +11,7 @@ const json = (res, status, body, headers = {}) => {
 }
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code: code || ({401:'unauthorized',403:'forbidden',404:'not_found',409:'conflict'}[status] || 'invalid_request') })
 const cookieName = 'atlas_session'
-const APP_VERSION = '0.4.6-rc.2'
+const APP_VERSION = '0.4.6-rc.3'
 const statusName=value=>({inquiry:'待了解',qualified:'需求沟通',proposal:'方案准备',quoted:'已报价',negotiation:'商务确认',won:'已成交',paused:'暂缓',lost:'丢单',cancelled:'已取消',unsigned:'未签署',signing:'签署中',signed:'已签署',not_applicable:'不涉及',uninvoiced:'未开票',partial:'部分完成',complete:'全部完成',unpaid:'未回款',not_started:'待启动',in_progress:'实施中',acceptance:'待验收',delivered:'已交付',ended:'已结束'}[value]||value||'未安排')
 
 export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !== 'production' } = {}) {
@@ -219,7 +219,7 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
       }
       const actor = requireActor(req, db)
       if(actor.must_change_password&&!((req.method==='GET'&&path==='/api/me')||(req.method==='POST'&&path==='/api/account/password')))throw fail(403,'首次登录请先修改密码','password_change_required')
-      if(req.method==='POST'&&path==='/api/account/password'){const body=await readBody(req),user=db.prepare('SELECT * FROM user WHERE id=?').get(actor.id);if(!verifyPassword(String(body.current_password||''),user.password_hash))throw fail(403,'当前密码不正确');const next=required(String(body.new_password||''),'新密码不能为空');if(next.length<12)throw fail(400,'新密码至少需要 12 位');db.prepare('UPDATE user SET password_hash=?,must_change_password=0 WHERE id=?').run(passwordHash(next),actor.id);db.prepare('UPDATE session SET revoked_at=? WHERE user_id=? AND token_hash<>? AND revoked_at IS NULL').run(Date.now(),actor.id,hash(readCookie(req,cookieName)));db.prepare('INSERT INTO security_audit(actor_id,action,target) VALUES(?,?,?)').run(actor.id,'password.changed',`user:${actor.id}`);return json(res,200,{updated:true})}
+      if(req.method==='POST'&&path==='/api/account/password'){const body=await readBody(req),user=db.prepare('SELECT * FROM user WHERE id=?').get(actor.id);if(!verifyPassword(String(body.current_password||''),user.password_hash))throw fail(403,'当前密码不正确');const next=required(String(body.new_password||''),'新密码不能为空');if(next.length<10)throw fail(400,'新密码至少需要 10 位');db.prepare('UPDATE user SET password_hash=?,must_change_password=0 WHERE id=?').run(passwordHash(next),actor.id);db.prepare('UPDATE session SET revoked_at=? WHERE user_id=? AND token_hash<>? AND revoked_at IS NULL').run(Date.now(),actor.id,hash(readCookie(req,cookieName)));db.prepare('INSERT INTO security_audit(actor_id,action,target) VALUES(?,?,?)').run(actor.id,'password.changed',`user:${actor.id}`);return json(res,200,{updated:true})}
       if (req.method === 'GET' && path === '/api/me') return json(res, 200, { id: actor.id, name: actor.display_name, login: actor.login, is_admin: !!actor.is_admin, must_change_password: !!actor.must_change_password })
       const projectDetail=path.match(/^\/api\/projects\/(\d+)$/)
       if(projectDetail&&req.method==='GET'){
@@ -295,11 +295,11 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
         if(login.length<2||login.length>64)throw fail(400,'账号长度须为 2 到 64 个字符')
         if(displayName.length>80)throw fail(400,'成员姓名不能超过 80 个字符')
         if(db.prepare('SELECT 1 FROM user WHERE login=?').get(login))throw fail(409,'账号已存在','login_conflict')
-        const temporaryPassword=randomBytes(18).toString('base64url')
-        const result=db.prepare('INSERT INTO user(login,display_name,password_hash,organization_id,is_admin,must_change_password) VALUES(?,?,?,?,0,1)').run(login,displayName,passwordHash(temporaryPassword),actor.organization_id)
+        const initialPassword=login
+        const result=db.prepare('INSERT INTO user(login,display_name,password_hash,organization_id,is_admin,must_change_password) VALUES(?,?,?,?,0,1)').run(login,displayName,passwordHash(initialPassword),actor.organization_id)
         const id=Number(result.lastInsertRowid)
         db.prepare('INSERT INTO security_audit(actor_id,action,target) VALUES(?,?,?)').run(actor.id,'account.created',`user:${id}`)
-        return json(res,201,{user:{id,login,display_name:displayName,is_admin:false,must_change_password:true},temporary_password:temporaryPassword})
+        return json(res,201,{user:{id,login,display_name:displayName,is_admin:false,must_change_password:true}})
       }
       if (req.method === 'GET' && path === '/api/customers') {
         const q = `%${url.searchParams.get('q') || ''}%`
