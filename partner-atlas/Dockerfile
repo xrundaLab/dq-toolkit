@@ -6,6 +6,9 @@ ENV NODE_ENV=production \
     ATLAS_DB=/data/partner-atlas.sqlite
 
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 COPY --chown=node:node server.mjs backup.mjs ./
 COPY --chown=node:node public ./public
 RUN mkdir -p /data && chown node:node /data /app
