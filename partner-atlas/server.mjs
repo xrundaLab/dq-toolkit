@@ -214,9 +214,10 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
       if (req.method === 'GET' && path === '/api/me') return json(res, 200, { id: actor.id, name: actor.display_name, login: actor.login })
       const projectDetail=path.match(/^\/api\/projects\/(\d+)$/)
       if(projectDetail&&req.method==='GET'){
-        const p=db.prepare(`SELECT p.*,c.name customer_name,c.owner_id customer_owner FROM project p JOIN customer c ON c.id=p.customer_id WHERE p.id=? AND p.archived_at IS NULL`).get(Number(projectDetail[1]))
+        const p=db.prepare(`SELECT p.*,c.name customer_name,c.owner_id customer_owner,u.display_name owner_name FROM project p JOIN customer c ON c.id=p.customer_id LEFT JOIN user u ON u.id=p.owner_id WHERE p.id=? AND p.archived_at IS NULL`).get(Number(projectDetail[1]))
         if(!p||!canAccess(db,actor.id,p.customer_id))throw fail(404,'项目不存在')
-        p.opportunity=p.opportunity_id?db.prepare('SELECT * FROM opportunity WHERE id=?').get(p.opportunity_id):null
+        p.opportunity=p.opportunity_id?db.prepare('SELECT id,title,stage,contract_status,invoice_status,payment_status,next_step FROM opportunity WHERE id=? AND customer_id=? AND archived_at IS NULL').get(p.opportunity_id,p.customer_id):null
+        p.tasks=p.opportunity_id?db.prepare(`SELECT t.*,u.display_name assignee_name,o.title opportunity_title,? project_id,(SELECT title FROM project WHERE id=?) project_title FROM task t JOIN user u ON u.id=t.assignee_id JOIN opportunity o ON o.id=t.opportunity_id AND o.customer_id=t.customer_id WHERE t.customer_id=? AND t.opportunity_id=? AND (?=? OR t.assignee_id=? OR t.created_by=?) ORDER BY t.id DESC`).all(p.id,p.id,p.customer_id,p.opportunity_id,actor.id,p.customer_owner,actor.id,actor.id):[]
         p.assets=db.prepare("SELECT id,title,url,description,visibility,created_by,created_at FROM business_asset WHERE project_id=? AND (visibility IN ('team','org') OR created_by=?) ORDER BY created_at,id").all(p.id,actor.id)
         p.events=db.prepare(`SELECT e.* FROM business_event e WHERE e.customer_id=? AND e.visibility='team' AND (e.project_id=? OR (? IS NOT NULL AND e.opportunity_id=?)) AND (?=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=e.customer_id AND m.user_id=?)) ORDER BY e.event_at,e.id`).all(p.customer_id,p.id,p.opportunity_id,p.opportunity_id,actor.id,p.customer_owner,actor.id)
         p.prior_events=[]
@@ -224,11 +225,12 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
       }
       const opportunityDetail=path.match(/^\/api\/opportunities\/(\d+)$/)
       if(opportunityDetail&&req.method==='GET'){
-        const o=db.prepare('SELECT * FROM opportunity WHERE id=? AND archived_at IS NULL').get(Number(opportunityDetail[1]))
+        const o=db.prepare('SELECT o.*,c.name customer_name,u.display_name owner_name FROM opportunity o JOIN customer c ON c.id=o.customer_id LEFT JOIN user u ON u.id=o.owner_id WHERE o.id=? AND o.archived_at IS NULL').get(Number(opportunityDetail[1]))
         if(!o||!canAccess(db,actor.id,o.customer_id))throw fail(404,'商机不存在')
         o.project=db.prepare('SELECT id,title,status FROM project WHERE opportunity_id=? AND archived_at IS NULL').get(o.id)||null
-        o.assets=db.prepare("SELECT id,title,url,description,visibility,created_by,created_at FROM business_asset WHERE opportunity_id=? AND (visibility IN ('team','org') OR created_by=?) ORDER BY created_at,id").all(o.id,actor.id)
         o.events=db.prepare("SELECT DISTINCT e.* FROM business_event e WHERE (e.opportunity_id=? OR e.project_id IN (SELECT p.id FROM project p WHERE p.opportunity_id=?)) AND e.visibility='team' AND e.customer_id=? ORDER BY e.event_at,e.id").all(o.id,o.id,o.customer_id)
+        o.tasks=db.prepare(`SELECT t.*,c.name customer_name,u.display_name assignee_name,p.id project_id,p.title project_title FROM task t JOIN customer c ON c.id=t.customer_id JOIN user u ON u.id=t.assignee_id LEFT JOIN project p ON p.opportunity_id=t.opportunity_id AND p.customer_id=t.customer_id AND p.archived_at IS NULL WHERE t.customer_id=? AND t.opportunity_id=? AND (?=? OR t.assignee_id=? OR t.created_by=?) ORDER BY t.id DESC`).all(o.customer_id,o.id,actor.id,db.prepare('SELECT owner_id FROM customer WHERE id=?').get(o.customer_id).owner_id,actor.id,actor.id)
+        o.assets=db.prepare("SELECT id,title,url,description,visibility,created_by,created_at FROM business_asset WHERE opportunity_id=? AND (visibility IN ('team','org') OR created_by=?) ORDER BY created_at,id").all(o.id,actor.id)
         return json(res,200,o)
       }
       if (req.method === 'GET' && path === '/api/drafts') {
@@ -485,12 +487,14 @@ function requireOwner(db,uid,cid) { if(!isOwner(db,cid,uid)) throw fail(403,'仅
 function customerView(db,uid,cid) {
   if(!canAccess(db,uid,cid)) throw fail(404,'客户不存在')
   const customer=db.prepare('SELECT c.*,u.display_name owner_name FROM customer c JOIN user u ON u.id=c.owner_id WHERE c.id=?').get(cid)
+  customer.types=JSON.parse(customer.types_json||'[]').join(' · ')
   customer.contacts=db.prepare("SELECT id,name,role,CASE WHEN visibility='private' AND maintainer_id<>? THEN '' ELSE phone END phone,CASE WHEN visibility='private' AND maintainer_id<>? THEN '' ELSE wechat END wechat,CASE WHEN visibility='private' AND maintainer_id<>? THEN '' ELSE email END email,CASE WHEN visibility='private' AND maintainer_id<>? THEN '' ELSE other END other,maintainer_id,visibility,CASE WHEN visibility='private' AND maintainer_id<>? THEN '' ELSE notes END notes FROM contact WHERE customer_id=? AND (visibility='org' OR (visibility='team' AND (?=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=contact.customer_id AND m.user_id=?))) OR (visibility='private' AND maintainer_id=?)) ORDER BY id").all(uid,uid,uid,uid,uid,cid,uid,customer.owner_id,uid,uid)
   customer.tags=db.prepare('SELECT t.name FROM tag t JOIN customer_tag ct ON ct.tag_id=t.id WHERE ct.customer_id=? ORDER BY t.name').all(cid).map(x=>x.name)
   customer.assets=db.prepare("SELECT id,title,url,description,visibility,created_by,created_at FROM business_asset WHERE customer_id=? AND opportunity_id IS NULL AND project_id IS NULL AND (visibility IN ('team','org') OR created_by=?) ORDER BY created_at,id").all(cid,uid)
   customer.relations=db.prepare(`SELECT r.id,r.kind,r.notes,CASE WHEN r.from_customer_id=? THEN r.to_customer_id ELSE r.from_customer_id END partner_id,p.name partner_name FROM partner_relation r JOIN customer p ON p.id=CASE WHEN r.from_customer_id=? THEN r.to_customer_id ELSE r.from_customer_id END WHERE (r.from_customer_id=? OR r.to_customer_id=?) AND (p.owner_id=? OR EXISTS(SELECT 1 FROM membership m WHERE m.customer_id=p.id AND m.user_id=?)) ORDER BY r.created_at,r.id`).all(cid,cid,cid,cid,uid,uid)
   customer.members=db.prepare('SELECT u.id,u.login,u.display_name,m.role FROM membership m JOIN user u ON u.id=m.user_id WHERE m.customer_id=? ORDER BY u.id').all(cid)
-  customer.opportunities=db.prepare('SELECT * FROM opportunity WHERE customer_id=? ORDER BY id').all(cid)
+  customer.opportunities=db.prepare('SELECT * FROM opportunity WHERE customer_id=? AND archived_at IS NULL ORDER BY id').all(cid)
+  customer.projects=db.prepare(`SELECT p.id,p.customer_id,p.opportunity_id,p.title,p.status,p.next_step,p.planned_delivery_at,o.title opportunity_title FROM project p LEFT JOIN opportunity o ON o.id=p.opportunity_id AND o.customer_id=p.customer_id AND o.archived_at IS NULL WHERE p.customer_id=? AND p.archived_at IS NULL ORDER BY p.updated_at DESC,p.id DESC`).all(cid)
   customer.followups=db.prepare("SELECT f.id,f.author_id,f.body,f.visibility,f.summary,f.source_id,f.created_at,u.display_name author_name,s.kind source_kind,s.label source_label,CASE WHEN f.author_id=? THEN s.raw_text ELSE NULL END source_raw_text FROM followup f JOIN user u ON u.id=f.author_id LEFT JOIN source s ON s.id=f.source_id WHERE f.customer_id=? AND (f.visibility='team' OR f.visibility='org_summary' OR f.author_id=?) ORDER BY f.id").all(uid,cid,uid)
   customer.private_notes=db.prepare('SELECT n.id,n.author_id,n.body,n.created_at,u.display_name author_name FROM private_note n JOIN user u ON u.id=n.author_id WHERE n.customer_id=? AND n.author_id=? ORDER BY n.id').all(cid,uid).map(n=>({...n,id:`N-${n.id}`}))
   customer.tasks=db.prepare('SELECT t.*,u.display_name assignee_name,o.title opportunity_title,p.id project_id,p.title project_title FROM task t JOIN user u ON u.id=t.assignee_id LEFT JOIN opportunity o ON o.id=t.opportunity_id AND o.customer_id=t.customer_id AND o.archived_at IS NULL LEFT JOIN project p ON p.opportunity_id=o.id AND p.customer_id=t.customer_id AND p.archived_at IS NULL WHERE t.customer_id=? AND (?=? OR t.assignee_id=? OR t.created_by=?) ORDER BY t.id').all(cid,uid,customer.owner_id,uid,uid)
@@ -565,6 +569,7 @@ function serializeCustomer(customer) {
     private_notes: customer.private_notes,
     tasks: customer.tasks.map(t => ({ ...t, due_hint: t.due_hint || null })),
     opportunities: customer.opportunities,
+    projects: customer.projects,
     status: { quoted: customer.stage === 'quoted', needs_confirmation: [] }
   }
 }
