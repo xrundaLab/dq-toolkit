@@ -36,6 +36,23 @@ const sample=(request_key='7f2c9f1e-3a44-4d0b-9a21-000000000001')=>({
   ]
 })
 
+
+test('release version is public and list responses expose existing filter fields', async t => {
+  const app=await runningApp();t.after(()=>app.stop())
+  const version=await request(app.base,'/api/version')
+  assert.equal(version.status,200);assert.equal(version.data.version,'0.4.5-rc.4')
+  const a=await login(app.base,'a')
+  const customer=await request(app.base,'/api/customers',{method:'POST',cookie:a,body:{name:'筛选字段样例',relationship_status:'active'}})
+  assert.equal(customer.status,201)
+  const customerList=await request(app.base,'/api/customers',{cookie:a});assert.equal(customerList.data.items[0].owner_name,'Alex 负责人');assert.equal(customerList.data.items[0].relationship_status,'active')
+  const opportunity=await request(app.base,`/api/customers/${customer.data.id}/opportunities`,{method:'POST',cookie:a,body:{title:'筛选商机样例',owner_id:1}})
+  assert.equal(opportunity.status,201)
+  const search=await request(app.base,'/api/atlas/search?q=',{cookie:a});const found=search.data.items.find(x=>x.id===opportunity.data.id&&x.type==='opportunity');assert.equal(found.customer_name,'筛选字段样例');assert.equal(found.owner_name,'Alex 负责人')
+  const project=await request(app.base,'/api/projects',{method:'POST',cookie:a,body:{customer_id:customer.data.id,opportunity_id:opportunity.data.id,title:'筛选项目样例',owner_id:1}})
+  assert.equal(project.status,201)
+  const projectList=await request(app.base,'/api/projects',{cookie:a});const foundProject=projectList.data.items.find(x=>x.id===project.data.id);assert.equal(foundProject.customer_name,'筛选字段样例');assert.equal(foundProject.owner_name,'Alex 负责人')
+})
+
 test('structured drafts, browser confirmation, isolated private notes, tasks, Agent scopes and revocation', async t => {
   const app=await runningApp();t.after(()=>app.stop())
   const cookieContract=await request(app.base,'/api/login',{method:'POST',body:{login:'a',password:'atlas-demo-2026'}})
@@ -106,7 +123,7 @@ test('structured drafts, browser confirmation, isolated private notes, tasks, Ag
   const saved=await request(app.base,`/api/drafts/${created.data.id}`,{method:'PATCH',cookie:a,body:{...edited,revision:readDraft.data.revision}})
   assert.equal(saved.status,200);assert.equal(saved.data.revision,2);assert.equal(saved.data.schema.todo.assignee_id,2);assert.equal(saved.data.schema.todo.title,'核对首页动效两种方案（确认版）');assert.equal(saved.data.schema.todo.due_at,'2027-01-09');assert.equal(saved.data.schema.followup.source.label,'WorkBuddy 对话')
   assert.equal((await request(app.base,`/api/drafts/${created.data.id}`,{method:'PATCH',cookie:a,body:{...edited,revision:1}})).status,409,'stale draft revision must be rejected')
-  assert.equal((await request(app.base,'/api/drafts?status=pending_confirmation',{cookie:a})).data.total,1)
+  assert.equal((await request(app.base,'/api/drafts?status=pending_confirmation',{cookie:a})).data.total,1);const pendingHome=(await request(app.base,'/api/atlas/home',{cookie:a})).data.drafts[0];assert.equal(pendingHome.task_title,'核对首页动效两种方案（确认版）');assert.equal(pendingHome.customer_name,'北岸样例社');assert.equal('schema' in pendingHome,false)
   const confirmed=await request(app.base,`/api/drafts/${created.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-structured-1'}})
   assert.equal(confirmed.status,200,JSON.stringify(confirmed.data));assert.match(confirmed.data.private_note_id,/^N-/);assert.match(confirmed.data.followup_id,/^F-/);assert.ok(confirmed.data.task_id);const finalizedTask=app.db.prepare('SELECT due_at,title,assignee_id FROM task WHERE id=?').get(confirmed.data.task_id);assert.equal(finalizedTask.due_at,'2027-01-09');assert.equal(finalizedTask.title,'核对首页动效两种方案（确认版）');assert.equal(finalizedTask.assignee_id,2);assert.equal(app.db.prepare('SELECT opportunity_id FROM task WHERE id=?').get(confirmed.data.task_id).opportunity_id,opp.data.id);const homeTask=(await request(app.base,'/api/atlas/home',{cookie:b})).data.tasks.find(t=>t.id===confirmed.data.task_id);assert.equal(homeTask.title,'核对首页动效两种方案（确认版）');assert.equal(homeTask.customer_name,'北岸样例社');assert.equal(homeTask.opportunity_title,'第二条虚构商机');assert.equal(homeTask.project_title,'虚构交付项目');const partnerDetail=(await request(app.base,`/api/customers/${cid}`,{cookie:a})).data;assert.equal(partnerDetail.projects.find(p=>p.id===project.data.id).title,'虚构交付项目');assert.equal(partnerDetail.projects.find(p=>p.id===project.data.id).opportunity_title,'第二条虚构商机');const taskOpportunity=await request(app.base,`/api/opportunities/${opp.data.id}`,{cookie:b});assert.equal(taskOpportunity.data.tasks.find(t=>t.id===confirmed.data.task_id).title,'核对首页动效两种方案（确认版）');assert.equal(taskOpportunity.data.tasks.find(t=>t.id===confirmed.data.task_id).project_title,'虚构交付项目');const taskProject=await request(app.base,`/api/projects/${project.data.id}`,{cookie:b});assert.equal(taskProject.data.tasks.find(t=>t.id===confirmed.data.task_id).opportunity_title,'第二条虚构商机');const personalTask=(await request(app.base,'/api/tasks?view=personal',{cookie:b})).data.items.find(t=>t.id===confirmed.data.task_id);assert.equal(personalTask.title,homeTask.title);assert.equal(personalTask.customer_name,homeTask.customer_name);assert.equal(personalTask.project_title,homeTask.project_title)
   const replay=await request(app.base,`/api/drafts/${created.data.id}/confirm`,{method:'POST',cookie:a,body:{request_key:'confirm-structured-1'}})

@@ -5,6 +5,9 @@ const { join } = require('node:path')
 
 const html = readFileSync(join(__dirname, '../public/index.html'), 'utf8')
 const css = html.split('<style>')[1].split('</style>')[0]
+const server = readFileSync(join(__dirname, '../server.mjs'), 'utf8')
+const client = readFileSync(join(__dirname, '../harness-plugin/client.js'), 'utf8')
+const plugin = JSON.parse(readFileSync(join(__dirname, '../harness-plugin/package.json'), 'utf8'))
 
 test('home task cards bind the real task and business context fields', () => {
   for (const field of ['t.title', 't.customer_name', 't.opportunity_title', 't.project_title', 't.due_at', 't.status', 't.id']) {
@@ -32,4 +35,32 @@ test('overview uses independent columns and layout rules prevent stretch and lon
   assert.match(css, /@media\(max-width:900px\)/)
   assert.match(css, /@media\(max-width:600px\)/)
   assert.match(html, /<details class="metric-definition">/)
+})
+
+
+test('release versions match and account/auth controls live behind Settings', () => {
+  const pageVersion = html.match(/name="partner-atlas-version" content="([^"]+)"/)?.[1]
+  const serviceVersion = server.match(/const APP_VERSION = '([^']+)'/)?.[1]
+  assert.equal(pageVersion, plugin.version)
+  assert.equal(serviceVersion, plugin.version)
+  assert.match(server, /path === '\/api\/version'/)
+  assert.match(html, /async function settings\(\)/)
+  assert.match(html, /id="loginName"/)
+  assert.match(html, /route\('settings'\)/)
+  assert.doesNotMatch(html.slice(html.indexOf('<header>'), html.indexOf('</header>')), /账户与设置|当前账号|已连接|撤销连接/)
+  assert.doesNotMatch(client, /button\(text\('连接设置', 'Connection settings'\)/)
+  assert.match(client, /event\.data\.path === '\/app\/settings'/)
+})
+
+test('overview layout and filters keep actions horizontal and data-backed', () => {
+  assert.match(css, /\.activity-row>\.click\{[^}]*white-space:nowrap/)
+  assert.match(css, /\.pie\{[^}]*minmax\(0,1fr\)/)
+  assert.match(css, /\.legend\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
+  assert.match(html, /owner_name/)
+  assert.match(html, /relationship_status/)
+  assert.match(html, /partnerFilter/)
+  assert.match(html, /全部负责人/)
+  assert.match(html, /全部关联伙伴/)
+  assert.match(html, /function resetFilters\(type\)/)
+  assert.match(html, /x\.task_title\|\|x\.summary\|\|x\.customer_name/)
 })
