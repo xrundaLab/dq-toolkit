@@ -16,6 +16,8 @@ test('home task cards bind the real task and business context fields', () => {
   assert.match(html, /function taskTarget\(t\).*?查看项目.*?查看商机.*?查看伙伴/s)
   assert.match(html, /记录结果/)
   assert.match(html, /写入关联业务 Timeline/)
+  assert.match(html, /onclick="actionCenter\(\)">查看全部/)
+  assert.match(html, /function actionCenter\(\)/)
 })
 
 test('business detail pages foreground next steps and show linked project and timeline', () => {
@@ -50,8 +52,11 @@ test('release versions match and account/auth controls live behind Settings', ()
   assert.doesNotMatch(html.slice(html.indexOf('<header>'), html.indexOf('</header>')), /账户与设置|当前账号|已连接|撤销连接/)
   assert.doesNotMatch(client, /settingsOpen && h\('section'/)
   assert.match(client, /partner-atlas:harness-auth-command/)
+  assert.match(client, /partner-atlas:harness-auth-ready/)
   assert.match(html, /id="harnessAuthControls"/)
   assert.match(html, /renderHarnessAuthState/)
+  assert.match(html, /harnessAuthCommand\('refresh'\)/)
+  assert.match(html, /partner-atlas:harness-auth-ready/)
   assert.match(client, /event\.data\.path === '\/app\/settings'/)
 })
 

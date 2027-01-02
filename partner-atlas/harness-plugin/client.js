@@ -108,6 +108,7 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
         const [settingsOpen, setSettingsOpen] = React.useState(false)
         const iframeRef = React.useRef(null)
         const authCommandRef = React.useRef(null)
+        const authStatePublisherRef = React.useRef(null)
         const life = React.useRef(new AbortController())
         const request = React.useRef(0)
         const stop = () => life.current.signal
@@ -152,6 +153,10 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
             }
             if (event.data?.type === 'partner-atlas:harness-auth-command') {
               authCommandRef.current?.(event.data.action)
+              return
+            }
+            if (event.data?.type === 'partner-atlas:harness-auth-ready') {
+              authStatePublisherRef.current?.()
               return
             }
             if (event.data?.type !== 'partner-atlas:identity') return
@@ -217,7 +222,7 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
           : status.message || (status.result?.reason === 'authorization_expired_or_revoked'
             ? text('连接已过期或撤销，请重新授权。', 'Connection expired or revoked; authorize again.')
             : status.state === 'disconnected' ? text('尚未连接伙伴星图。', 'Partner Atlas is not connected.') : '')
-        React.useEffect(() => {
+        authStatePublisherRef.current = () => {
           if (!settingsOpen || !baseUrl || !iframeRef.current?.contentWindow) return
           iframeRef.current.contentWindow.postMessage({
             type: 'partner-atlas:harness-auth-state',
@@ -228,7 +233,8 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
               canFinish: !!url,
             },
           }, new URL(baseUrl).origin)
-        }, [settingsOpen, baseUrl, status, statusText, busy, confirmRevoke, identityMismatch, url, webIdentity])
+        }
+        React.useEffect(() => { authStatePublisherRef.current?.() }, [settingsOpen, baseUrl, status, statusText, busy, confirmRevoke, identityMismatch, url, webIdentity])
         return h('main', { 'aria-label': text('伙伴星图 Mini', 'Partner Atlas Mini'), style: { minWidth: 0, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', color: 'var(--dsw-alias-label-primary)', background: 'Canvas' } },
           h('header', { style: { flex: '0 0 auto', minHeight: 52, boxSizing: 'border-box', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '8px 14px', borderBottom: '1px solid var(--dsw-alias-border-l1)' } },
             button(text('返回会话', 'Back to chat'), () => openAtlas('/', null)),

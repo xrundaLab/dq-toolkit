@@ -1,6 +1,6 @@
 {
   "name": "@xruns/harness-partner-atlas",
-  "version": "0.4.5-rc.5",
+  "version": "0.4.5-rc.6",
   "private": true,
   "type": "module",
   "description": "Native xRunS Harness adapter for Partner Atlas Mini",
