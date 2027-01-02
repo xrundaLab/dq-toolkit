@@ -105,6 +105,7 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
         const [webIdentity, setWebIdentity] = React.useState(null)
         const [busy, setBusy] = React.useState(false)
         const [confirmRevoke, setConfirmRevoke] = React.useState(false)
+        const [settingsOpen, setSettingsOpen] = React.useState(false)
         const iframeRef = React.useRef(null)
         const life = React.useRef(new AbortController())
         const request = React.useRef(0)
@@ -143,7 +144,12 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
           if (!baseUrl) return
           const targetOrigin = new URL(baseUrl).origin
           const onMessage = event => {
-            if (event.origin !== targetOrigin || event.source !== iframeRef.current?.contentWindow || event.data?.type !== 'partner-atlas:identity') return
+            if (event.origin !== targetOrigin || event.source !== iframeRef.current?.contentWindow) return
+            if (event.data?.type === 'partner-atlas:route') {
+              setSettingsOpen(event.data.path === '/app/settings')
+              return
+            }
+            if (event.data?.type !== 'partner-atlas:identity') return
             const user = event.data.user && Number.isInteger(Number(event.data.user.id))
               ? { id: Number(event.data.user.id), name: String(event.data.user.name || '') } : { id: null, name: null }
             setWebIdentity(user)
@@ -201,13 +207,15 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
           h('header', { style: { flex: '0 0 auto', minHeight: 52, boxSizing: 'border-box', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '8px 14px', borderBottom: '1px solid var(--dsw-alias-border-l1)' } },
             button(text('返回会话', 'Back to chat'), () => openAtlas('/', null)),
             h('strong', { style: { marginRight: 'auto' } }, text('伙伴星图 Mini', 'Partner Atlas Mini')),
-            statusText && h('span', { role: status.state === 'error' ? 'alert' : 'status', style: { fontSize: 13 } }, statusText),
+            button(text('连接设置', 'Connection settings'), () => setSettingsOpen(value => !value), busy)),
+          settingsOpen && h('section', { 'aria-label': text('连接设置', 'Connection settings'), style: { flex: '0 0 auto', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-surface-secondary, Canvas)' } },
+            statusText && h('span', { role: status.state === 'error' ? 'alert' : 'status', style: { fontSize: 13, flex: '1 1 100%' } }, statusText),
             (!['connected', 'waiting', 'loading'].includes(status.state) || identityMismatch) && button(identityMismatch ? text(`重新连接为 ${webIdentity?.name || '当前网页账号'}`, `Reconnect as ${webIdentity?.name || 'current web user'}`) : text('开始授权', 'Authorize'), () => run('start', webIdentity?.id), busy || !webIdentity?.id, true),
             url && h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', style: { color: 'var(--dsw-alias-label-primary)', padding: '6px 8px' } }, text('打开授权页', 'Open approval page')),
             status.state === 'connected' && button(text('撤销连接', 'Revoke'), () => setConfirmRevoke(true), busy),
             url && button(text('检查授权', 'Check approval'), () => run('finish'), busy),
             button(text('刷新状态', 'Refresh status'), refresh, busy)),
-          confirmRevoke && h('section', { role: 'alertdialog', 'aria-label': text('确认撤销星图连接', 'Confirm revocation'), style: { flex: '0 0 auto', padding: '8px 14px', borderBottom: '1px solid var(--dsw-alias-border-l1)' } },
+          confirmRevoke && settingsOpen && h('section', { role: 'alertdialog', 'aria-label': text('确认撤销星图连接', 'Confirm revocation'), style: { flex: '0 0 auto', padding: '8px 14px', borderBottom: '1px solid var(--dsw-alias-border-l1)' } },
             h('span', null, text('撤销后当前 Harness 身份的星图凭证立即失效。', 'This immediately revokes Partner Atlas access for this Harness identity.')),
             h('span', { style: { marginLeft: 12 } }, button(text('确认撤销', 'Confirm revoke'), () => run('revoke'), busy, true)),
             h('span', { style: { marginLeft: 8 } }, button(text('取消', 'Cancel'), () => setConfirmRevoke(false), busy))),
@@ -216,7 +224,11 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
             title: text('伙伴星图业务页面', 'Partner Atlas business page'),
             src: `${baseUrl}${route.path}`,
             ref: iframeRef,
-            onLoad: () => iframeRef.current?.contentWindow?.postMessage({ type: 'partner-atlas:request-identity' }, new URL(baseUrl).origin),
+            onLoad: () => {
+              const origin = new URL(baseUrl).origin
+              iframeRef.current?.contentWindow?.postMessage({ type: 'partner-atlas:request-identity' }, origin)
+              iframeRef.current?.contentWindow?.postMessage({ type: 'partner-atlas:route', path: route.path }, origin)
+            },
             referrerPolicy: 'no-referrer',
             style: { display: 'block', flex: '1 1 auto', minHeight: 0, width: '100%', border: 0, background: 'Canvas' },
           }))
