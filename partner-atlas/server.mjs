@@ -11,7 +11,7 @@ const json = (res, status, body, headers = {}) => {
 }
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code: code || ({401:'unauthorized',403:'forbidden',404:'not_found',409:'conflict'}[status] || 'invalid_request') })
 const cookieName = 'atlas_session'
-const APP_VERSION = '0.4.5-rc.4'
+const APP_VERSION = '0.4.5-rc.5'
 const statusName=value=>({inquiry:'待了解',qualified:'需求沟通',proposal:'方案准备',quoted:'已报价',negotiation:'商务确认',won:'已成交',paused:'暂缓',lost:'丢单',cancelled:'已取消',unsigned:'未签署',signing:'签署中',signed:'已签署',not_applicable:'不涉及',uninvoiced:'未开票',partial:'部分完成',complete:'全部完成',unpaid:'未回款',not_started:'待启动',in_progress:'实施中',acceptance:'待验收',delivered:'已交付',ended:'已结束'}[value]||value||'未安排')
 
 export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !== 'production' } = {}) {

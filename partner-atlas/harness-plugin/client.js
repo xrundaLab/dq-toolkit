@@ -107,6 +107,7 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
         const [confirmRevoke, setConfirmRevoke] = React.useState(false)
         const [settingsOpen, setSettingsOpen] = React.useState(false)
         const iframeRef = React.useRef(null)
+        const authCommandRef = React.useRef(null)
         const life = React.useRef(new AbortController())
         const request = React.useRef(0)
         const stop = () => life.current.signal
@@ -149,6 +150,10 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
               setSettingsOpen(event.data.path === '/app/settings')
               return
             }
+            if (event.data?.type === 'partner-atlas:harness-auth-command') {
+              authCommandRef.current?.(event.data.action)
+              return
+            }
             if (event.data?.type !== 'partner-atlas:identity') return
             const user = event.data.user && Number.isInteger(Number(event.data.user.id))
               ? { id: Number(event.data.user.id), name: String(event.data.user.name || '') } : { id: null, name: null }
@@ -187,6 +192,15 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
           } catch (error) { if (!signal.aborted) setStatus({ state: 'error', message: error.message }) }
           finally { if (!signal.aborted) setBusy(false) }
         }
+        authCommandRef.current = action => {
+          if (!settingsOpen) return
+          if (action === 'authorize') void run('start', webIdentity?.id)
+          else if (action === 'finish') void run('finish')
+          else if (action === 'revoke') setConfirmRevoke(true)
+          else if (action === 'confirm-revoke') void run('revoke')
+          else if (action === 'cancel-revoke') setConfirmRevoke(false)
+          else if (action === 'refresh') void refresh()
+        }
         const button = (label, action, disabled = false, primary = false) => h('button', {
           type: 'button', disabled: disabled || busy, onClick: action,
           style: { minHeight: 34, border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 8, padding: '6px 12px', color: 'var(--dsw-alias-label-primary)', background: primary ? 'var(--dsw-alias-surface-raised)' : 'transparent', cursor: 'pointer' },
@@ -203,21 +217,22 @@ window.__ModuleLoader__.load({ id: '@xruns/harness-partner-atlas', factory(requi
           : status.message || (status.result?.reason === 'authorization_expired_or_revoked'
             ? text('连接已过期或撤销，请重新授权。', 'Connection expired or revoked; authorize again.')
             : status.state === 'disconnected' ? text('尚未连接伙伴星图。', 'Partner Atlas is not connected.') : '')
+        React.useEffect(() => {
+          if (!settingsOpen || !baseUrl || !iframeRef.current?.contentWindow) return
+          iframeRef.current.contentWindow.postMessage({
+            type: 'partner-atlas:harness-auth-state',
+            state: {
+              connected: status.state === 'connected', busy, confirmRevoke, identityMismatch,
+              message: statusText, verificationUrl: url,
+              canAuthorize: (!['connected', 'waiting', 'loading'].includes(status.state) || identityMismatch) && !!webIdentity?.id,
+              canFinish: !!url,
+            },
+          }, new URL(baseUrl).origin)
+        }, [settingsOpen, baseUrl, status, statusText, busy, confirmRevoke, identityMismatch, url, webIdentity])
         return h('main', { 'aria-label': text('伙伴星图 Mini', 'Partner Atlas Mini'), style: { minWidth: 0, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', color: 'var(--dsw-alias-label-primary)', background: 'Canvas' } },
           h('header', { style: { flex: '0 0 auto', minHeight: 52, boxSizing: 'border-box', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '8px 14px', borderBottom: '1px solid var(--dsw-alias-border-l1)' } },
             button(text('返回会话', 'Back to chat'), () => openAtlas('/', null)),
             h('span', { 'aria-hidden': true, style: { flex: '1 1 auto' } })),
-          settingsOpen && h('section', { 'aria-label': text('连接设置', 'Connection settings'), style: { flex: '0 0 auto', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-surface-secondary, Canvas)' } },
-            statusText && h('span', { role: status.state === 'error' ? 'alert' : 'status', style: { fontSize: 13, flex: '1 1 100%' } }, statusText),
-            (!['connected', 'waiting', 'loading'].includes(status.state) || identityMismatch) && button(identityMismatch ? text(`重新连接为 ${webIdentity?.name || '当前网页账号'}`, `Reconnect as ${webIdentity?.name || 'current web user'}`) : text('开始授权', 'Authorize'), () => run('start', webIdentity?.id), busy || !webIdentity?.id, true),
-            url && h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', style: { color: 'var(--dsw-alias-label-primary)', padding: '6px 8px' } }, text('打开授权页', 'Open approval page')),
-            status.state === 'connected' && button(text('撤销连接', 'Revoke'), () => setConfirmRevoke(true), busy),
-            url && button(text('检查授权', 'Check approval'), () => run('finish'), busy),
-            button(text('刷新状态', 'Refresh status'), refresh, busy)),
-          confirmRevoke && settingsOpen && h('section', { role: 'alertdialog', 'aria-label': text('确认撤销星图连接', 'Confirm revocation'), style: { flex: '0 0 auto', padding: '8px 14px', borderBottom: '1px solid var(--dsw-alias-border-l1)' } },
-            h('span', null, text('撤销后当前 Harness 身份的星图凭证立即失效。', 'This immediately revokes Partner Atlas access for this Harness identity.')),
-            h('span', { style: { marginLeft: 12 } }, button(text('确认撤销', 'Confirm revoke'), () => run('revoke'), busy, true)),
-            h('span', { style: { marginLeft: 8 } }, button(text('取消', 'Cancel'), () => setConfirmRevoke(false), busy))),
           baseUrl && h('iframe', {
             key: route.revision,
             title: text('伙伴星图业务页面', 'Partner Atlas business page'),
