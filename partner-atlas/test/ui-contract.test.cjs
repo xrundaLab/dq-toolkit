@@ -60,6 +60,21 @@ test('release versions match and account/auth controls live behind Settings', ()
   assert.match(client, /event\.data\.path === '\/app\/settings'/)
 })
 
+test('internal trial account and container contracts stay scoped', () => {
+  assert.match(server, /path==='\/api\/admin\/users'/)
+  assert.match(server, /if\(!actor\.is_admin\)/)
+  assert.match(server, /must_change_password/)
+  assert.match(server, /ATLAS_HOST\|\|'127\.0\.0\.1'/)
+  assert.match(html, /id="loginName" autocomplete="username"/)
+  assert.match(html, /createTeamAccount\(\)/)
+  assert.doesNotMatch(html, /option value="a"|option value="b"|option value="c"/)
+  const dockerfile = readFileSync(join(__dirname, '../Dockerfile'), 'utf8')
+  assert.match(dockerfile, /node:24-bookworm-slim/)
+  assert.match(dockerfile, /ATLAS_HOST=0\.0\.0\.0/)
+  assert.match(dockerfile, /ATLAS_DB=\/data\/partner-atlas\.sqlite/)
+  assert.match(dockerfile, /\/api\/health/)
+})
+
 test('overview layout and filters keep actions horizontal and data-backed', () => {
   assert.match(css, /\.activity-row>\.click\{[^}]*white-space:nowrap/)
   assert.match(css, /\.pie\{[^}]*minmax\(0,1fr\)/)

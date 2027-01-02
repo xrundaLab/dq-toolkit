@@ -11,7 +11,7 @@ const json = (res, status, body, headers = {}) => {
 }
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code: code || ({401:'unauthorized',403:'forbidden',404:'not_found',409:'conflict'}[status] || 'invalid_request') })
 const cookieName = 'atlas_session'
-const APP_VERSION = '0.4.5-rc.6'
+const APP_VERSION = '0.4.6-rc.1'
 const statusName=value=>({inquiry:'待了解',qualified:'需求沟通',proposal:'方案准备',quoted:'已报价',negotiation:'商务确认',won:'已成交',paused:'暂缓',lost:'丢单',cancelled:'已取消',unsigned:'未签署',signing:'签署中',signed:'已签署',not_applicable:'不涉及',uninvoiced:'未开票',partial:'部分完成',complete:'全部完成',unpaid:'未回款',not_started:'待启动',in_progress:'实施中',acceptance:'待验收',delivered:'已交付',ended:'已结束'}[value]||value||'未安排')
 
 export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !== 'production' } = {}) {
@@ -19,7 +19,7 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
   const db = new DatabaseSync(dbPath)
   db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;')
   db.exec(`
-    CREATE TABLE IF NOT EXISTS user(id INTEGER PRIMARY KEY, login TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, password_hash TEXT NOT NULL, organization_id INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE IF NOT EXISTS user(id INTEGER PRIMARY KEY, login TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, password_hash TEXT NOT NULL, organization_id INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, is_admin INTEGER NOT NULL DEFAULT 0, must_change_password INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS session(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES user(id), expires_at INTEGER NOT NULL, revoked_at INTEGER);
     CREATE TABLE IF NOT EXISTS customer(id INTEGER PRIMARY KEY, name TEXT NOT NULL, owner_id INTEGER NOT NULL REFERENCES user(id), organization_id INTEGER NOT NULL, stage TEXT NOT NULL DEFAULT 'lead', next_step TEXT NOT NULL DEFAULT '', project_url TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, version INTEGER NOT NULL DEFAULT 0, types_json TEXT NOT NULL DEFAULT '["customer"]', aliases TEXT NOT NULL DEFAULT '', industry TEXT NOT NULL DEFAULT '', region TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', relationship_source TEXT NOT NULL DEFAULT '', relationship_status TEXT NOT NULL DEFAULT 'contact_pending', notes TEXT NOT NULL DEFAULT '', archived_at TEXT);
     CREATE TABLE IF NOT EXISTS membership(customer_id INTEGER NOT NULL REFERENCES customer(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES user(id), role TEXT NOT NULL CHECK(role IN ('manager','editor','viewer')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(customer_id,user_id));
@@ -58,15 +58,20 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
   ensureColumn(db, 'draft', 'confirm_response_json', 'TEXT')
   ensureColumn(db, 'device_auth', 'expected_user_id', 'INTEGER REFERENCES user(id)')
   ensureColumn(db, 'source', 'raw_text', 'TEXT')
+  ensureColumn(db, 'user', 'is_admin', 'INTEGER NOT NULL DEFAULT 0')
+  ensureColumn(db, 'user', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0')
   db.exec('CREATE INDEX IF NOT EXISTS idx_draft_owner ON draft(owner_id,status,created_at); CREATE INDEX IF NOT EXISTS idx_private_note_customer ON private_note(customer_id,created_at);')
   if (!db.prepare('SELECT 1 FROM user LIMIT 1').get() && process.env.ATLAS_BOOTSTRAP_LOGIN && process.env.ATLAS_BOOTSTRAP_PASSWORD) {
     if(process.env.ATLAS_BOOTSTRAP_PASSWORD.length<12)throw new Error('ATLAS_BOOTSTRAP_PASSWORD must be at least 12 characters')
-    db.prepare('INSERT INTO user(login,display_name,password_hash,organization_id) VALUES(?,?,?,1)').run(process.env.ATLAS_BOOTSTRAP_LOGIN,process.env.ATLAS_BOOTSTRAP_LOGIN,passwordHash(process.env.ATLAS_BOOTSTRAP_PASSWORD))
+    const login=String(process.env.ATLAS_BOOTSTRAP_LOGIN).trim()
+    if(!login)throw new Error('ATLAS_BOOTSTRAP_LOGIN cannot be empty')
+    db.prepare('INSERT INTO user(login,display_name,password_hash,organization_id,is_admin,must_change_password) VALUES(?,?,?,1,1,1)').run(login,login,passwordHash(process.env.ATLAS_BOOTSTRAP_PASSWORD))
   }
   if (seed && !db.prepare('SELECT 1 FROM user LIMIT 1').get()) {
-    const add = db.prepare('INSERT INTO user(login,display_name,password_hash,organization_id) VALUES(?,?,?,1)')
-    for (const [login, name] of [['a','Alex 负责人'],['b','Bailey 协作者'],['c','Casey 同组织成员']]) add.run(login, name, passwordHash('atlas-demo-2026'))
+    const add = db.prepare('INSERT INTO user(login,display_name,password_hash,organization_id,is_admin,must_change_password) VALUES(?,?,?,1,?,0)')
+    for (const [login, name] of [['a','Alex 负责人'],['b','Bailey 协作者'],['c','Casey 同组织成员']]) add.run(login, name, passwordHash('atlas-demo-2026'),login==='a'?1:0)
   }
+  if(seed)db.prepare("UPDATE user SET is_admin=1 WHERE login='a' AND organization_id=1").run()
   const app = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost')
@@ -89,7 +94,7 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
         if (!user || !verifyPassword(String(body.password || ''), user.password_hash)) throw fail(401, '账号或密码不正确')
         const token = randomBytes(32).toString('hex')
         db.prepare('INSERT INTO session(token_hash,user_id,expires_at) VALUES(?,?,?)').run(hash(token), user.id, Date.now() + 7 * 86400000)
-        return json(res, 200, { id: user.id, name: user.display_name, login: user.login }, { 'set-cookie': `${cookieName}=${token}; HttpOnly; SameSite=None; Secure; Path=/; Max-Age=604800` })
+        return json(res, 200, { id: user.id, name: user.display_name, login: user.login, is_admin: !!user.is_admin, must_change_password: !!user.must_change_password }, { 'set-cookie': `${cookieName}=${token}; HttpOnly; SameSite=None; Secure; Path=/; Max-Age=604800` })
       }
       if (req.method === 'POST' && path === '/api/logout') {
         const token = readCookie(req, cookieName); if (token) db.prepare('UPDATE session SET revoked_at=? WHERE token_hash=?').run(Date.now(), hash(token))
@@ -128,6 +133,7 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
       }
       if (v1 && req.method === 'POST' && route === '/device/approve') {
         const actor=requireActor(req,db),body=await readBody(req),device=db.prepare('SELECT * FROM device_auth WHERE device_hash=?').get(hash(String(body.device_code||'')))
+        if(actor.must_change_password)throw fail(403,'首次登录请先修改密码','password_change_required')
         if(!device||device.expires_at<Date.now()||device.status!=='pending') throw fail(404,'device request not found')
         if(body.approved!==false&&device.expected_user_id!=null&&Number(device.expected_user_id)!==Number(actor.id))throw fail(409,'此授权申请指定了其他星图账号。请切换到指定账号后重新检查授权。','authorization_identity_mismatch')
         db.prepare('UPDATE device_auth SET user_id=?,status=? WHERE device_hash=?').run(actor.id,body.approved===false?'denied':'approved',device.device_hash);db.prepare('INSERT INTO security_audit(actor_id,action,target) VALUES(?,?,?)').run(actor.id,body.approved===false?'agent.authorization.denied':'agent.authorization.approved',device.harness)
@@ -212,8 +218,9 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
         return json(res,200,{app:{app_id:'partner-atlas',home_url:'/'},drafts,tasks,total:drafts.length+tasks.length})
       }
       const actor = requireActor(req, db)
-      if(req.method==='POST'&&path==='/api/account/password'){const body=await readBody(req),user=db.prepare('SELECT * FROM user WHERE id=?').get(actor.id);if(!verifyPassword(String(body.current_password||''),user.password_hash))throw fail(403,'当前密码不正确');const next=required(String(body.new_password||''),'新密码不能为空');if(next.length<12)throw fail(400,'新密码至少需要 12 位');db.prepare('UPDATE user SET password_hash=? WHERE id=?').run(passwordHash(next),actor.id);db.prepare('UPDATE session SET revoked_at=? WHERE user_id=? AND token_hash<>? AND revoked_at IS NULL').run(Date.now(),actor.id,hash(readCookie(req,cookieName)));db.prepare('INSERT INTO security_audit(actor_id,action,target) VALUES(?,?,?)').run(actor.id,'password.changed',`user:${actor.id}`);return json(res,200,{updated:true})}
-      if (req.method === 'GET' && path === '/api/me') return json(res, 200, { id: actor.id, name: actor.display_name, login: actor.login })
+      if(actor.must_change_password&&!((req.method==='GET'&&path==='/api/me')||(req.method==='POST'&&path==='/api/account/password')))throw fail(403,'首次登录请先修改密码','password_change_required')
+      if(req.method==='POST'&&path==='/api/account/password'){const body=await readBody(req),user=db.prepare('SELECT * FROM user WHERE id=?').get(actor.id);if(!verifyPassword(String(body.current_password||''),user.password_hash))throw fail(403,'当前密码不正确');const next=required(String(body.new_password||''),'新密码不能为空');if(next.length<12)throw fail(400,'新密码至少需要 12 位');db.prepare('UPDATE user SET password_hash=?,must_change_password=0 WHERE id=?').run(passwordHash(next),actor.id);db.prepare('UPDATE session SET revoked_at=? WHERE user_id=? AND token_hash<>? AND revoked_at IS NULL').run(Date.now(),actor.id,hash(readCookie(req,cookieName)));db.prepare('INSERT INTO security_audit(actor_id,action,target) VALUES(?,?,?)').run(actor.id,'password.changed',`user:${actor.id}`);return json(res,200,{updated:true})}
+      if (req.method === 'GET' && path === '/api/me') return json(res, 200, { id: actor.id, name: actor.display_name, login: actor.login, is_admin: !!actor.is_admin, must_change_password: !!actor.must_change_password })
       const projectDetail=path.match(/^\/api\/projects\/(\d+)$/)
       if(projectDetail&&req.method==='GET'){
         const p=db.prepare(`SELECT p.*,c.name customer_name,c.owner_id customer_owner,u.display_name owner_name FROM project p JOIN customer c ON c.id=p.customer_id LEFT JOIN user u ON u.id=p.owner_id WHERE p.id=? AND p.archived_at IS NULL`).get(Number(projectDetail[1]))
@@ -277,6 +284,22 @@ export function createApp({ dbPath = ':memory:', seed = process.env.NODE_ENV !==
       if(req.method==='GET'&&path==='/api/users'){
         const items=db.prepare('SELECT id,login,display_name FROM user WHERE organization_id=? AND active=1 AND (id=? OR EXISTS(SELECT 1 FROM membership m JOIN customer c ON c.id=m.customer_id WHERE m.user_id=user.id AND (c.owner_id=? OR EXISTS(SELECT 1 FROM membership mx WHERE mx.customer_id=c.id AND mx.user_id=?)))) ORDER BY display_name').all(actor.organization_id,actor.id,actor.id,actor.id)
         return json(res,200,{items,total:items.length})
+      }
+      if(path==='/api/admin/users'&&(req.method==='GET'||req.method==='POST')){
+        if(!actor.is_admin)throw fail(403,'只有管理员可以管理团队账号','admin_required')
+        if(req.method==='GET'){
+          const items=db.prepare('SELECT id,login,display_name,active,is_admin,must_change_password FROM user WHERE organization_id=? ORDER BY id').all(actor.organization_id)
+          return json(res,200,{items,total:items.length})
+        }
+        const body=await readBody(req),login=required(String(body.login||''),'账号不能为空'),displayName=required(String(body.display_name||''),'成员姓名不能为空')
+        if(login.length<2||login.length>64)throw fail(400,'账号长度须为 2 到 64 个字符')
+        if(displayName.length>80)throw fail(400,'成员姓名不能超过 80 个字符')
+        if(db.prepare('SELECT 1 FROM user WHERE login=?').get(login))throw fail(409,'账号已存在','login_conflict')
+        const temporaryPassword=randomBytes(18).toString('base64url')
+        const result=db.prepare('INSERT INTO user(login,display_name,password_hash,organization_id,is_admin,must_change_password) VALUES(?,?,?,?,0,1)').run(login,displayName,passwordHash(temporaryPassword),actor.organization_id)
+        const id=Number(result.lastInsertRowid)
+        db.prepare('INSERT INTO security_audit(actor_id,action,target) VALUES(?,?,?)').run(actor.id,'account.created',`user:${id}`)
+        return json(res,201,{user:{id,login,display_name:displayName,is_admin:false,must_change_password:true},temporary_password:temporaryPassword})
       }
       if (req.method === 'GET' && path === '/api/customers') {
         const q = `%${url.searchParams.get('q') || ''}%`
@@ -690,5 +713,6 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const dbPath=process.env.ATLAS_DB || join(import.meta.dirname,'data','partner-atlas.sqlite')
   if(process.env.NODE_ENV==='production'&&!existsSync(dbPath)&&(!process.env.ATLAS_BOOTSTRAP_LOGIN||!process.env.ATLAS_BOOTSTRAP_PASSWORD))throw new Error('first production startup requires ATLAS_BOOTSTRAP_LOGIN and ATLAS_BOOTSTRAP_PASSWORD')
   const {server}=createApp({dbPath}); const port=Number(process.env.PORT || 3030)
-  server.listen(port,'127.0.0.1',()=>console.log(`伙伴星图本机服务已启动：http://127.0.0.1:${port}`))
+  const host=process.env.ATLAS_HOST||'127.0.0.1'
+  server.listen(port,host,()=>console.log(`伙伴星图服务已启动：http://${host}:${port}`))
 }

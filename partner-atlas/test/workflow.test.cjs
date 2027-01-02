@@ -17,8 +17,8 @@ async function request(base, path, { method='GET', body, cookie, token } = {}) {
   const data = await response.json()
   return { status: response.status, data, setCookie: response.headers.get('set-cookie'), cookie: response.headers.get('set-cookie')?.split(';')[0] }
 }
-async function login(base, login) {
-  const result = await request(base,'/api/login',{method:'POST',body:{login,password:'atlas-demo-2026'}})
+async function login(base, login, password='atlas-demo-2026') {
+  const result = await request(base,'/api/login',{method:'POST',body:{login,password}})
   assert.equal(result.status,200)
   return result.cookie
 }
@@ -36,11 +36,44 @@ const sample=(request_key='7f2c9f1e-3a44-4d0b-9a21-000000000001')=>({
   ]
 })
 
+test('production bootstrap, admin member creation, one-time password change and no demo data', async t => {
+  const priorLogin=process.env.ATLAS_BOOTSTRAP_LOGIN,priorPassword=process.env.ATLAS_BOOTSTRAP_PASSWORD
+  process.env.ATLAS_BOOTSTRAP_LOGIN='trial-admin';process.env.ATLAS_BOOTSTRAP_PASSWORD='Initial-Secret-Do-Not-Use-For-Real-1'
+  let app
+  try { app=createApp({dbPath:':memory:',seed:false}) }
+  finally { if(priorLogin===undefined)delete process.env.ATLAS_BOOTSTRAP_LOGIN;else process.env.ATLAS_BOOTSTRAP_LOGIN=priorLogin;if(priorPassword===undefined)delete process.env.ATLAS_BOOTSTRAP_PASSWORD;else process.env.ATLAS_BOOTSTRAP_PASSWORD=priorPassword }
+  t.after(()=>app.db.close())
+  await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>app.server.close(resolve)))
+  const base=`http://127.0.0.1:${app.server.address().port}`
+  assert.equal(app.db.prepare('SELECT count(*) n FROM user').get().n,1)
+  assert.equal(app.db.prepare('SELECT count(*) n FROM customer').get().n,0)
+  const adminLogin=await request(base,'/api/login',{method:'POST',body:{login:'trial-admin',password:'Initial-Secret-Do-Not-Use-For-Real-1'}})
+  assert.equal(adminLogin.status,200);assert.equal(adminLogin.data.is_admin,true);assert.equal(adminLogin.data.must_change_password,true)
+  const admin=adminLogin.cookie
+  assert.equal((await request(base,'/api/customers',{cookie:admin})).data.code,'password_change_required')
+  assert.equal((await request(base,'/api/admin/users',{method:'POST',cookie:admin,body:{login:'member.one',display_name:'试用成员'}})).data.code,'password_change_required')
+  assert.equal((await request(base,'/api/account/password',{method:'POST',cookie:admin,body:{current_password:'Initial-Secret-Do-Not-Use-For-Real-1',new_password:'Short'}})).status,400)
+  assert.equal((await request(base,'/api/account/password',{method:'POST',cookie:admin,body:{current_password:'Initial-Secret-Do-Not-Use-For-Real-1',new_password:'Admin-Changed-Password-2027'}})).status,200)
+  assert.equal((await request(base,'/api/me',{cookie:admin})).data.must_change_password,false)
+  const created=await request(base,'/api/admin/users',{method:'POST',cookie:admin,body:{login:'member.one',display_name:'试用成员'}})
+  assert.equal(created.status,201);assert.equal(created.data.user.is_admin,false);assert.equal(created.data.user.must_change_password,true);assert.ok(created.data.temporary_password)
+  assert.equal((await request(base,'/api/admin/users',{method:'POST',cookie:admin,body:{login:'member.one',display_name:'重复账号'}})).status,409)
+  const listing=await request(base,'/api/admin/users',{cookie:admin});assert.equal(listing.data.total,2,JSON.stringify(listing));assert.ok(listing.data.items.every(item=>!('password_hash' in item)))
+  const member=await login(base,'member.one',created.data.temporary_password)
+  assert.equal((await request(base,'/api/customers',{cookie:member})).data.code,'password_change_required')
+  assert.equal((await request(base,'/api/admin/users',{cookie:member})).data.code,'password_change_required')
+  assert.equal((await request(base,'/api/account/password',{method:'POST',cookie:member,body:{current_password:created.data.temporary_password,new_password:'Member-Changed-Password-2027'}})).status,200)
+  assert.equal((await request(base,'/api/admin/users',{cookie:member})).data.code,'admin_required')
+  assert.equal((await request(base,'/api/atlas/home',{cookie:member})).status,200)
+  assert.equal(app.db.prepare("SELECT count(*) n FROM security_audit WHERE action='account.created'").get().n,1)
+  assert.equal(app.db.prepare('SELECT count(*) n FROM customer').get().n,0)
+})
+
 
 test('release version is public and list responses expose existing filter fields', async t => {
   const app=await runningApp();t.after(()=>app.stop())
   const version=await request(app.base,'/api/version')
-  assert.equal(version.status,200);assert.equal(version.data.version,'0.4.5-rc.6')
+  assert.equal(version.status,200);assert.equal(version.data.version,'0.4.6-rc.1')
   const a=await login(app.base,'a')
   const customer=await request(app.base,'/api/customers',{method:'POST',cookie:a,body:{name:'筛选字段样例',relationship_status:'active'}})
   assert.equal(customer.status,201)

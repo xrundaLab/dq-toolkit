@@ -34,6 +34,8 @@ python3 scripts/atlas.py revoke --harness WorkBuddy
 
 `disconnect --harness WorkBuddy` 只清本机条目，不代替服务端撤权。服务地址可由 `PARTNER_ATLAS_URL` 设置；仅允许 HTTPS 或 localhost/127.0.0.1 HTTP。
 
+内部试用需把 `PARTNER_ATLAS_URL` 设置为 DQ 确认的 HTTPS 星图根地址，并把 `PARTNER_ATLAS_HARNESS` 设置为实际宿主名称。不得在仓库或 Skill 文件中写入真实服务凭证、账号密码或授权 token。
+
 ## 查询
 
 先执行 `connection-check --need atlas.read`。随后按需使用：
